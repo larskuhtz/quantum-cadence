@@ -553,6 +553,15 @@ invariant plan.
 | `QChorus.accountability_half` | timely, at most `⌊f/2⌋` Byzantine, some correct validator not finalized by `D+2Δ` ⟹ there is a proposer `p` such that (1) two correct validators hold chunks of `p` under different roots, or (2) a correct validator holds a chunk of `p` and there are `⌊f/2⌋+1` validators each of whose votes, held by some correct validator, is negative at `p` | Lemma 7 (`lem:qv:acc-half`) |
 | `QChorus.accountability_f` | timely, the fallback meets `unanimous_fast`, some correct validator not finalized by `D+4Δ` ⟹ there is a proposer `p` such that some correct validator holds path votes from a supermajority whose entries for `p` are fallback entries, or correct `j`, `j'` hold `rcv_vote j w E`, `rcv_vote j' w E'` with `vent E p ≠ vent E' p` | Lemma 8 (`lem:qv:acc-f`) |
 
+The claims are `Prop`-valued definitions in `QChorus/Claims.lean`
+(`ProposalInclusionClaim`, …), each with exactly the premises of §7.1 its
+proof uses; the file's doc comments are the authority for which. The
+claims that pass through the fallback consensus (termination, the first
+part of halting, Lemma 8) take, besides the run premises, that the
+fallback's part of the run is admissible for its contract (`FbAdmissible`,
+over the stutter lift of `PartProjection.lean`) and that the fallback
+accepts its inputs.
+
 `QChorus.accountability_f` is stated over the contract. `System.lean`
 states it once more at the Coda instance, with the paper's hypothesis
 ("Quantum Chorus runs with Coda as its fallback consensus") and no contract
@@ -757,7 +766,7 @@ participates"; `start` and `stop` by the caller conditions of §4.2; `tick`,
 | (S-timely) | `t_dead − Δ ≥ GST`, and every correct validator participates by `t_dead − Δ` | "timely" (Section 3, Slots) |
 | (L-rotation) | there is a `k` such that every window of `k` consecutive views has a correct leader | "rotates round-robin among the validators" |
 
-Besides the premises on runs, the timed claims take three hypotheses on
+Besides the premises on runs, the timed claims take hypotheses on
 the configuration, each a type-class argument of the theorem that needs it,
 so they show in its statement:
 
@@ -766,6 +775,10 @@ so they show in its statement:
 | finitely many validators (`Fintype node`) | the paper's `n`; a quorum is assembled at one state, and "the last correct validator to start" exists |
 | finitely many proposers (`Fintype proposer`) | proposers are validators; with infinitely many, a view change has infinitely many echo steps at one instant and (L-eager) cannot be met |
 | a supermajority of correct validators (`ByzNodeSetHonestQuorum`) | "at most `f` of `n ≥ 3f+1` are Byzantine"; proven for the concrete family in `ByzQuorum.lean` |
+| `0 < Δ` | a delay bound; at `Δ = 0` a view timer expires at the instant of the entry and can preempt the votes it races |
+| the vectors exist (`VectorsExist`; for Coda, every entry vector is a meta-block) | the models take the vector a handler builds (a vote's entries, a meta-block) as an action parameter, so a handler is enabled only if a vector with the computed entries exists; not first-order, so no model states it; true by computation where vectors are functions |
+| the fallback accepts its inputs (`FbAcceptsInputs`, to become the contract fields of §4.2) | Quantum Chorus's `fb_input` and `halt` take the contract's input relations |
+| for Lemma 7 (`lem:qv:acc-half`) only: the quorum predicates are counts at `n = 3f+1` (`QuorumCounts f`), and at most `⌊f/2⌋` validators are Byzantine (`FewFaults f`) | the lemma counts votes; the models keep thresholds first-order |
 
 Notes on the forms.
 

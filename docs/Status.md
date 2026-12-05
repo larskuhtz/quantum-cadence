@@ -58,6 +58,20 @@ fewer:
 In progress: S6 (the Quantum Chorus model and its safety proofs), from the
 invariant plan in [dev/QChorusInvariants.md](dev/QChorusInvariants.md).
 
+Stated, not proven (statements reviewed, proofs in progress or waiting):
+the timing model and timed claims of Coda
+([Coda/Schedule.lean](../QuantumCadence/Coda/Schedule.lean)) and of Quantum
+Chorus (`QChorus/Schedule.lean`, `QChorus/Claims.lean`, not committed until
+the model is). Coda's first liveness leg (every rule action disables
+itself; the two-delay decision of the leaderless view) is in progress.
+
+Cleanup owed once those legs land: one generic eagerness definition in
+`Timed.lean` for both models; one form of "the correct validators form a
+supermajority" (`ByzNodeSetHonestQuorum` and `CorrectQuorumExists` are the
+same hypothesis); `FbAcceptsInputs` moved into the contract's temporal
+level; six small facts the Quantum Chorus proofs need that the model's
+invariants do not state ([dev/QChorusScheduleReport.md](dev/QChorusScheduleReport.md), F6).
+
 Open after S5 ([dev/CodaReport.md](dev/CodaReport.md)):
 
 * **Two witnesses are missing.** A decision in a view above view 1, and a
