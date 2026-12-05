@@ -1,0 +1,8 @@
+# Lake build tree: oleans, the fetched dependencies, and the Veil proof cache
+# (.lake/build/veilcache/ — safe to delete at any time; it only ever skips
+# proof *search*, never checking).
+.lake/
+
+# Editor / OS noise
+.vscode/
+.DS_Store
