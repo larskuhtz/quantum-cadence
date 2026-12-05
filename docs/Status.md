@@ -16,14 +16,17 @@ of every session.
   submitted PDF because this machine has no TeX; `scripts/paper-cites.sh`
   checks every citation against it and passes.
 * **Scaffold**: toolchain `v4.32.0`, dependency pins identical to the
-  Cadence project's manifest (Verso entries left out), Mathlib cache
-  fetched, `ProofPrelude`/`Tooling`/`scripts/scratch.sh` carried over,
-  `QuantumCadence/Smoke.lean` written.
-* **Nothing has been built or verified yet.** Building Veil needs `npm`
-  (its widget step); this machine has no Node. `clang` is at
-  `/usr/lib/llvm-19/bin` and must be on `PATH` for cvc5. Once Node is
-  available:
-  `PATH=/usr/lib/llvm-19/bin:$PATH LEAN_NUM_THREADS=8 lake build Veil && lake build`.
+  Cadence project's manifest (Verso entries left out),
+  `ProofPrelude`/`Tooling`/`scripts/scratch.sh` carried over,
+  `QuantumCadence/Smoke.lean`. Stage S0 is done: the build is green and the
+  smoke model's two axiom pins hold.
+* **Build**: `scripts/container.sh build` (podman). It runs `lake build`
+  inside the Cadence project's published development image, whose built
+  dependency tree has exactly this repository's pins; the script's header
+  explains the mechanism. A scratch file:
+  `scripts/container.sh scratch FILE`. A native build needs Node for Veil's
+  widget step, which this machine does not have; nothing else stands in its
+  way.
 
 ## What is proven
 
@@ -93,7 +96,8 @@ S4 is done; their re-solves are serialised.
 
 ## Open questions for the owner
 
-1. Node/npm on the build machine (see above).
+1. The build runs in the Cadence development image (see above). Say so if
+   a native build is wanted instead; it needs Node on the machine.
 2. Scope: the Conductor (Section 6) is treated as out of scope because the
    paper specifies no algorithm and states no lemma for it.
 3. The premise (L-instant) and finding P1: is the same-instant ordering the
@@ -103,8 +107,8 @@ S4 is done; their re-solves are serialised.
 ## Session log
 
 * 2026-12-04 — kickoff. Decision: separate repository. Digests of the
-  Cadence project (`docs/dev/`). Scaffold written, build blocked on Node.
-  Design written. Label map and citation check. Design review 1; Design.md
+  Cadence project (`docs/dev/`). Scaffold written; a native build is blocked on Node.
+  Design written. First green build, in the container. Label map and citation check. Design review 1; Design.md
   revised for every finding (the network model with explicit reception and
   no Byzantine actions survived the review; the timed premises changed
   most: an enumerated eager class, delivery as an existence statement, the

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Build and check this repository inside the Cadence project's published
+# development image.
+#
+#   scripts/container.sh build [TARGET ...]   lake build (default: everything)
+#   scripts/container.sh scratch FILE         scripts/scratch.sh FILE, solver loaded
+#   scripts/container.sh run CMD [ARG ...]    any command in the workspace
+#   scripts/container.sh shell                interactive shell
+#
+# Why a container. Building Veil needs Node (its widget step), and the image
+# already holds the toolchain and the whole dependency tree, built, at exactly
+# the pins of this repository's lake-manifest.json (they are the Cadence
+# project's pins). Nothing has to be built but this repository's own files.
+#
+# How it works. The repository is bind-mounted at the path baked into the
+# image, and a named volume is mounted over its .lake. The volume is seeded
+# from the image's .lake on first use, so it starts with the built dependency
+# tree; this repository's oleans and the proof cache then live in it. The
+# host's .lake directory stays empty.
+#
+#   RUNTIME   podman (default) or docker. With docker, files written into the
+#             repository are owned by root; podman maps them to you.
+#   IMAGE     default ghcr.io/larskuhtz/cadence-dev:latest
+#   VOLUME    default qc-lake-dev. After a change of the dependency pins or of
+#             the image: remove it (`podman volume rm qc-lake-dev`).
+#   CPUS, MEMORY, JOBS (LEAN_NUM_THREADS)   defaults 12, 40g, 8
+set -euo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUNTIME="${RUNTIME:-podman}"
+IMAGE="${IMAGE:-ghcr.io/larskuhtz/cadence-dev:latest}"
+VOLUME="${VOLUME:-qc-lake-dev}"
+WORKSPACE=/workspaces/cadence          # the path baked into the image
+[ $# -ge 1 ] || { sed -n '2,9p' "$0" >&2; exit 2; }
+cmd="$1"; shift
+tty=()
+case "$cmd" in
+  build)   set -- lake build "$@" ;;
+  scratch) set -- scripts/scratch.sh "$@" ;;
+  run)     ;;
+  shell)   set -- bash; tty=(-it) ;;
+  *)       echo "unknown command: $cmd" >&2; exit 2 ;;
+esac
+mkdir -p "$REPO/.lake"
+exec "$RUNTIME" run --rm "${tty[@]}" \
+  --cpus "${CPUS:-12}" --memory "${MEMORY:-40g}" \
+  -v "$REPO":"$WORKSPACE" -v "$VOLUME":"$WORKSPACE/.lake" \
+  -w "$WORKSPACE" -e LEAN_NUM_THREADS="${JOBS:-8}" \
+  ${VEIL_NO_VERIFY:+-e VEIL_NO_VERIFY="$VEIL_NO_VERIFY"} \
+  "$IMAGE" "$@"
