@@ -13,6 +13,8 @@ import QuantumCadence.PartProjection
 import QuantumCadence.IdealFallback
 import QuantumCadence.Coda.Compose
 import QuantumCadence.Coda.NoAcceptance
+import QuantumCadence.Coda.EagerOnce
+import QuantumCadence.Coda.UnanimousFast
 
 /-! # Quantum Cadence — machine-checked verification
 
