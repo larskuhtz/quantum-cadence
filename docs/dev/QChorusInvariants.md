@@ -34,8 +34,7 @@ auxiliary rows below make that possible. Write `chk` so that it adds no
 | Row | Set by | Meaning |
 |---|---|---|
 | `aux_seen i p s e` | `entry_fb_root`, `entry_fb_bot` | the votes `i` held when it computed its fallback entry for `p` |
-| `aux_pv_fast s p v` | `pathvote` | correct `s` sent a path vote with a fast entry for `v` at `p` |
-| `aux_pv_fb s p v` | `pathvote` | correct `s` sent a path vote with a fallback entry for `v` at `p` |
+| `aux_fastq p v` | `note_fast` | a correct validator has seen the fast-path threshold for `v` at `p` (as implemented; this draft had `aux_pv_fast s p v` and `aux_pv_fb s p v`, set by `pathvote`, in its place, and §3 below still speaks in those terms) |
 | `aux_fin_fast x` | `fast_finalize` | a correct validator finalized `x` on the fast path |
 | `aux_fin_fb x` | `fallback_finalize` | a correct validator finalized `x` on the fallback path |
 | `aux_avail p v` | `note_fast`, `entry_fb_root`, `accept_fast` | a correct validator holds `f+1` votes positive for root `v` at `p` |
