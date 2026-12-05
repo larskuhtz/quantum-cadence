@@ -30,8 +30,24 @@ of every session.
 
 ## What is proven
 
-No protocol result yet. Proven so far, each pinned at
-`[propext, Classical.choice, Quot.sound]` or fewer:
+Proven so far, each pinned at `[propext, Classical.choice, Quot.sound]` or
+fewer:
+
+* **Coda, safety** ([Coda.lean](../QuantumCadence/Coda.lean) and its
+  family): agreement (Lemma 11 (`lem:coda:agreement`)), strong unanimity
+  (Lemma 13 (`lem:coda:strong_unanimity`)), obligation (Lemma 14
+  (`lem:coda:obligation`)), one `Prepare`, `Vote1` and `Vote2` per view
+  (Claim 4 (`clm:coda:unique_votes`)), admissible echoes (Claim 17
+  (`clm:coda:obligation_invariant`)), monotone views (Claim 3
+  (`clm:coda:monotonic`)). Every cell is solver-found and kernel-checked,
+  none is written by hand; the count is the `#veil_status Coda` pin in
+  [Coda/Certify.lean](../QuantumCadence/Coda/Certify.lean).
+  `Coda.fallbackConsensusSafety`
+  ([Coda/Compose.lean](../QuantumCadence/Coda/Compose.lean)): Coda meets
+  the safety level of the contract. The mutation test
+  [Coda/NoAcceptance.lean](../QuantumCadence/Coda/NoAcceptance.lean) pins a
+  run of the model without the acceptance rule of Algorithm 2, line 17
+  (`ln:vc:rule_accept_vote2_lock`) that reaches an inadmissible guard.
 
 * [Encoding.lean](../QuantumCadence/Encoding.lean): the decode check is one
   verdict per root.
@@ -39,10 +55,23 @@ No protocol result yet. Proven so far, each pinned at
   classes of [Interfaces.lean](../QuantumCadence/Interfaces.lean) have an
   instance (they are not contradictory).
 
-In progress: S5 (the Coda model, its safety proofs and contract instance)
-and S6 (the Quantum Chorus model and its safety proofs), from the invariant
-plans in [dev/CodaInvariants.md](dev/CodaInvariants.md) and
-[dev/QChorusInvariants.md](dev/QChorusInvariants.md).
+In progress: S6 (the Quantum Chorus model and its safety proofs), from the
+invariant plan in [dev/QChorusInvariants.md](dev/QChorusInvariants.md).
+
+Open after S5 ([dev/CodaReport.md](dev/CodaReport.md)):
+
+* **Two witnesses are missing.** A decision in a view above view 1, and a
+  decision with an `ALLSAFE` entry, are not witnessed by a trace: the runs
+  are longer than Veil's trace tactic accepts (its simplifier budget is
+  fixed). The traces reach a lock in view 2 and an `ALLSAFE` echo. The
+  same limit keeps the mutation test at an inadmissible guard instead of a
+  violated `obligation`. To close: the concrete run of the composed witness
+  (S10) should decide in view 2, or the Veil fork gets a configurable
+  budget.
+* **A CI risk.** The slowest cells (`vc_allsafe_echo_blocks`,
+  `decide_agreement`) take up to a third of the solver budget on this
+  machine under load. On a slow CI runner they may not fit; the first to
+  write by hand is `decide_agreement`.
 
 ## What will not be formalized (and why)
 
@@ -94,10 +123,10 @@ its model edits into one cold re-solve.
 | S2 | Trust scaffolding. Done: the locality checker (`scripts/locality.py`, tests in `scripts/locality-test.sh`), `CLAUDE.md`, README. Open: the index page (with the first end result), CI (with the upstream repository), the skill | index builds; the locality script runs on every model |
 | S3 | (**done**) Spikes, each with negative controls | a decision recorded in Design §9 for each of the five |
 | S4 | (**done**) Support files carried over: `QuorumCounting`, `ByzQuorum`, `ViewOrder`, `Run`, `Fairness`, `Timed`; `Encoding.lean`; `Interfaces.lean` | all build; each primitive class has a model instance |
-| S5 | `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
+| S5 | (**done**, two witnesses open, see above) `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
 | S6 | `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
-| S7 | `System.lean`: Quantum Chorus at the Coda instance. Needs Cadence's `PartProjection.lean` (the stutter lift for a component that stops being stepped), not yet carried over | every §5.4 property with no contract hypothesis; axiom pins |
-| S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness | claims and premises reviewed as statements before proofs; `Premises.md` |
+| S7 | `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis, stated without auxiliary rows; axiom pins |
+| S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. First: the enabledness fields of Design §4.2 in `Interfaces.lean`. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
 | S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
 | S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
 | S11 | Counting results (Design §6.5) | pinned |
@@ -125,3 +154,12 @@ S4 is done; their re-solves are serialised.
   no Byzantine actions survived the review; the timed premises changed
   most: an enumerated eager class, delivery as an existence statement, the
   premise (L-instant), timers of views entered before GST).
+* 2026-12-04, later — S5 integrated. The Coda family re-solved cold in the
+  main volume (model, 22 proof files, certificate, contract instance,
+  mutation test), the model read against Algorithm 2 line by line. Design
+  §6 brought to the model as implemented; §8 has two new rows; (T-punctual)
+  now names timer expiry before entry. Review of the Quantum Chorus model
+  in progress found one gap of the design (`recv_chunk` admitted a chunk
+  under `⊥`); fixed in Design §5.3 and passed to S6. Design §4.2: the
+  contract's temporal level gets two enabledness fields.
+  `PartProjection.lean` carried over.

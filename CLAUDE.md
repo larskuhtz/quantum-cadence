@@ -39,6 +39,12 @@ or remember a side condition, needs a reason.
   inside the Cadence project's published development image, whose built
   dependency tree has exactly this repository's pins. The script's header
   explains the mechanism. A native build needs Node for Veil's widget step.
+* **A target without `+` is the library, and the library is every file
+  under `QuantumCadence/`** (a glob). `scripts/container.sh build` with no
+  target, or with `QuantumCadence`, builds files the root module does not
+  import, work in progress included. One module is `+QuantumCadence.Coda.Certify`
+  or the bare dotted name of a module below the root; the root module is
+  `+QuantumCadence`.
 * **`scripts/container.sh scratch FILE`** runs one file with the solver's
   native plugins loaded. Bare `lake env lean FILE` aborts on the first solver
   call without a Lean diagnostic.

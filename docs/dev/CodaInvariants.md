@@ -68,7 +68,7 @@ actions, read by none), each "some correct validator has …":
 | `aux_v2lock s V x` | `lock` | `s` has sent `Vote2` of `V` with lock `x` |
 | `aux_decided V x` | `decide` | a correct validator decided `x` on `Vote2`s of `V` |
 | `aux_anydecided x` | `decide` | a correct validator decided `x` |
-| `aux_inp p e` | `start` | a correct validator input a meta-block with `e` at `p` (the paper's "admissible for `p_j`") |
+| `aux_inp i p e` | `start` | the correct validator `i` input a meta-block with `e` at `p` (the paper's "admissible for `p_j`"). It carries `i` because `start` overwrites `i`'s own row: an accumulating update would read an auxiliary row, against L5 |
 | `aux_input i x` | `start` | the contract's input record (Design §6.2) |
 
 *Blocked* is then the quantifier-free-per-member formula
@@ -137,28 +137,36 @@ view.
 
 Obligation (Claim 17 (`clm:coda:obligation_invariant`)), universal:
 
-* `aux_echoed W p e → e = allsafe ∨ aux_inp p e`
-* `aux_vote1ed W y → ent y p = allsafe ∨ aux_inp p (ent y p)`; the same for
-  `aux_guarded` and `aux_anydecided`.
+* `aux_echoed W p e → e = allsafe ∨ ∃ I, aux_inp I p e`
+* `aux_vote1ed W y → ent y p = allsafe ∨ ∃ I, aux_inp I p (ent y p)`; the
+  same for `aux_guarded` and `aux_anydecided`.
 
 Strong unanimity (Claim 16 (`clm:coda:unanimity_invariant`)). Its natural
 statement has a universal antecedent ("every correct input has `v` at
 `p`"), which is awkward inside the invariant clump. Equivalent and
-simpler: `ALLSAFE` appears for `p` only if the inputs for `p` diverge.
-With `diverse p := ∃ e₁ e₂, aux_inp p e₁ ∧ aux_inp p e₂ ∧ e₁ ≠ e₂`:
+simpler: `ALLSAFE` appears for `p` only where it is *admissible*:
 
-* `aux_echoed W p allsafe → diverse p`, and the same for a first vote, a
-  guard, or a decision with `allsafe` at `p`.
+`allsafe_admissible p := (∃ I, aux_inp I p allsafe) ∨
+ (∃ I J e₁ e₂, aux_inp I p e₁ ∧ aux_inp J p e₂ ∧ e₁ ≠ e₂)`.
+
+The first disjunct is needed: the contract does not restrict inputs, and
+with every correct input `ALLSAFE` at `p` the inputs agree while
+`vc_allsafe` can still echo `ALLSAFE`. The contract's strong unanimity
+follows all the same, because its premise `v ≠ allsafe` excludes that
+disjunct.
+
+* `aux_echoed W p allsafe → allsafe_admissible p`, and the same for a
+  first vote, a guard, or a decision with `allsafe` at `p`.
 
 The only step that creates `allsafe` is `vc_allsafe`: no entry at `p` is
 shared by `f+1` guards of `q`, and the correct members of `q` contain a
 third, so two correct guards differ at `p`; each is `allsafe` (induction)
-or admissible, hence `diverse p`.
+or admissible, hence `allsafe_admissible p`.
 
 The contract's fields speak of `hasInput st w x`. They follow from the
-above with one link, "`aux_inp p e` implies a correct input with `e` at
-`p`". **Do not put that link in the clump**: with its converse it forms a
-matching loop (`aux_inp p e` yields a meta-block, whose other entries are
+above with one link, "`aux_inp i p e` implies that `i` is correct and
+has an input with `e` at `p`" (`Coda.inp_link`). **Do not put that link in the clump**: with its converse it forms a
+matching loop (`aux_inp i p e` yields a meta-block, whose other entries are
 again `aux_inp`). Prove it in `Coda/Compose.lean` as a plain induction over
 reachable states from the generated frame lemmas (`aux_inp` and
 `aux_input` change only in `start`). The Veil `safety` statements
@@ -167,8 +175,11 @@ reachable states from the generated frame lemmas (`aux_inp` and
 
 ## 7. What to watch
 
-* `diverse` in a conclusion introduces `view, proposer → entry`. No
-  invariant may then map `entry` back into them (none above does).
+* `allsafe_admissible` in a conclusion introduces `view, proposer →
+  entry` and `view, proposer → node`. The model has three more
+  existentials that close a cycle through `node` (`v2_sent`,
+  `anydecided_view`, the admissibility conclusions); the solver closes
+  every cell all the same ([CodaReport.md](CodaReport.md) §7).
 * (A) is the large one: seven universals and one existential. If cells
   diverge (different subsets time out across runs), it is e-matching, not
   budget: write the cell by hand.

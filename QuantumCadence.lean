@@ -9,7 +9,10 @@ import QuantumCadence.Run
 import QuantumCadence.Fairness
 import QuantumCadence.Timed
 import QuantumCadence.Interfaces
+import QuantumCadence.PartProjection
 import QuantumCadence.IdealFallback
+import QuantumCadence.Coda.Compose
+import QuantumCadence.Coda.NoAcceptance
 
 /-! # Quantum Cadence — machine-checked verification
 
