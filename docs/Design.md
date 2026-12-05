@@ -131,29 +131,41 @@ crash erases received messages. All three need the received set as state.
 
 * **L1 (handlers).** A handler of validator `i` requires `¬ is_byz i`. It
   reads only: `rcv_* i …`, `local_* i …`, `msg_* i …` (what it sent), the
-  environment state, configuration, and the fallback consensus at index `i`.
+  environment state (a per-validator environment row only at index `i`),
+  configuration, and the fallback consensus at index `i`.
   It writes only `rcv_* i`, `local_* i`, `msg_* i` (the latter only
-  `:= true`), `aux_*`, and the fallback state through an input at index `i`.
+  `:= true`), `aux_*` (at any index: no action reads them), and the
+  fallback state through an input at index `i`.
 * **L2 (reception).** The only read of another validator's state is in a
   receive action `recv_<type> i s …`, and it has exactly this form:
   `require is_byz s ∨ msg_<type> s …` (for a point-to-point message, at
-  recipient `i`), together with conditions on `i`'s own state. It writes
-  `rcv_<type> i s …` only.
+  recipient `i`), together with `¬ is_byz i` and conditions on `i`'s own
+  state. It writes `rcv_<type> i s …` only, with the content it received.
+  The only point-to-point message of the two models is the chunk (L6);
+  every other message is a broadcast.
 * **L3 (Byzantine validators).** They have no actions and own no state. The
   disjunct `is_byz s` in L2 is their whole behaviour: a correct validator
   may receive, at any time, any message attributed to a Byzantine sender,
   and different recipients may receive different ones.
-* **L4 (environment).** Environment actions write environment state, and
-  `crash i` resets the volatile rows of one validator (§3.4). They read
-  nothing of any validator.
+* **L4 (environment).** The environment actions are `tick`,
+  `expire_timer` and `crash`, and a model cannot add to that list. They
+  write environment state, and `crash i` resets the volatile rows of one
+  validator (§3.4). They read nothing of any validator. The internal step
+  of the fallback consensus (`fb_step`) is a class of its own: it changes
+  `fb_st` through the contract's `step` and touches nothing else.
 * **L5 (auxiliary).** No action reads an `aux_*` row.
 * **L6 (chunks).** `msg_chunk p r v` is indexed by a proposer; its sender is
   `pnode p`. L1 and L2 apply with that sender.
 
 These rules are syntactic: every relation's kind is in its name and every
-index position is fixed. A script checks them
-([Status.md](Status.md), stage S2). The per-action audit table is generated
-from that check.
+index position is fixed. `scripts/locality.py` checks them and generates
+the per-action audit table. It fails closed: a construct it cannot classify
+is an error. Its header lists what it does not see. The main items: it
+trusts names (that `local_x i` is state of `i`), it does not look at
+`safety` and `invariant` statements, which are not actions, and which
+contract fields are inputs (`input`, `stop`) and which are observations
+(`decided`, `hasInput`, `stopped`) is a table in the script that must match
+[Interfaces.lean](../QuantumCadence/Interfaces.lean).
 
 ### 3.3 What the rules model, sentence by sentence
 
@@ -377,7 +389,7 @@ Received and local, for validator `i`:
 | Row | Algorithm 1 (`alg:qv1`) | Read by |
 |---|---|---|
 | `local_participating i`, `local_halted i` | participation; halt status | every handler |
-| `local_chunk i p v` | `chunk_i[j]`, with its root | `recv_chunk`, `vote` |
+| `rcv_chunk i p v` | `chunk_i[j]`, with its root | `recv_chunk`, `vote` |
 | `rcv_vote i s E` | `votes_i` (at most one per sender) | `recv_vote`, `pathvote`, acceptance |
 | `rcv_pathvote i s F` | `pathVotes_i` (at most one per sender) | `recv_pathvote`, `fast_finalize`, `fix_clean` |
 | `rcv_finalized i s x` | received `Finalized` messages (at most one per validator) | `recv_finalized`, `echo_finalize`, `halt` |
@@ -410,7 +422,7 @@ Handlers of a correct validator `i`. All require `¬ is_byz i`. All but
 |---|---|---|
 | `participate i` | "upon starting", a validator that is no proposer | `i` is no `pnode p`; not participating: starts participating |
 | `propose i p v` | "upon starting", a proposer, to Algorithm 1, line 36 (`ln:qv:disseminate`) | `pnode p = i`; not participating; no chunk of `p` sent yet (`¬ ∃ R w, msg_chunk p R w`); `good v`, `v ≠ bot`: starts participating and sets `msg_chunk p R v` for every `R` |
-| `recv_chunk i p v` | Algorithm 1, line 37 (`ln:qv:chunk`) | `is_byz (pnode p) ∨ msg_chunk p i v`; no chunk for `p` yet; `now ≤ t_dead`: records `local_chunk i p v` |
+| `recv_chunk i p v` | Algorithm 1, line 37 (`ln:qv:chunk`) | `is_byz (pnode p) ∨ msg_chunk p i v`; no chunk for `p` yet; `now ≤ t_dead`: records `rcv_chunk i p v` |
 | `vote i E` | Step 2, Algorithm 1, line 46 (`ln:qv:vote`) | not voted; `t_dead ≤ now` or a chunk for every proposer; `E` has the chunk's root where there is one and `bot` elsewhere: `msg_vote i E` |
 | `recv_vote i s E` | Rules, Algorithm 1, line 15 (`ln:qv:allornothing`) | `is_byz s ∨ msg_vote s E`; none from `s` yet |
 | `pathvote i F` | Step 3, Algorithm 1, lines 49–58 (`ln:qv:fastroot`–`ln:qv:pathvote`) | not path-voted; (`t_path ≤ now` and votes from a supermajority) or (for every proposer, a supermajority of votes naming one value); `F` is given by the entry rule below: `msg_pathvote i F`, snapshot `aux_pv_seen` |

@@ -46,12 +46,12 @@ auxiliary rows below make that possible. Write `chk` so that it adds no
 ## 3. Base invariants
 
 1. Held ⟹ sent, for a correct owner and a correct sender: `rcv_vote`,
-   `rcv_pathvote`, `rcv_finalized`, `local_chunk` (sender `pnode p`).
+   `rcv_pathvote`, `rcv_finalized`, `rcv_chunk` (sender `pnode p`).
 2. At most one of each per sender held (`rcv_*`), and sent (`one_vote`,
    `one_pathvote`, `one_finalized_msg`, `one_chunk`).
 3. `msg_finalized c x ∧ ¬ is_byz c → local_finalized c x`; `finalize_once`.
 4. A correct vote reports the voter's chunks:
-   `msg_vote s E ∧ vent E p ≠ bot → local_chunk s p (vent E p)`.
+   `msg_vote s E ∧ vent E p ≠ bot → rcv_chunk s p (vent E p)`.
 5. **The entry rule on the snapshot** (what spike 2 tests), for
    `msg_pathvote s F`, correct `s`, each `p`, with `v = pval F p`:
    * the snapshot is what was held: `aux_pv_seen s w E → rcv_vote s w E`,
