@@ -6,7 +6,7 @@ of every session.
 
 ## Where things stand (2026-12-05)
 
-* **Repository**: local only, branch `master`, no remote yet.
+* **Repository**: `github.com/larskuhtz/quantum-cadence`, branch `master`.
 * **Paper target**: commit `4e799f2` of the paper repository (Design §0).
 * **Design**: written ([Design.md](Design.md)) and reviewed once against
   the paper, action by action and statement by statement
@@ -346,7 +346,7 @@ its model edits into one cold re-solve.
 |---|---|---|
 | S0 | (**done**) Scaffold and dependency build | `lake build` green; smoke model's axiom pin holds |
 | S1 | Design review against the paper (**done**) | every action, rule and statement of Design §4–§7 checked against the pseudocode and appendices; findings resolved in Design.md |
-| S2 | Trust scaffolding. Done: the locality checker (`scripts/locality.py`, tests in `scripts/locality-test.sh`), `CLAUDE.md`, README. The index page ([QuantumCadence.lean](../QuantumCadence.lean)). Open: CI (with the upstream repository), the skill | index builds; the locality script runs on every model |
+| S2 | Trust scaffolding. Done: the locality checker (`scripts/locality.py`, tests in `scripts/locality-test.sh`), `CLAUDE.md`, README. The index page ([QuantumCadence.lean](../QuantumCadence.lean)). CI ([verify.yml](../.github/workflows/verify.yml)): a cold build of everything per commit. Open: the skill | index builds; the locality script runs on every model |
 | S3 | (**done**) Spikes, each with negative controls | a decision recorded in Design §9 for each of the five |
 | S4 | (**done**) Support files carried over: `QuorumCounting`, `ByzQuorum`, `ViewOrder`, `Run`, `Fairness`, `Timed`; `Encoding.lean`; `Interfaces.lean` | all build; each primitive class has a model instance |
 | S5 | (**done**, two witnesses open, see above) `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
@@ -363,13 +363,13 @@ S4 is done; their re-solves are serialised.
 
 ## Open questions for the owner
 
-1. The build runs in the Cadence development image (see above). Say so if
-   a native build is wanted instead; it needs Node on the machine.
-2. Scope: the Conductor (Section 6) is treated as out of scope because the
+1. Scope: the Conductor (Section 6) is treated as out of scope because the
    paper specifies no algorithm and states no lemma for it.
-3. The premise (L-instant) and finding P1: is the same-instant ordering the
+2. The premise (L-instant) and finding P1: is the same-instant ordering the
    authors' intent, and should the paper say so?
-4. An upstream repository for this one (nothing is pushed).
+
+Answered (2026-12-05): the containerized build stays; the upstream
+repository exists.
 
 ## Session log
 

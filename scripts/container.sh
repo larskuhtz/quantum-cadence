@@ -20,14 +20,18 @@
 #
 #   RUNTIME   podman (default) or docker. With docker, files written into the
 #             repository are owned by root; podman maps them to you.
-#   IMAGE     default ghcr.io/larskuhtz/cadence-dev:latest
+#   IMAGE     default: the Cadence development image, pinned by digest (the
+#             multi-architecture manifest list that `:latest` named on
+#             2026-12-05). A digest, because the image must hold exactly the
+#             pins of this repository's lake-manifest.json, and `:latest`
+#             moves when the Cadence project moves its pins.
 #   VOLUME    default qc-lake-dev. After a change of the dependency pins or of
 #             the image: remove it (`podman volume rm qc-lake-dev`).
 #   CPUS, MEMORY, JOBS (LEAN_NUM_THREADS)   defaults 12, 40g, 8
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNTIME="${RUNTIME:-podman}"
-IMAGE="${IMAGE:-ghcr.io/larskuhtz/cadence-dev:latest}"
+IMAGE="${IMAGE:-ghcr.io/larskuhtz/cadence-dev@sha256:aee5807dbf3aa0c53e888c695f78c5d7952818df9197bb60a392ab47e555e2a6}"
 VOLUME="${VOLUME:-qc-lake-dev}"
 WORKSPACE=/workspaces/cadence          # the path baked into the image
 [ $# -ge 1 ] || { sed -n '2,9p' "$0" >&2; exit 2; }

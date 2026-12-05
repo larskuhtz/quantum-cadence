@@ -44,7 +44,13 @@ it works and what it needs (podman or docker).
 
     scripts/paper-cites.sh
 
-checks every citation of the paper against the label map.
+checks every citation of the paper against the label map, and
+`scripts/links.py` that every relative link names a file.
+
+Every pull request and every commit on `master` is checked by the
+[verify workflow](.github/workflows/verify.yml): the same build, from
+scratch and without a proof cache, in the same image, with both checks and
+the locality check of the two models.
 
 ## Method
 
