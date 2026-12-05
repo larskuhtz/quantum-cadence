@@ -305,18 +305,21 @@ projections, as Cadence's `Mvba.lean` does for entry vectors:
 |---|---|---|
 | `vvec` | `vent : vvec → proposer → val` | the entry vector `E` of a `Vote` |
 | `pvec` | `pfast : pvec → proposer → Bool`, `pval : pvec → proposer → val` | the entry vector `F` of a `PathVote` |
-| `mb` | `ent : mb → proposer → entry` | a meta-block; `entry` adds `allsafe` to `val` |
+| `fmb` | `fent : fmb → proposer → val` | a meta-block as Quantum Chorus finalizes it: a root or `⊥` per proposer |
+| `mb` | `ent : mb → proposer → entry` | a meta-block of the fallback consensus: `entry` adds `allsafe` to `val` |
 
-`entry` and `val`: the fallback consensus works over `entry`, with
-`allsafe : entry` and an injection `ofVal : val → entry` whose range
-excludes `allsafe`. Every meta-block a Quantum Chorus handler builds has
-its entries in the range of `ofVal`: the fast-path block has
-`ofVal (chk v)` at each proposer, the adopted block `ofVal` of the adopted
-value, and the fallback output is the decided block with `allsafe` replaced
-by `ofVal bot`. Extensionality (`∀ j, ent x j = ent y j → x = y`) and the
-existence of these meta-blocks are `assumption`s on the immutable
-projections. At the instantiation the vectors are functions and every such
-assumption is proved by computation (`System.lean`).
+The paper has both notions under one name: a finalized meta-block holds a
+root or `⊥` for each proposer (Section 4.1), and a meta-block of the
+fallback consensus holds a value or `ALLSAFE` (Algorithm 2 (`alg:fallback`),
+Notation). Two sorts make "a finalized meta-block holds no `ALLSAFE`" a
+typing fact. They meet in two handlers: `adopt_input` inputs the `mb` whose
+entry at each proposer is `ofVal` of the adopted value, with
+`ofVal : val → entry` injective and never `allsafe`; `fallback_finalize`
+finalizes the `fmb` that the decided `mb` *strips to* (`allsafe` becomes
+`bot`, `ofVal v` becomes `v`). Extensionality of both projections and the
+existence of the meta-blocks the handlers build are `assumption`s on the
+immutable projections. At the instantiation the vectors are functions and
+every such assumption is proved by computation (`System.lean`).
 
 Encoding. `immutable relation good (v : val)`: the verdict of the
 decode/re-encode check for `v`. `good bot` holds. The checked value is
@@ -355,8 +358,8 @@ Received and local, for validator `i`:
 | `rcv_finalized i s x` | received `Finalized` messages (at most one per validator) | `recv_finalized`, `echo_finalize`, `halt` |
 | `local_clean i p q` | the clean set `clean(j)`, recorded once | `fix_clean`, `adopt_input` |
 | `local_input i` | once-only: adoption done, input given | `adopt_input` |
-| `local_spec i x` | speculatively finalized `x` (output) | `speculate` |
-| `local_finalized i x` | finalized `x` (`finalized_i`; output) | every finalizing handler |
+| `local_spec i x` | speculatively finalized `x : fmb` (output) | `speculate` |
+| `local_finalized i x` | finalized `x : fmb` (`finalized_i`; output) | every finalizing handler |
 
 `msg_vote i E` and `msg_pathvote i F` are also the record of the once-only
 steps 2 and 3, and `msg_pathvote i F` holds `entry_i`. The adopted
@@ -386,12 +389,12 @@ Handlers of a correct validator `i`. All require `¬ is_byz i`. All but
 | `vote i E` | Step 2, Algorithm 1, line 46 (`ln:qv:vote`) | not voted; `t_dead ≤ now` or a chunk for every proposer; `E` has the chunk's root where there is one and `bot` elsewhere: `msg_vote i E` |
 | `recv_vote i s E` | Rules, Algorithm 1, line 15 (`ln:qv:allornothing`) | `is_byz s ∨ msg_vote s E`; none from `s` yet |
 | `pathvote i F` | Step 3, Algorithm 1, lines 49–58 (`ln:qv:fastroot`–`ln:qv:pathvote`) | not path-voted; (`t_path ≤ now` and votes from a supermajority) or (for every proposer, a supermajority of votes naming one value); `F` is given by the entry rule below: `msg_pathvote i F`, snapshot `aux_pv_seen` |
-| `speculate i x` | Algorithm 1, lines 60–62 (`ln:qv:speccheck`–`ln:qv:speculate`) | own path vote all fast; not finalized; not yet speculated (`¬ ∃ y, local_spec i y`); `ent x p = ofVal (chk v)` for the own fast entry `v` at each `p`: `local_spec i x`. One handler with `pathvote` in the paper; §8. |
+| `speculate i x` | Algorithm 1, lines 60–62 (`ln:qv:speccheck`–`ln:qv:speculate`) | own path vote all fast; not finalized; not yet speculated (`¬ ∃ y, local_spec i y`); `fent x p = chk v` for the own fast entry `v` at each `p`: `local_spec i x`. One handler with `pathvote` in the paper; §8. |
 | `recv_pathvote i s F` | Rules | `is_byz s ∨ msg_pathvote s F`; none from `s` yet |
-| `fast_finalize i x` | Algorithm 1, lines 64–65 (`ln:qv:fastcheck`–`ln:qv:fastdecide`) | not finalized; for every proposer `p` a value `v` with a supermajority of received path votes fast for `v`, `ent x p = ofVal (chk v)`, and if `v ≠ bot` then `f+1` received votes positive for `v`: finalizes `x`, `msg_finalized i x` |
+| `fast_finalize i x` | Algorithm 1, lines 64–65 (`ln:qv:fastcheck`–`ln:qv:fastdecide`) | not finalized; for every proposer `p` a value `v` with a supermajority of received path votes fast for `v`, `fent x p = chk v`, and if `v ≠ bot` then `f+1` received votes positive for `v`: finalizes `x`, `msg_finalized i x` |
 | `fix_clean i p q` | Step 4, Algorithm 1, line 21 (`ln:qv:clean`) | no clean set for `p` yet; `q` a supermajority of senders whose entries for `p` are accepted and whose fast entries agree: `local_clean i p q` |
-| `adopt_input i a` | Step 5, Algorithm 1, lines 68–70 (`ln:qv:adopt`–`ln:qv:input`) | not yet input; `t_adopt ≤ now`; a clean set for every proposer; `ent a p = ofVal` of the value the adoption rule gives for `p`: `local_input i`, and the input `fb.input fb_st i a` |
-| `fallback_finalize i y x` | Step 6, Algorithm 1, line 73 (`ln:qv:fallbackdecide`) | not finalized; `fb.decided fb_st i y`; `x` is `y` with `allsafe` replaced by `ofVal bot`: finalizes `x`, `msg_finalized i x` |
+| `adopt_input i a` | Step 5, Algorithm 1, lines 68–70 (`ln:qv:adopt`–`ln:qv:input`) | not yet input; `t_adopt ≤ now`; a clean set for every proposer; `a : mb` with `ent a p = ofVal` of the value the adoption rule gives for `p`: `local_input i`, and the input `fb.input fb_st i a` |
+| `fallback_finalize i y x` | Step 6, Algorithm 1, line 73 (`ln:qv:fallbackdecide`) | not finalized; `fb.decided fb_st i y`; `y` strips to `x`: finalizes `x`, `msg_finalized i x` |
 | `recv_finalized i s x` | Rules | `is_byz s ∨ msg_finalized s x`; none from `s` yet |
 | `echo_finalize i x` | Algorithm 1, line 74 (`ln:qv:echo`) | not finalized; `f+1` received `Finalized x`: finalizes `x`, `msg_finalized i x` |
 | `halt i x` | Algorithm 1, line 76 (`ln:qv:halt`) | `2f+1` received `Finalized x`: if not finalized, finalizes `x` and sets `msg_finalized i x`; `local_halted i`; the input `fb.stop fb_st i` |
@@ -438,10 +441,10 @@ Each holds for every reachable state, for any fallback consensus meeting
 | `agreement` | correct `i`, `i'` finalize `x`, `x'` ⟹ `x = x'` | Lemma 1 (`lem:qv:agreement`) |
 | `finalize_once` | a correct validator finalizes at most one meta-block | Section 4.1, "finalizes at most once" |
 | `gadget_backed` | a correct validator finalized `x` through the gadget ⟹ a correct validator finalized `x` on the fast or the fallback path | Claim 1 (`clm:qv:gadget`) |
-| `speculation` | correct `s` speculatively finalized `x`, correct `i` finalized `y ≠ x` ⟹ there are correct `j`, `j'` (possibly equal), a validator `w` and a proposer `p` with `rcv_vote j w E`, `rcv_vote j' w E'` and `vent E p ≠ vent E' p` | Lemma 2 (`lem:qv:speculation`) |
+| `speculation` | if any two votes held by correct validators and attributed to one validator agree at every proposer, then a meta-block speculatively finalized by a correct validator equals every meta-block finalized by a correct validator | Lemma 2 (`lem:qv:speculation`) |
 | `evidence_sound` | two votes held by correct validators and attributed to one correct validator are equal; two chunks held by correct validators for one correct proposer carry one root | "transferable proof of its misbehavior" (Section 4.1) |
-| `finalized_available` | a correct validator finalized `x` with `ent x p = ofVal v`, `v ≠ bot` ⟹ `good v` and some correct validator holds `f+1` votes positive for `v` | Section 4.1 (`sec:qv:availability`), data availability |
-| `inclusion_if_recorded` | `p`'s proposer is correct and sent root `v`, and every vote sent by a correct validator has `v` at `p` ⟹ every meta-block finalized by a correct validator has `ofVal v` at `p` | Lemma 3 (`lem:qv:censorship`), the part after its first paragraph |
+| `finalized_available` | a correct validator finalized `x` with `fent x p = v`, `v ≠ bot` ⟹ `good v` and some correct validator holds `f+1` votes positive for `v` | Section 4.1 (`sec:qv:availability`), data availability |
+| `inclusion_if_recorded` | `p`'s proposer is correct and sent root `v`, and every vote sent by a correct validator has `v` at `p` ⟹ every meta-block finalized by a correct validator has `v` at `p` | Lemma 3 (`lem:qv:censorship`), the part after its first paragraph |
 | `one_vote`, `one_pathvote`, `one_finalized_msg`, `one_chunk` | a correct validator sends at most one of each (one chunk per recipient) | Lemma 6 (`lem:qv:complexity`), counts |
 
 "Exactly one signature per message" (the first sentence of Lemma 6 (`lem:qv:complexity`))
@@ -450,11 +453,21 @@ no message format, so it is not formalized; [Status.md](Status.md) lists it
 under what is not proven. Slot safety (Section 4.2: it "holds trivially")
 is about several slots; the model has one, and `agreement` is its content.
 
+`speculation` is the lemma in contrapositive form: the model states "no
+evidence ⟹ no reversion", which is a universal statement and so a good
+invariant. `QChorus.speculation_evidence` restates it in the paper's
+direction (a reversion ⟹ correct validators `j`, `j'`, possibly equal,
+hold `rcv_vote j w E` and `rcv_vote j' w E'` with `vent E p ≠ vent E' p`),
+by classical logic, in plain Lean. Likewise `finalized_available`'s "some
+correct validator holds" is recorded by an auxiliary row and unfolded in
+plain Lean. [dev/QChorusInvariants.md](dev/QChorusInvariants.md) has the
+invariant plan.
+
 ### 5.5 Timed claims (plain Lean; §7)
 
 | Name | Statement | Paper |
 |---|---|---|
-| `QChorus.proposal_inclusion` | timely slot ⟹ every meta-block finalized by a correct validator has `ofVal v` at `p`, for every correct proposer `p` with root `v` | Lemma 3 (`lem:qv:censorship`) |
+| `QChorus.proposal_inclusion` | timely slot ⟹ every meta-block finalized by a correct validator has `v` at `p`, for every correct proposer `p` with root `v` | Lemma 3 (`lem:qv:censorship`) |
 | `QChorus.finalize_after_halt` | a correct validator halts at `H` ⟹ a correct validator participating from `S` finalizes by `max(S,H,GST)+Δ` | Claim 2 (`clm:qv:halting`) |
 | `QChorus.termination` | every correct validator participates ⟹ every correct validator finalizes | Lemma 4 (`lem:qv:termination`) |
 | `QChorus.halting` | every correct validator participates ⟹ all halt; all finalized by `T` ⟹ all halt by `max(T,GST)+Δ` | Lemma 5 (`lem:qv:eventualhalting`) |
@@ -752,4 +765,5 @@ negative control, on a one-view / one-proposer sibling model:
 The known hard part of Coda's safety proof is the view change: the
 invariant that a decision constrains every later guard is not inductive
 view by view and needs the all-views strengthening of §6.4, as the MVBA's
-lock persistence did in Cadence.
+lock persistence did in Cadence. [dev/CodaInvariants.md](dev/CodaInvariants.md)
+has the invariant plan.
