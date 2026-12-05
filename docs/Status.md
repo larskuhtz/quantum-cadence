@@ -149,6 +149,17 @@ each result with its statement:
   0 with all four validators correct: after everyone has halted, delivery
   and eagerness ask nothing, and Coda receives no input, so the seam holds
   in it vacuously ([dev/QChorusWitnessReport.md](dev/QChorusWitnessReport.md)).
+* **Coda's counting results**
+  ([Coda/MessageComplexity.lean](../QuantumCadence/Coda/MessageComplexity.lean),
+  [Coda/ViewChangeCounts.lean](../QuantumCadence/Coda/ViewChangeCounts.lean)):
+  `Coda.message_complexity` (Lemma 9 (`lem:coda:message_complexity`), its
+  first sentence) and `Coda.vc_rule_by_counts` (Appendix B.3
+  (`app:coda:count`)), with `Coda.one_accepted_vote2`, proven by induction
+  over reachable states in plain Lean because the certificate has no such
+  invariant. The model's view-change sets are supermajorities, the paper's
+  have exactly `2f+1` messages; that both give the same echoes is argued in
+  the file's header, not formalized
+  ([dev/CodaCountingReport.md](dev/CodaCountingReport.md)).
 * **One cold solve of the whole repository**, 2026-12-05, at commit
   `39aeab8`, from an empty proof cache and no build outputs of this
   repository: green, no cache hit, no counterexample, crash or timeout; the
@@ -267,7 +278,7 @@ its model edits into one cold re-solve.
 | S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. The fallback's enabledness is the named hypothesis `QChorus.FbAcceptsInputs` (Design §4.2), not a class field. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
 | S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
 | S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
-| S11 | Counting results (Design §6.5) | pinned |
+| S11 | (**done**) Counting results (Design §6.5) | pinned |
 | S12 | Independent audit of statements, premises and model fidelity | findings resolved or recorded |
 
 S8 and S10 are the bulk of the effort. S5 and S6 can run in parallel once

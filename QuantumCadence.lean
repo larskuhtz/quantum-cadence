@@ -18,6 +18,8 @@ import QuantumCadence.Coda.UnanimousFast
 import QuantumCadence.Coda.Termination
 import QuantumCadence.Coda.Temporal
 import QuantumCadence.Coda.Witness
+import QuantumCadence.Coda.MessageComplexity
+import QuantumCadence.Coda.ViewChangeCounts
 import QuantumCadence.QChorus.Certify
 import QuantumCadence.QChorus.NoCorroboration
 import QuantumCadence.QChorus.Claims
@@ -206,6 +208,24 @@ paper ([docs/Premises.md](docs/Premises.md) §1).
 is a mutation test: the model without the acceptance rule of Algorithm 2,
 line 17 (`ln:vc:rule_accept_vote2_lock`) reaches a state the proven
 invariants exclude. The build requires that violation.
+
+### Coda — counting results
+
+Both hold in every reachable state, with no assumption on timing.
+
+| Paper | Result | Statement | Hypotheses |
+|---|---|---|---|
+| Lemma 9 (`lem:coda:message_complexity`), first sentence | `Coda.message_complexity` | for every view `V`, the distinct messages of view `V` that a correct validator has broadcast number at most `3 + (c+1)·k`, where `k` is the number of proposers and `c` bounds, for each proposer, the number of distinct entries correct validators have input for it | finitely many proposers |
+| Claim 18 (`clm:coda:echoes_per_view`) | `Coda.echoes_per_view` | a correct validator has broadcast at most `c + 1` distinct echoes for one proposer in one view | none |
+| Appendix B.3 (`app:coda:count`) | `Coda.vc_rule_by_counts` | some set of accepted `VOTE2` messages on which the view-change rule fires makes it echo the entry `v` for a proposer if and only if one of the appendix's three conditions on counts of accepted messages holds | finitely many validators; thresholds are counts at `n = 3f+1` (`QuantumCadence.QuorumCounts`) |
+| Algorithm 2, line 19 (`ln:vc:rule_one_vote2_per_sender`) | `Coda.one_accepted_vote2` | a validator accepts at most one `VOTE2` message per sender and view | none |
+
+Not formalized: the second sentence of Lemma 9 (the `O(c k n²)` total, which
+multiplies the bound by the recipients and senders) and Lemma 10
+(`lem:coda:memory_complexity`), which counts words of an implementation's
+persistent memory. The statements, with what each count is of:
+[QuantumCadence/Coda/MessageComplexity.lean](QuantumCadence/Coda/MessageComplexity.lean),
+[QuantumCadence/Coda/ViewChangeCounts.lean](QuantumCadence/Coda/ViewChangeCounts.lean).
 
 ### Coda — timed results
 
@@ -653,6 +673,30 @@ info: 'Coda.invariants_of_reachable' depends on axioms: [propext, Classical.choi
 -/
 #guard_msgs in
 #print axioms Coda.invariants_of_reachable
+
+/--
+info: 'Coda.message_complexity' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.message_complexity
+
+/--
+info: 'Coda.echoes_per_view' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.echoes_per_view
+
+/--
+info: 'Coda.vc_rule_by_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.vc_rule_by_counts
+
+/--
+info: 'Coda.one_accepted_vote2' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.one_accepted_vote2
 
 /--
 info: 'Coda.termination_gst' depends on axioms: [propext, Classical.choice, Quot.sound]
