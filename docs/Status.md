@@ -30,7 +30,19 @@ of every session.
 
 ## What is proven
 
-Nothing yet.
+No protocol result yet. Proven so far, each pinned at
+`[propext, Classical.choice, Quot.sound]` or fewer:
+
+* [Encoding.lean](../QuantumCadence/Encoding.lean): the decode check is one
+  verdict per root.
+* [IdealFallback.lean](../QuantumCadence/IdealFallback.lean): the contract
+  classes of [Interfaces.lean](../QuantumCadence/Interfaces.lean) have an
+  instance (they are not contradictory).
+
+In progress: S5 (the Coda model, its safety proofs and contract instance)
+and S6 (the Quantum Chorus model and its safety proofs), from the invariant
+plans in [dev/CodaInvariants.md](dev/CodaInvariants.md) and
+[dev/QChorusInvariants.md](dev/QChorusInvariants.md).
 
 ## What will not be formalized (and why)
 
@@ -77,7 +89,7 @@ its model edits into one cold re-solve.
 
 | Stage | Content | Exit criterion |
 |---|---|---|
-| S0 | Scaffold and dependency build | `lake build` green; smoke model's axiom pin holds |
+| S0 | (**done**) Scaffold and dependency build | `lake build` green; smoke model's axiom pin holds |
 | S1 | Design review against the paper (**done**) | every action, rule and statement of Design §4–§7 checked against the pseudocode and appendices; findings resolved in Design.md |
 | S2 | Trust scaffolding. Done: the locality checker (`scripts/locality.py`, tests in `scripts/locality-test.sh`), `CLAUDE.md`, README. Open: the index page (with the first end result), CI (with the upstream repository), the skill | index builds; the locality script runs on every model |
 | S3 | (**done**) Spikes, each with negative controls | a decision recorded in Design §9 for each of the five |
