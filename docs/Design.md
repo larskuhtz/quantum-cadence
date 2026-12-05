@@ -746,18 +746,41 @@ participates"; `start` and `stop` by the caller conditions of §4.2; `tick`,
 | Tag | Premise | Paper |
 |---|---|---|
 | (N-alive) | *definition*, not a premise: a Quantum Chorus message is alive from its send on; a Coda message of view `W` sent by `s` is alive while `s` has entered no view above `W+1` | Algorithm 2, line 15 (`ln:rule_abandon`); "never abandons a broadcast" |
-| (N-delivery) | for a message of a correct sender, sent at `τ` and alive throughout `[τ, max(τ,GST)+Δ]`, and a correct recipient: there is a step whose time lies in `[max(τ,GST), max(τ,GST)+Δ]` at which the recipient holds the message or its receive action for it is disabled | "After GST, message delays are bounded by the known `Δ`…" |
-| (L-eager) | the clock does not advance at or after GST while a rule action of a correct validator is enabled | "Every rule fires as soon as its condition holds"; "Local computation is instantaneous" |
+| (N-delivery) | for every time `τ` of the run, a message of a correct sender that is alive throughout `[τ, max(τ,GST)+Δ]`, and a correct recipient: there is a state of the run whose time lies in `[max(τ,GST), max(τ,GST)+Δ]` at which the recipient holds the message or its receive action for it is disabled | "After GST, message delays are bounded by the known `Δ`…" |
+| (L-eager) | while a rule action of a correct validator is enabled, the next step happens no later than `max(now, GST)`: from GST on the clock stands still, and before GST it does not pass GST | "Every rule fires as soon as its condition holds"; "Local computation is instantaneous" |
 | (L-instant) | the step of (N-delivery) for a chunk precedes every step at which its recipient fires `vote` at a time `≥ max(τ,GST)+Δ`; the same for a vote and the recipient's `entry_fb_root` and `entry_fb_bot` | none: the paper's tacit assumption (below) |
 | (L-finite) | time diverges | "only finitely many handlers in any finite time interval" |
 | (C-none) | no `crash` after GST | "crashes correct validators only before GST" |
-| (T-punctual) | for a correct validator that enters view `V` at time `e`: `expire_timer i V` occurs at no time before `e+5Δ`, the time before the entry included (the action reads nothing, so the model does not exclude it); if `e ≥ GST` it occurs at time `e+5Δ`; if `e < GST` it occurs at some time `≤ GST+5Δ` | "arbitrary drift … before GST and … drift-free clocks after GST" |
+| (T-punctual) | for a correct validator `i`: `expire_timer i V` occurs only when `i` has entered `V` (the action reads nothing, so the model does not exclude an earlier one); if `i` enters `V` at `e ≥ GST`, it occurs at time `e+5Δ` and at no earlier time; if `e < GST`, it occurs at some time `≤ GST+5Δ`, with no lower bound but the entry | "arbitrary drift … before GST and … drift-free clocks after GST" |
 | (S-clock) | the run's clock is the model's `now`, and no `tick` jumps over `t_dead`, `t_path` or `t_adopt` (Quantum Chorus) | "validators have synchronized clocks"; "upon time reaches `D`" |
 | (S-config) | `t_path = t_dead + Δ`, `t_adopt = t_dead + 2Δ` | Steps 3 and 4 |
 | (S-timely) | `t_dead − Δ ≥ GST`, and every correct validator participates by `t_dead − Δ` | "timely" (Section 3, Slots) |
-| (L-rotation) | every window of `n` consecutive views has a correct leader | "rotates round-robin among the validators" |
+| (L-rotation) | there is a `k` such that every window of `k` consecutive views has a correct leader | "rotates round-robin among the validators" |
+
+Besides the premises on runs, the timed claims take three hypotheses on
+the configuration, each a type-class argument of the theorem that needs it,
+so they show in its statement:
+
+| Hypothesis | Why |
+|---|---|
+| finitely many validators (`Fintype node`) | the paper's `n`; a quorum is assembled at one state, and "the last correct validator to start" exists |
+| finitely many proposers (`Fintype proposer`) | proposers are validators; with infinitely many, a view change has infinitely many echo steps at one instant and (L-eager) cannot be met |
+| a supermajority of correct validators (`ByzNodeSetHonestQuorum`) | "at most `f` of `n ≥ 3f+1` are Byzantine"; proven for the concrete family in `ByzQuorum.lean` |
 
 Notes on the forms.
+
+*Time of a step.* A run is a sequence of states with a clock reading each.
+State `n` is at time `clk n`, and the step from state `n` to `n+1` happens
+at `clk (n+1)`.
+
+*(N-delivery) is for every time, not only the send time* ("for every time
+`τ`", "including messages received and lost before `τ`"). That is what
+delivers a message again after a crash wiped it, and what reaches a
+validator that starts late.
+
+*(L-rotation)* is weaker than round-robin, which gives `k = n`. The window
+form, and not "some later view has a correct leader", makes `V*` exist for
+every view order.
 
 *(N-delivery) is an existence statement.* The paper's message "is received
 during" the interval, at one time of it, and whether it is kept is decided
@@ -792,7 +815,9 @@ checked when they are written, and if they do that is a further finding.
 
 *(T-punctual), before GST.* A view entered before GST must still time out:
 the proof of Claim 13 (`clm:coda:all_enter`) uses it. Drift-free from GST, at
-most `5Δ` of local time remain at GST.
+most `5Δ` of local time remain at GST. A timer started before GST may also
+expire early: the clocks drift arbitrarily until GST, so the premise gives
+no lower bound for it.
 
 The premises name environment events only, they bind correct parties only,
 and there is no premise on anything attributed to a Byzantine validator.
