@@ -24,8 +24,8 @@ when a theorem proves it.
 ## How to read a claim
 
 A claim is an implication. Its hypotheses come in three groups, in this
-order: **conditions on the configuration** (`0 < Δ`; finitely many validators and
-proposers; `CorrectQuorumExists`, `VectorsExist`, `FbAcceptsInputs`,
+order: **conditions on the configuration** (`0 < Δ`; finitely many validators;
+`CorrectQuorumExists`, `VectorsExist`, `FbAcceptsInputs`,
 `SConfig`, and for Lemma 7 `QuorumCounts` and `FewFaults`), then **for every
 timed run**, the **premises on the run** (`NDelivery`, `LEager`, `LInstant`,
 `SClock`, `STimely`, `FbAdmissible`), then the lemma's own antecedent. The
@@ -157,7 +157,7 @@ def FinalizeAfterHaltClaim (th : QTheory) (Δ : time) : Prop :=
 satisfies termination: if every correct validator starts participating in
 the slot, every correct validator eventually finalizes a block for the slot."
 
-With finitely many validators and proposers, the correct validators a
+With finitely many validators, the correct validators a
 supermajority, the vectors the handlers build available, and a fallback
 consensus that accepts its inputs and whose part of the run is admissible:
 if every correct validator participates, every correct validator finalizes.
@@ -171,7 +171,7 @@ slot in which every correct validator participates. -/
 def TerminationClaim (th : QTheory) (Δ : time)
     (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
     Prop :=
-  0 < Δ → Finite node → Finite proposer → CorrectQuorumExists (node := node) → VectorsExist th →
+  0 < Δ → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
   FbAcceptsInputs (fb := fb) →
   ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbAdmissible T r →
     AllParticipate r → ∀ i, Correct i → ∃ n, HasFinalized (r.at' n) i
@@ -185,7 +185,7 @@ finalize), and then those of `HaltingByClaim`. -/
 def EventualHaltingClaim (th : QTheory) (Δ : time)
     (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
     Prop :=
-  0 < Δ → Finite node → Finite proposer → CorrectQuorumExists (node := node) → VectorsExist th →
+  0 < Δ → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
   FbAcceptsInputs (fb := fb) →
   ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbAdmissible T r →
     AllParticipate r → ∀ i, Correct i → ∃ n, Halted (r.at' n) i
@@ -251,7 +251,7 @@ delivery comes before the fallback entry formed at `D + Δ`. If a correct
 validator halts by `D + Δ`, Claim 2 (`clm:qv:halting`). The fallback
 consensus is not involved. -/
 def AccountabilityHalfClaim [Fintype node] (f : Nat) (th : QTheory) (Δ : time) : Prop :=
-  0 < Δ → Finite proposer → QuorumCounts (node := node) f → FewFaults (node := node) f →
+  0 < Δ → QuorumCounts (node := node) f → FewFaults (node := node) f →
   SConfig th Δ → VectorsExist th →
   ∀ r : QRun th, STimely Δ r → NDelivery Δ r → LEager r → LInstant Δ r → SClock r →
     (∃ i, Correct i ∧ ¬ FinalizedBy r i (th.t_dead + 2 • Δ)) →
@@ -277,7 +277,7 @@ halts by `D + 3Δ`, Claim 2 (`clm:qv:halting`). -/
 def AccountabilityFClaim (th : QTheory) (Δ : time)
     (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
     Prop :=
-  0 < Δ → Finite node → Finite proposer → CorrectQuorumExists (node := node) → VectorsExist th →
+  0 < Δ → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
   FbAcceptsInputs (fb := fb) → SConfig th Δ →
   ∀ r : QRun th, STimely Δ r → NDelivery Δ r → LEager r → SClock r → FbAdmissible T r →
     (∃ i, Correct i ∧ ¬ FinalizedBy r i (th.t_dead + 4 • Δ)) →

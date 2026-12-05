@@ -1,5 +1,6 @@
 import QuantumCadence.QChorus.Certify
 import QuantumCadence.QChorus.Liveness.Halting
+import QuantumCadence.QChorus.Liveness.Pipeline
 
 /-! # QChorus.Liveness.Timely — the timeline of a timely slot
 
@@ -212,17 +213,13 @@ theorem _root_.QChorus.SClock.exists_clk_eq [NoMaxOrder time] {r : QRun th} (hS 
   by_contra hlt
   exact absurd (hS.stops_at_deadlines m d hd (not_le.mp hlt)) (not_le.mpr hm1)
 
-/-- **No correct validator has halted by time `t`.** The hypothesis under which
-the timeline of a timely slot runs: a halted validator sends nothing more.
-The proofs that use it settle the other case by Claim 2
-(`clm:qv:halting`). -/
-def NoHaltBy (r : QRun th) (t : time) : Prop :=
-  ∀ n j, Correct j → r.clk n ≤ t → ¬ Halted (r.at' n) j
-
-/-- No halt by `t'` is no halt by every earlier `t`. -/
+/-- No halt by `t'` is no halt by every earlier `t` (`NoHaltBy`,
+[Pipeline.lean](Pipeline.lean): the hypothesis under which the timeline of a
+timely slot runs; the proofs that use it settle the other case by Claim 2
+(`clm:qv:halting`)). -/
 theorem NoHaltBy.mono {r : QRun th} {t t' : time} (h : NoHaltBy r t') (ht : t ≤ t') :
     NoHaltBy r t :=
-  fun n j hj hn => h n j hj (le_trans hn ht)
+  fun n j hn hj => h n j (le_trans hn ht) hj
 
 /-! ### The slot's start -/
 
@@ -333,7 +330,7 @@ theorem timely_voted [Finite node] (hΔ : 0 < Δ) (hv : VectorsExist th) {r : QR
       by_cases hj : Correct j
       · obtain ⟨n, hn, hcn, hres⟩ := hone j hj
         rcases hres with hh | hvote
-        · exact absurd hh (hnh n j hj hcn)
+        · exact absurd hh (hnh n j hcn hj)
         · exact ⟨n, hn, hcn, fun _ =>
             ⟨participating_mono r (le_trans hN01 hn) (hpartN0 j hj), hvote⟩⟩
       · exact ⟨N1, le_rfl, hcN1.le, fun h => absurd h hj⟩)
@@ -370,7 +367,7 @@ theorem timely_votes_held [Finite node] (hΔ : 0 < Δ) (hv : VectorsExist th) {r
       · obtain ⟨k, hk, hck, hres⟩ := hN.votes_all hj (hNv j hj).1 hΔ.le Correct ev hev
         have hck' : r.clk k ≤ th.t_dead + Δ := le_trans hck hwin
         rcases hres with hh | hheld
-        · exact absurd hh (hnh k j hj hck')
+        · exact absurd hh (hnh k j hck' hj)
         · refine ⟨k, hk, hck', fun _ => ⟨participating_mono r hk (hNv j hj).1, fun s hs => ?_⟩⟩
           obtain ⟨E, hE⟩ := hheld s hs
           exact ⟨E, QChorus.reachable_rcv_vote_backed (r.reachable k) j s E ⟨hj, hs, hE⟩, hE⟩
@@ -492,7 +489,7 @@ theorem timely_pathvoted [Finite node] (hΔ : 0 < Δ) (hv : VectorsExist th)
       by_cases hj : Correct j
       · obtain ⟨n, hn, hcn, hres⟩ := hone j hj
         rcases hres with hh | hpv
-        · exact absurd hh (hnh n j hj hcn)
+        · exact absurd hh (hnh n j hcn hj)
         · exact ⟨n, hn, hcn, fun _ =>
             ⟨participating_mono r (le_trans hNh1 hn) (hNh j hj).1, hpv⟩⟩
       · exact ⟨N1, le_rfl, hcN1.le, fun h => absurd h hj⟩)

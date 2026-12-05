@@ -788,7 +788,7 @@ so they show in its statement:
 | Hypothesis | Why |
 |---|---|
 | finitely many validators (`Fintype node`) | the paper's `n`; a quorum is assembled at one state, and "the last correct validator to start" exists |
-| finitely many proposers (`Fintype proposer`) | proposers are validators; with infinitely many, a view change has infinitely many echo steps at one instant and (L-eager) cannot be met |
+| finitely many proposers (`Fintype proposer`), for Coda's termination only | proposers are validators; with infinitely many, a view change has infinitely many echo steps at one instant and (L-eager) cannot be met. The claims of Quantum Chorus do not need it |
 | a supermajority of correct validators (`ByzNodeSetHonestQuorum`) | "at most `f` of `n ≥ 3f+1` are Byzantine"; proven for the concrete family in `ByzQuorum.lean` |
 | `0 < Δ` | a delay bound. Two uses: at `Δ = 0` a view timer expires at the instant of the entry and can preempt the votes it races; and `0 < Δ` gives a time without a last instant (`t < t + Δ`), without which (L-eager) forces nothing, since a run could rest at the last instant forever with a rule enabled |
 | every view has a successor (`Coda.ViewsHaveSuccessors`) | the model's view order (`TotalOrderWithMinimum`) has finite instances; with a last view Coda's termination fails (a run that enters the last view before GST, where timers may expire early). The paper's views are 1, 2, 3, …; holds at `ℕ` |

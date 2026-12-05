@@ -110,26 +110,38 @@ each result with its statement:
   `QChorus.termination` (Lemma 4 (`lem:qv:termination`)),
   `QChorus.halting` (Lemma 5 (`lem:qv:eventualhalting`), both parts),
   `QChorus.accountability_f` (Lemma 8 (`lem:qv:acc-f`)), for any fallback
-  consensus meeting both levels of the contract. The claims list
-  `Finite proposer`, which none of the three proofs uses; it is to be
-  removed from them
-  ([dev/QChorusLemma458Report.md](dev/QChorusLemma458Report.md), F1).
+  consensus meeting both levels of the contract.
+* **Quantum Chorus, timed, in a timely slot**
+  ([QChorus/Inclusion.lean](../QuantumCadence/QChorus/Inclusion.lean),
+  [QChorus/AccountabilityHalf.lean](../QuantumCadence/QChorus/AccountabilityHalf.lean)):
+  `QChorus.proposal_inclusion` (Lemma 3 (`lem:qv:censorship`)) and
+  `QChorus.accountability_half` (Lemma 7 (`lem:qv:acc-half`)), the two
+  results that use (L-instant). With them every claim of
+  [QChorus/Claims.lean](../QuantumCadence/QChorus/Claims.lean) is proven.
+  The claims no longer assume finitely many proposers: no proof used it
+  ([dev/QChorusLemma458Report.md](dev/QChorusLemma458Report.md), F1;
+  [dev/QChorusLemma37Report.md](dev/QChorusLemma37Report.md)).
+* **Coda meets the whole contract**
+  ([Coda/Temporal.lean](../QuantumCadence/Coda/Temporal.lean)):
+  `Coda.fallbackConsensusTemporal`, from `Coda.eventual_termination_timed`
+  and `Coda.unanimous_fast` and their hypotheses only, and the join
+  `Coda.fallbackConsensusFull` with its `rfl` lemma.
 * [QChorus/ConcreteQuorum.lean](../QuantumCadence/QChorus/ConcreteQuorum.lean):
   the quorum hypotheses of the timed claims hold at the concrete quorum
   system.
 
-Stated, not proven (statements reviewed, proofs in progress or waiting):
-
-* Quantum Chorus
-  ([QChorus/Schedule.lean](../QuantumCadence/QChorus/Schedule.lean),
-  [QChorus/Claims.lean](../QuantumCadence/QChorus/Claims.lean)): Lemmas
-  3 and 7. In progress.
-
 Open after Coda's termination:
 
-* **Coda's temporal contract instance** (`FallbackConsensusTemporal` from
-  `Coda.eventual_termination` and `Coda.unanimous_fast`), with the two
-  enabledness fields of Design §4.2 added to the class, and the join.
+* **The timed results at the composed system**: the claims of Quantum
+  Chorus at `Coda.fallbackConsensusTemporal`, with no contract hypothesis.
+* **The two enabledness fields of Design §4.2** are not in the contract
+  class yet; `QChorus.FbAcceptsInputs` is a hypothesis of the claims,
+  proven for Coda (`System.fbAcceptsInputs`).
+* **Parts of premises that no proof uses**
+  ([dev/QChorusLemma37Report.md](dev/QChorusLemma37Report.md)): the time
+  bound in the vote part of (L-instant) (only the order is used); Lemma 7
+  uses one of the two equations of (S-config) and no chunk delivery. They
+  are left in the premises: each premise is stated once, for all results.
 * **One part of (T-punctual) is used by no proof**: "a timer never expires
   before the entry" (`TimerPunctual.afterEntry`). For a view entered after
   GST the part "not early" already excludes it, and before GST clocks drift
@@ -294,3 +306,7 @@ S4 is done; their re-solves are serialised.
   hypothesis of the termination theorems (Design §6.1 had claimed the
   model's order has successors; it does not require them). Lemma 3 and 7,
   Lemma 4, 5 and 8, and two witness runs are in progress.
+* 2026-12-05, sixth — Lemma 4, 5, 8, then Lemma 3 and 7 integrated: every
+  stated claim of Quantum Chorus is proven against the contract. Coda's
+  temporal instance and the join integrated. `Finite proposer` removed
+  from the four claims that listed it (no proof used it).

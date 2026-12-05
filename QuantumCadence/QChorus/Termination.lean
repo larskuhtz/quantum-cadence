@@ -26,10 +26,10 @@ validator finalizes the output (Algorithm 1, line 73
 clock has passed GST and the three deadlines, and (L-eager) finishes it
 before the clock moves on.
 
-Of the claims' hypotheses the proofs use all but two: finitely many
-proposers (`Finite proposer`), since every stage handles every proposer at
-once, and the second half of (S-clock) (`SClock.stops_at_deadlines`), since
-no deadline needs to be met exactly. -/
+The claims need no bound on the number of proposers: every stage handles
+every proposer at once. Of their hypotheses the proofs use all but the
+second half of (S-clock) (`SClock.stops_at_deadlines`), since no deadline
+needs to be met exactly. -/
 
 namespace QChorus
 
@@ -71,11 +71,11 @@ which finalizes the output.
 Premises: (N-delivery), (L-eager), (S-clock) (its first half: the run's clock
 is `now`), `FbAdmissible`; finitely many validators, a supermajority of
 correct ones, the vectors, a fallback consensus that accepts its inputs,
-`0 < Δ`. The hypothesis `Finite proposer` of the claim is not used. -/
+`0 < Δ`. -/
 theorem termination (th : QTheory) (Δ : time)
     (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
     TerminationClaim th Δ T := by
-  intro hpos hfin _ hcq hv hacc r hN hE hS hadm hall i hi
+  intro hpos hfin hcq hv hacc r hN hE hS hadm hall i hi
   haveI : NoMaxOrder time := noMaxOrder_of_pos hpos
   haveI : Finite node := hfin
   have hΔ : 0 ≤ Δ := le_of_lt hpos
@@ -152,18 +152,17 @@ finalizes, so there is a time `T` by which all of them have (finitely many
 validators), and the second part of Lemma 5 makes every correct validator
 halt by `max(T, GST) + Δ`.
 
-Premises: those of `termination`, of which this proof adds nothing; the
-hypothesis `Finite proposer` of the claim is not used. -/
+Premises: those of `termination`; this proof adds none. -/
 theorem eventual_halting (th : QTheory) (Δ : time)
     (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
     EventualHaltingClaim th Δ T := by
-  intro hpos hfin hfinp hcq hv hacc r hN hE hS hadm hall i hi
+  intro hpos hfin hcq hv hacc r hN hE hS hadm hall i hi
   haveI : Finite node := hfin
   obtain ⟨N, -, hNall⟩ := assemble_eventually r (fun j st => Correct j → HasFinalized st j)
     (fun j st l st' htr h hj => let ⟨x, hx⟩ := h hj; ⟨x, QChorus.local_finalized.mono htr j x hx⟩)
     (N := 0) (fun j => by
       by_cases hj : Correct j
-      · obtain ⟨n, hn⟩ := termination th Δ T hpos hfin hfinp hcq hv hacc r hN hE hS hadm hall j hj
+      · obtain ⟨n, hn⟩ := termination th Δ T hpos hfin hcq hv hacc r hN hE hS hadm hall j hj
         exact ⟨n, Nat.zero_le _, fun _ => hn⟩
       · exact ⟨0, le_rfl, fun h => absurd h hj⟩)
   obtain ⟨m, -, hm⟩ := halting_by th Δ hpos hfin hcq hacc r hN hE (r.clk N)

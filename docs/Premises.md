@@ -67,7 +67,7 @@ need it, so it shows in the statement.
 
 | Hypothesis | Lean | Why it is needed | Why it is true of the protocol |
 |---|---|---|---|
-| finitely many validators and proposers | `Fintype node`, `Fintype proposer` | a quorum is assembled at one state; with infinitely many proposers a view change would take infinitely many steps at one instant | the paper's `n` |
+| finitely many validators; for Coda's termination, finitely many proposers | `Fintype node`, `Fintype proposer` | a quorum is assembled at one state; with infinitely many proposers a view change of Coda would take infinitely many steps at one instant. No result about Quantum Chorus bounds the number of proposers: its rules handle one proposer each and (L-eager) is applied state by state | the paper's `n` |
 | the correct validators contain a supermajority | `ByzNodeSetHonestQuorum`, `QChorus.CorrectQuorumExists` (one hypothesis in two spellings: `QChorus.correctQuorumExists_iff_honestQuorum`) | progress may rest on correct validators' messages only; the quorum intersection facts do not say that enough correct validators exist | at most `f` of `n ≥ 3f+1`; proven for the concrete quorum family (`QChorus.Concrete.correctQuorumExists_gen`) |
 | `0 < Δ` | explicit | (L-eager) makes a rule fire only because time must pass eventually, which needs a time without a last instant (`t < t + Δ`); and at `Δ = 0` a view timer expires at the instant of the entry | `Δ` is a delay bound |
 | the deadlines are `D`, `D+Δ`, `D+2Δ` | `QChorus.SConfig` | the model compares time to three named instants and does no arithmetic | Steps 3 and 5 of Section 4.1 (`sec:qv:description`) |
@@ -86,7 +86,8 @@ assume `QChorus.FbAdmissible T r`: once a correct validator has input, the
 fallback's part of the run, read as a run of the fallback consensus, is
 admissible in the sense of the contract's own field `Admissible`. For Coda
 that field is `Coda.Admissible` of §1, on some labelling of the part's
-steps by Coda's actions. Stating Coda's premises directly on the composed
+steps by Coda's actions (`Coda.TimedAdmissible`; the instance is
+`Coda.fallbackConsensusTemporal`). Stating Coda's premises directly on the composed
 run and deriving the seam from them is not done yet
 ([Status.md](Status.md)).
 
@@ -135,4 +136,6 @@ removed from that result's row.
 | `Coda.termination`, `Coda.termination_gst`, `Coda.eventual_termination` | (N-delivery), (L-eager), (C-none), (L-rotation), of (T-punctual) "not early, after GST", "on time, after GST" and "before GST, by `GST + 5Δ`" | finitely many validators and proposers; a correct supermajority; `0 < Δ`; every entry vector is a meta-block; every view has a successor |
 | `QChorus.termination`, `QChorus.eventual_halting` | (N-delivery) for votes, path votes and `Finalized`; (L-eager); of (S-clock) only "the run's clock is the model's time"; the seam (§3), of which only the contract's termination is used | finitely many validators; a correct supermajority; the vectors exist; the fallback accepts its inputs; `0 < Δ` |
 | `QChorus.accountability_f` | (S-timely); (N-delivery) for votes, path votes and `Finalized`; (L-eager); (S-clock); the seam (§3), of which only the contract's two-delay decision is used | the deadlines are `D`, `D+Δ`, `D+2Δ`; finitely many validators; a correct supermajority; the vectors exist; the fallback accepts an input; `0 < Δ` |
-| Quantum Chorus: Lemmas 3 and 7 | not proven yet | |
+| `QChorus.proposal_inclusion` | (S-timely); of (S-clock) only "the run's clock is the model's time"; of (L-instant) only its chunk part | none |
+| `QChorus.accountability_half` | (S-timely); (N-delivery) for votes, path votes and `Finalized` (not for chunks); (L-eager); of (L-instant) only its vote part, and of that only the order, not the time bound; (S-clock) | thresholds are counts at `n = 3f+1`; at most `⌊f/2⌋` Byzantine; of "the deadlines are `D`, `D+Δ`, `D+2Δ`" only the second; the vectors exist; `0 < Δ` |
+| `Coda.fallbackConsensusTemporal`, `Coda.fallbackConsensusFull` | those of `Coda.termination` and `Coda.unanimous_fast`, as the contract's `Admissible` | those of `Coda.termination` |

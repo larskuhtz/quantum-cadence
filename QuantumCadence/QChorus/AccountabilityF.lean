@@ -29,10 +29,7 @@ The proof is the paper's, in four parts.
   proposer (`Liveness.adoption_split`), so they input one meta-block at one
   time `t = D + 2Δ ≥ GST`, none stops by `t + Δ`, and the contract's
   `unanimous_fast` makes each decide or stop by `t + 2Δ = D + 4Δ`; either way
-  it finalizes by then.
-
-Of the claim's hypotheses the proof uses all but finitely many proposers
-(`Finite proposer`). -/
+  it finalizes by then. -/
 
 namespace QChorus
 
@@ -79,12 +76,11 @@ at `p_j`.
 
 Premises: (S-timely), (S-config), (N-delivery), (L-eager), (S-clock),
 `FbAdmissible`; finitely many validators, a supermajority of correct ones,
-the vectors, a fallback consensus that accepts its inputs, `0 < Δ`. The
-hypothesis `Finite proposer` of the claim is not used. -/
+the vectors, a fallback consensus that accepts its inputs, `0 < Δ`. -/
 theorem accountability_f (th : QTheory) (Δ : time)
     (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
     AccountabilityFClaim th Δ T := by
-  intro hpos hfin _ hcq hv hacc hcfg r hT hN hE hS hadm ⟨i, hi, hnf⟩
+  intro hpos hfin hcq hv hacc hcfg r hT hN hE hS hadm ⟨i, hi, hnf⟩
   haveI : NoMaxOrder time := noMaxOrder_of_pos hpos
   haveI : Finite node := hfin
   have hΔ : 0 ≤ Δ := le_of_lt hpos

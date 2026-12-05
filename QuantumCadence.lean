@@ -16,12 +16,15 @@ import QuantumCadence.Coda.NoAcceptance
 import QuantumCadence.Coda.EagerOnce
 import QuantumCadence.Coda.UnanimousFast
 import QuantumCadence.Coda.Termination
+import QuantumCadence.Coda.Temporal
 import QuantumCadence.QChorus.Certify
 import QuantumCadence.QChorus.NoCorroboration
 import QuantumCadence.QChorus.Claims
 import QuantumCadence.QChorus.Halting
 import QuantumCadence.QChorus.Termination
 import QuantumCadence.QChorus.AccountabilityF
+import QuantumCadence.QChorus.Inclusion
+import QuantumCadence.QChorus.AccountabilityHalf
 import QuantumCadence.QChorus.ConcreteQuorum
 import QuantumCadence.System
 import QuantumCadence.System.Inputs
@@ -135,8 +138,10 @@ definition named in the last column, in
 
 | Paper | Result | Statement | Premises and hypotheses | Claim |
 |---|---|---|---|---|
+| Lemma 3 (`lem:qv:censorship`) | `QChorus.proposal_inclusion` | in a timely slot, every correct proposer has sent its chunks to all validators under one root `v ≠ ⊥`, and every meta-block finalized by a correct validator has `v` for it | (S-timely), (S-clock), (L-instant); no hypothesis on the configuration | `ProposalInclusionClaim` |
 | Lemma 4 (`lem:qv:termination`) | `QChorus.termination` | if every correct validator participates, every correct validator finalizes | (N-delivery), (L-eager), (S-clock), `FbAdmissible`; finitely many validators; a supermajority of correct validators; the vectors exist; the fallback consensus accepts its inputs; `0 < Δ` | `TerminationClaim` |
 | Lemma 5 (`lem:qv:eventualhalting`) | `QChorus.halting` (`QChorus.eventual_halting`, `QChorus.halting_by`) | if every correct validator participates, every correct validator halts; and if every correct validator has finalized by `T`, every correct validator has halted by `max(T, GST) + Δ` | first part: those of Lemma 4; second part: (N-delivery), (L-eager); finitely many validators; a supermajority of correct validators; the fallback consensus accepts a stop; `0 < Δ` | `HaltingClaim` |
+| Lemma 7 (`lem:qv:acc-half`) | `QChorus.accountability_half` | in a timely slot with `n = 3f+1` validators of which at most `⌊f/2⌋` are Byzantine, if some correct validator has not finalized by `D + 2Δ`, there is a proposer for which correct validators hold two of its chunks under different roots, or hold one of its chunks and votes negative for it from at least `⌊f/2⌋ + 1` validators | (S-timely), (N-delivery), (L-eager), (L-instant), (S-clock); thresholds are counts at `n = 3f+1` (`QuorumCounts f`); at most `⌊f/2⌋` Byzantine (`FewFaults f`); the deadlines are `D`, `D+Δ`, `D+2Δ`; the vectors exist; `0 < Δ` | `AccountabilityHalfClaim` |
 | Lemma 8 (`lem:qv:acc-f`) | `QChorus.accountability_f` | in a timely slot, if some correct validator has not finalized by `D + 4Δ`, there is a proposer for which some correct validator holds path votes with a fallback entry from a supermajority, or for which two correct validators hold two votes of one validator that differ | (S-timely), (N-delivery), (L-eager), (S-clock), `FbAdmissible`; the deadlines are `D`, `D+Δ`, `D+2Δ`; finitely many validators; a supermajority of correct validators; the vectors exist; the fallback consensus accepts its inputs; `0 < Δ` | `AccountabilityFClaim` |
 | Claim 2 (`clm:qv:halting`) | `QChorus.finalize_after_halt` | if a correct validator has halted by `H`, every correct validator that participates by `S` has finalized by `max(S, H, GST) + Δ` | (N-delivery), (L-eager); finitely many validators; `0 < Δ` | `FinalizeAfterHaltClaim` |
 | Section 4.1 (`sec:qv:description`), "On halting" | `QChorus.halting_bound` | if a correct validator has halted by `H` and every correct validator participates by `T`, every correct validator has halted by `max(T, H, GST) + 2Δ` | those of Claim 2 and of the second part of Lemma 5 | `HaltingBoundClaim` |
@@ -146,9 +151,9 @@ Lemma 8 is stated in the paper for Coda; it is proven here for any fallback
 consensus whose contract gives the two-delay decision of the leaderless
 view (`unanimous_fast`), which is all the paper's proof uses of Coda.
 
-Stated in the same file and **not proven yet**: proposal inclusion in a
-timely slot (Lemma 3 (`lem:qv:censorship`)) and accountability under
-`⌊f/2⌋` faults (Lemma 7 (`lem:qv:acc-half`)).
+Every claim stated in that file is proven. Lemma 3 and Lemma 7 are the two
+that use (L-instant), the one premise that formalizes no sentence of the
+paper ([docs/Premises.md](docs/Premises.md) §1).
 
 ### Coda, the fallback consensus (Algorithm 2 (`alg:fallback`)) — safety
 
@@ -179,6 +184,7 @@ timers, leader rotation) and under the configuration hypotheses named.
 | Lemma 12 (`lem:coda:termination`), in the form of the remark after it (late starts) | `Coda.termination` | the same with any time `T₀ ≥ GST` in place of GST: this is the form Quantum Chorus needs, where a validator starts Coda when it adopts | as above |
 | Section 5.1 (`sec:coda:description`), "If every correct validator inputs, every correct validator eventually outputs" | `Coda.eventual_termination` | if every correct validator eventually starts and none stops, every correct validator eventually decides | as above |
 | Section 5 (`sec:fallback-implementation`), "The leaderless view"; used by Lemma 8 (`lem:qv:acc-f`) | `Coda.unanimous_fast` | if every correct validator starts at one time `t ≥ GST` with the same meta-block and none stops by `t+Δ`, every correct validator has decided or stopped by `t+2Δ` | finitely many validators; a supermajority of correct validators; `0 < Δ` |
+| Section 5.2 (`sec:coda:model`): Coda is a fallback consensus | `Coda.fallbackConsensusTemporal`, `Coda.fallbackConsensusFull` | Coda meets the timed level of the fallback-consensus contract ([QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean)), with the contract's termination and two-delay decision being the two rows above and its admissible runs those that some labelling of their steps by Coda's actions makes admissible in the sense above (`Coda.TimedAdmissible`); the full instance is the join with `Coda.fallbackConsensusSafety` and hands back exactly that fragment (`Coda.fallbackConsensusFull_toSafety`) | those of `Coda.termination` |
 | — | `Coda.eager_fires_once` | a rule action that has fired is not enabled again with the same parameters (what makes "rules fire at once" satisfiable) | none |
 | — | `Coda.input_enabled`, `Coda.stop_enabled'` | Coda accepts an input from a correct validator that has none and has not stopped, and a stop from one that has not stopped | none |
 
@@ -432,6 +438,18 @@ info: 'QChorus.accountability_f' depends on axioms: [propext, Classical.choice, 
 #print axioms QChorus.accountability_f
 
 /--
+info: 'QChorus.proposal_inclusion' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.proposal_inclusion
+
+/--
+info: 'QChorus.accountability_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.accountability_half
+
+/--
 info: 'QChorus.finalize_after_halt' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -550,6 +568,24 @@ info: 'Coda.unanimous_fast' depends on axioms: [propext, Classical.choice, Quot.
 -/
 #guard_msgs in
 #print axioms Coda.unanimous_fast
+
+/--
+info: 'Coda.fallbackConsensusTemporal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.fallbackConsensusTemporal
+
+/--
+info: 'Coda.fallbackConsensusFull' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.fallbackConsensusFull
+
+/--
+info: 'Coda.fallbackConsensusFull_toSafety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.fallbackConsensusFull_toSafety
 
 /--
 info: 'Coda.eager_fires_once' depends on axioms: [propext, Classical.choice, Quot.sound]
