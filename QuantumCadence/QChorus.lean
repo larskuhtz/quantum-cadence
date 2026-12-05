@@ -742,22 +742,27 @@ safety [inclusion_if_recorded] ∀ (P : proposer) (V : val),
   ∀ (I : node) (X : fmb), ¬ is_byz I ∧ local_finalized I X → fent X P = V
 
 /-- A correct validator broadcasts at most one `Vote` (Lemma 6
-(`lem:qv:complexity`)). -/
+(`lem:qv:complexity`)): the row `msg_vote S` is the set of `Vote` messages
+`S` has sent, and it has at most one element. A second broadcast of the same
+message is not represented. -/
 safety [one_vote] ∀ (S : node) (E E' : vvec),
   ¬ is_byz S ∧ msg_vote S E ∧ msg_vote S E' → E = E'
 
 /-- A correct validator broadcasts at most one `PathVote` (Lemma 6
-(`lem:qv:complexity`)). -/
+(`lem:qv:complexity`)): the set of `PathVote` messages it has sent has at
+most one element. -/
 safety [one_pathvote] ∀ (S : node) (F F' : pvec),
   ¬ is_byz S ∧ msg_pathvote S F ∧ msg_pathvote S F' → F = F'
 
 /-- A correct validator broadcasts at most one `Finalized` message (Lemma 6
-(`lem:qv:complexity`)). -/
+(`lem:qv:complexity`)): the set of `Finalized` messages it has sent has at
+most one element. -/
 safety [one_finalized_msg] ∀ (S : node) (X X' : fmb),
   ¬ is_byz S ∧ msg_finalized S X ∧ msg_finalized S X' → X = X'
 
 /-- A correct proposer sends at most one chunk to each validator (Lemma 6
-(`lem:qv:complexity`)). -/
+(`lem:qv:complexity`)): the set of chunks it has sent to a validator has at
+most one element. -/
 safety [one_chunk] ∀ (P : proposer) (R : node) (V V' : val),
   ¬ is_byz (pnode P) ∧ msg_chunk P R V ∧ msg_chunk P R V' → V = V'
 

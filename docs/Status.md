@@ -4,7 +4,7 @@ Read this first when resuming. The design is [Design.md](Design.md); this
 file says where the work stands and what comes next. Update it at the end
 of every session.
 
-## Where things stand (2026-12-04)
+## Where things stand (2026-12-05)
 
 * **Repository**: local only, branch `master`, no remote yet.
 * **Paper target**: commit `4e799f2` of the paper repository (Design §0).
@@ -160,11 +160,75 @@ each result with its statement:
   have exactly `2f+1` messages; that both give the same echoes is argued in
   the file's header, not formalized
   ([dev/CodaCountingReport.md](dev/CodaCountingReport.md)).
+* **A witness run for Coda's termination**
+  ([Coda/Witness/Termination.lean](../QuantumCadence/Coda/Witness/Termination.lean)):
+  one configuration and one infinite run, in which no correct validator
+  stops, meeting every premise of the three termination theorems
+  (`Coda.TerminationWitness.termination_premises_satisfiable`); the run is
+  also admissible for Coda's contract instance. The decision is in view 1,
+  at clock 0: the bound of Lemma 12 (`lem:coda:termination`) is met with
+  slack, and a decision above view 1 is still not witnessed.
+* **A witness run for the composed system with Coda running**
+  ([System/Witness.lean](../QuantumCadence/System/Witness.lean)): one
+  configuration (4 validators, the Byzantine one is the only proposer) and
+  one run of the composed system meeting every premise on runs, the seam
+  premise `System.CodaAdmissible` and every configuration hypothesis at
+  once, with a correct validator's input to Coda in it
+  (`System.FallbackWitness.premises_satisfiable`). The proposer's chunk
+  reaches one validator; the correct validators take the fallback path,
+  input to Coda at `D + 2Δ`, Coda decides in its first view, and all
+  finalize the meta-block without the proposer and halt.
+  `System.termination` and `System.eventual_halting` are applied to it.
+  Two things the run shows about the premises
+  ([dev/QChorusWitnessReport.md](dev/QChorusWitnessReport.md)):
+  (T-punctual) asks the timer expiry also of a validator that has stopped
+  Coda, so the run carries three steps of Coda after every halt (the
+  premise's doc comment says so now); and the projection onto Coda is the
+  identity in this run because the Byzantine validator's `crash` is a
+  stutter of Coda, which a run with only correct validators would not
+  have.
 * **One cold solve of the whole repository**, 2026-12-05, at commit
   `39aeab8`, from an empty proof cache and no build outputs of this
   repository: green, no cache hit, no counterexample, crash or timeout; the
   slowest solver cell took 43 s of the 180 s budget on this machine (16
   cores, 6 jobs). CI's slower machines are the open risk, below.
+
+Open after the audit of the Coda model
+([dev/AuditCoda.md](dev/AuditCoda.md): no place where the model is narrower
+than Algorithm 2, no statement weaker than the paper's lemma):
+
+* (**resolved**) (T-punctual), before GST, assumed more than the paper's
+  proof needs: `TimerPunctual.beforeGst` bounded the expiry of a timer
+  started before GST by `GST + 5Δ`, which follows from "arbitrary drift
+  before GST" only if a local clock never runs backwards. The paper's proof
+  of Claim 13 (`clm:coda:all_enter`) uses only that the timer eventually
+  expires. The premise now asks only that, and every proof goes through
+  with it.
+* (**resolved**) Imprecise doc comments in the two model files (the Coda
+  audit's D4–D6, the Quantum Chorus audit's D6 and D7) are corrected, and
+  both families re-checked with them.
+
+Open after the audit of the Quantum Chorus model
+([dev/AuditQChorus.md](dev/AuditQChorus.md): no guard that excludes a
+behaviour of a correct validator that Algorithm 1 allows, no effect
+missing, no safety statement weaker than the paper's lemma beyond the
+declared part of Lemma 6):
+
+* **The vote part of (L-instant) orders slightly more than the two lemmas
+  need.** Outside timely slots it also orders a delivery against a fallback
+  entry triggered by a late vote. Only the two timely-slot lemmas take the
+  premise, so nothing follows from the surplus; a premise restricted to
+  the two instants `D` and `D + Δ` would be smaller.
+* **The generic claims take the whole timed level of the contract.**
+  `TerminationClaim` and `EventualHaltingClaim` are stated for a fallback
+  that meets `FallbackConsensusTemporal`, which includes the two-delay
+  decision. Their proofs use only its termination field, so the generic
+  Lemma 4 and Lemma 5 apply to fewer fallbacks than the paper's ("any
+  primitive with the four properties"). The composed results are not
+  affected. Splitting the timed level in two would remove the surplus.
+* **Lemma 6 is covered in part** (declared, Design §8): the model proves
+  "at most one message of each kind per validator", not the signature
+  count.
 
 Open after Coda's termination:
 
@@ -177,15 +241,17 @@ Open after Coda's termination:
   first take "the Coda part of the run is admissible" as their premise on
   Coda (`QChorus.FbAdmissible`). Coda's premises stated directly on the
   composed run, with a proof that they imply it, would be easier to audit.
-* **Witness runs.** In progress: a Coda run in which nobody stops and Coda
-  decides (the antecedents of termination), which needs an infinite
-  schedule of view changes
-  ([dev/CodaWitnessReport.md](dev/CodaWitnessReport.md) has the plan); and
-  a composed run on the fallback path, with a Byzantine proposer, in which
-  Coda runs and the seam holds non-vacuously. The witness of the
-  two-delay decision has `t = GST = 0`, so the antecedent "no input before
-  `t`" and the "before GST" part of (T-punctual) hold in it for lack of an
-  earlier time.
+* **Witness runs.** The antecedents of the two accountability lemmas
+  (some correct validator has not finalized by `D + 2Δ`, by `D + 4Δ`) are
+  not witnessed: in every run exhibited the correct validators finalize
+  earlier. A run for Lemma 8 (`lem:qv:acc-f`) needs a view of Coda that
+  times out. The witness of the two-delay decision has `t = GST = 0`, so
+  the antecedent "no input before `t`" holds in it for lack of an earlier
+  time.
+* **(T-punctual) and a stopped validator.** The premise asks the timer
+  expiry also of a validator that has stopped Coda. The event has no
+  consequence and every execution has it (time passes), so no behaviour is
+  lost; a premise that excepts stopped validators would be smaller.
 
 Cleanup owed once those legs land: one generic eagerness definition in
 `Timed.lean` for both models; one form of "the correct validators form a
@@ -237,7 +303,8 @@ Open after S5 ([dev/CodaReport.md](dev/CodaReport.md)):
 
 ## Findings about the paper
 
-From the design review. None has been reported to the authors yet.
+From the design review and the two audits. None has been reported to the
+authors yet.
 
 * **P1 (affects two lemmas).** Nothing orders a message delivered at an
   instant against a rule that time reaching that instant triggers. The
@@ -247,7 +314,10 @@ From the design review. None has been reported to the authors yet.
   the paper's model. The formalization adds the named premise (L-instant)
   (Design §7.1). A fix in the paper: a convention that a validator handles
   the messages delivered at an instant before the rules that time reaching
-  that instant triggers.
+  that instant triggers. The audit of the Quantum Chorus model
+  ([dev/AuditQChorus.md](dev/AuditQChorus.md), B1) reconstructed the
+  counter-run of Lemma 3 independently and found the premise necessary,
+  and minimal in the two timely-slot lemmas that take it.
 * **P2.** "The first set `S` obtained" (Algorithm 1, line 21
   (`ln:qv:clean`)) is ambiguous, and the choice is not in the persistent
   memory. No proof depends on which clean set is chosen.
@@ -259,6 +329,13 @@ From the design review. None has been reported to the authors yet.
   "no correct validator stops before sending its `Vote2`". The proof of
   Lemma 8 (`lem:qv:acc-f`) handles this by its case split; the statement in
   the prose does not.
+* **P5.** Section 3 (`sec:model`) says the validators have synchronized
+  clocks; Section 5.1 (`sec:coda:description`) says Coda's proofs allow arbitrary
+  drift of the local clocks before GST. The Quantum Chorus model follows
+  Section 3 (one clock, also before GST), Coda's timing premises follow
+  Section 5.1 (a timer is constrained only from GST on). The two readings
+  differ only before GST, where a drifting validator could vote early; no
+  timely-slot result is affected.
 
 ## Stages
 
@@ -275,11 +352,11 @@ its model edits into one cold re-solve.
 | S5 | (**done**, two witnesses open, see above) `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
 | S6 | (**done**; the mutant's violation is of an invariant, see above) `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
 | S7 | (**done**; the enabledness results and the composed timed claims are S8's) `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis, stated without auxiliary rows; axiom pins |
-| S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. The fallback's enabledness is the named hypothesis `QChorus.FbAcceptsInputs` (Design §4.2), not a class field. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
+| S8 | (**done**) Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. The fallback's enabledness is the named hypothesis `QChorus.FbAcceptsInputs` (Design §4.2), not a class field. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
 | S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
-| S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
+| S10 | (**done**) Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
 | S11 | (**done**) Counting results (Design §6.5) | pinned |
-| S12 | Independent audit of statements, premises and model fidelity | findings resolved or recorded |
+| S12 | (**done**) Independent audit of statements, premises and model fidelity | findings resolved or recorded |
 
 S8 and S10 are the bulk of the effort. S5 and S6 can run in parallel once
 S4 is done; their re-solves are serialised.
@@ -339,4 +416,10 @@ S4 is done; their re-solves are serialised.
 * 2026-12-05, sixth — Lemma 4, 5, 8, then Lemma 3 and 7 integrated: every
   stated claim of Quantum Chorus is proven against the contract. Coda's
   temporal instance and the join integrated. `Finite proposer` removed
-  from the four claims that listed it (no proof used it).
+  from the four claims that listed it (no proof used it). The composed
+  system's timed results, the counting results of Coda and four witness
+  runs integrated (the last one a composed run in which Coda runs); one definition of the quorum counts for both models.
+  One cold solve of the whole repository. Two independent audits of the
+  models against the paper ([dev/AuditCoda.md](dev/AuditCoda.md),
+  [dev/AuditQChorus.md](dev/AuditQChorus.md)); their findings are applied
+  as documentation or listed above as open.

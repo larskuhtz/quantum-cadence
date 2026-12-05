@@ -24,16 +24,22 @@ paper's sentence it formalizes.
 * *The results follow from the premises listed and nothing else*: each
   proof is kernel-checked and its axioms are pinned.
 * *The premises of a result can hold together*: a witness run meeting all
-  of them at once. Two exist: for Coda's two-delay decision
-  (`Coda.Witness.unanimous_fast_premises_satisfiable`), and for every
-  premise on Quantum Chorus's runs with every hypothesis on the
-  configuration (`QChorus.Witness.premises_satisfiable`, a run of the
-  composed system on the fast path, in which Coda receives no input and the
-  seam of §3 holds for that reason). **Not written yet**
-  ([Status.md](Status.md)): a run for Coda's termination, and a composed
-  run in which Coda runs; until then, that the premises of Coda's
-  termination hold together, and that the seam can hold when Coda runs,
-  rests on reading them.
+  of them at once. Four exist: for Coda's two-delay decision
+  (`Coda.Witness.unanimous_fast_premises_satisfiable`); for Coda's
+  termination (`Coda.TerminationWitness.termination_premises_satisfiable`,
+  a run in which no correct validator ever stops); for every premise on
+  Quantum Chorus's runs with every hypothesis on the configuration
+  (`QChorus.Witness.premises_satisfiable`, a run of the composed system on
+  the fast path, in which Coda receives no input and the seam of §3 holds
+  for that reason); and for the same premises with the seam while Coda
+  runs (`System.FallbackWitness.premises_satisfiable`, a run of the
+  composed system on the fallback path, with a Byzantine proposer, in
+  which the correct validators input to Coda and Coda decides). **Not
+  witnessed**: the antecedents of the two accountability lemmas, "some
+  correct validator has not finalized by `D + 2Δ`" (Lemma 7
+  (`lem:qv:acc-half`)) and "… by `D + 4Δ`" (Lemma 8 (`lem:qv:acc-f`)).
+  Every premise of both lemmas is met in a witness; no run exhibited makes
+  a correct validator finalize that late.
 * *That a premise describes real networks and real validators* is the
   auditor's judgement. The column "Paper" says which sentence of the
   paper's model it formalizes; one premise, (L-instant), formalizes no
@@ -55,10 +61,10 @@ Definitions:
 
 | Tag | Lean name | What it says | Paper |
 |---|---|---|---|
-| (N-delivery) | `Coda.Delivery`, `QChorus.NDelivery` | For every time `τ` of the run: a message that a correct validator has sent and that stays alive throughout `[τ, max(τ,GST)+Δ]` reaches every correct recipient at some time in `[max(τ,GST), max(τ,GST)+Δ]`. "Reaches" is: at some state in that interval the recipient holds the message, or its receive action for it is disabled (it does not keep such messages at that time: not participating, halted, not started, the view out of its window, the deadline passed, or it already holds one). | Section 3 (`sec:model`), "After GST, message delays are bounded by the known `Δ` …" |
+| (N-delivery) | `Coda.Delivery`, `QChorus.NDelivery` | For every time `τ` of the run: a message that a correct validator has sent and that stays alive throughout `[τ, max(τ,GST)+Δ]` reaches every correct recipient at some time in `[max(τ,GST), max(τ,GST)+Δ]`. "Reaches" is: at some state in that interval the recipient holds the message, or its receive action for it is disabled (it does not keep such messages at that time: not participating, halted, not started, the view more than one above the message's, the deadline passed; in Quantum Chorus also when it already holds one from that sender). | Section 3 (`sec:model`), "After GST, message delays are bounded by the known `Δ` …" |
 | (L-eager) | `Coda.Eager`, `QChorus.LEager` | While a rule action of a correct validator is enabled, time does not pass beyond `max(now, GST)`: from GST on the clock stands still until no rule is enabled. The rule actions are an enumerated list (`Coda.Label.IsRule`, `QChorus.IsRule`). | Section 4.1 (`sec:qv:description`), "Every rule fires as soon as its condition holds"; Section 3 (`sec:model`), "Local computation is instantaneous" |
 | (C-none) | `Coda.NoCrashAfterGst` | No correct validator crashes at or after GST. (The Quantum Chorus model has no crash action: nothing of Algorithm 1 is volatile.) | Section 3 (`sec:model`), "The adversary crashes correct validators only before GST …" |
-| (T-punctual) | `Coda.TimerPunctual` | A correct validator's view timer expires, for a view entered at `e ≥ GST`, exactly at `e+5Δ`; for a view entered before GST, at some time up to `GST+5Δ`. | Section 5.1 (`sec:coda:description`), "arbitrary drift of the local clocks before GST and … drift-free clocks after GST"; Algorithm 2, line 43 (`ln:core:on_timer_header`) |
+| (T-punctual) | `Coda.TimerPunctual` | A correct validator's view timer expires, for a view entered at `e ≥ GST`, exactly at `e+5Δ`; for a view entered before GST, at some time, with no bound. | Section 5.1 (`sec:coda:description`), "arbitrary drift of the local clocks before GST and … drift-free clocks after GST"; Algorithm 2, line 43 (`ln:core:on_timer_header`) |
 | (L-rotation) | `Coda.LeaderRotation` | For some `k`, every `k` consecutive views contain a view with a correct leader. Weaker than round-robin, which gives `k = n`. | Section 5.1 (`sec:coda:description`), "rotates round-robin among the validators" |
 | (S-clock) | `QChorus.SClock` | The run's clock is the model's global time, and no step jumps over one of the three deadlines `D`, `D+Δ`, `D+2Δ`. | Section 3 (`sec:model`), "validators have synchronized clocks"; Algorithm 1, line 46 (`ln:qv:vote`), "upon time reaches `D`" |
 | (S-timely) | `QChorus.STimely` | The slot is timely: its starting time `D−Δ` is at least GST and every correct validator participates by then. | Section 3 (`sec:model`), "We call a slot timely if …" |
@@ -116,14 +122,21 @@ admissibility:
   (`QChorus.AllParticipate`) where a lemma says so; (S-timely) where the
   lemma is about a timely slot.
 
-## 5. What is not a premise
+## 5. What is not a named premise
 
-* **(L-finite)**, "only finitely many handlers in any finite time
-  interval": every run of the run type has an unbounded clock
-  (`TLRun.clk_unbounded`), so it holds by construction
-  (`QChorus.lFinite`). "The clock reaches every time" says "finitely many
-  steps before any time" only when time has no last instant, which the
-  hypothesis `0 < Δ` of §2 gives.
+* **(L-finite)**, "each validator executes only finitely many handlers in
+  any finite time interval" (Section 3 (`sec:model`)), is an assumption,
+  but it is carried by the type of runs and not by a named premise: every
+  run has an unbounded clock (`TLRun.clk_unbounded`, `QChorus.lFinite`),
+  so only finitely many steps happen before any time. This covers every
+  step of a run, not only handlers: receptions (of Byzantine validators'
+  messages too), timer expiries, crashes and inputs. Every step is a step
+  at one validator, so with finitely many validators it says what the
+  paper's sentence says for handlers, and it says in addition that the
+  environment's events at a validator are finitely many in finite time.
+  "The clock reaches every time" says "finitely many steps before any
+  time" only when time has no last instant, which the hypothesis `0 < Δ`
+  of §2 gives.
 * **Aliveness** of a message (`Coda.Alive`) is a definition: a Coda message
   of view `W` sent by `s` is alive while `s` has entered no view above
   `W+1` (Algorithm 2, line 15 (`ln:rule_abandon`)). A message of Quantum
@@ -143,7 +156,7 @@ removed from that result's row.
 | `QChorus.finalize_after_halt` | (N-delivery) for `Finalized`, (L-eager) | finitely many validators; `0 < Δ` |
 | `QChorus.halting_by`, `QChorus.halting_bound` | (N-delivery) for `Finalized`, (L-eager) | finitely many validators; a correct supermajority; the fallback accepts a stop; `0 < Δ` |
 | `QChorus.eager_fires_once` | none | none |
-| `Coda.termination`, `Coda.termination_gst`, `Coda.eventual_termination` | (N-delivery), (L-eager), (C-none), (L-rotation), of (T-punctual) "not early, after GST", "on time, after GST" and "before GST, by `GST + 5Δ`" | finitely many validators and proposers; a correct supermajority; `0 < Δ`; every entry vector is a meta-block; every view has a successor |
+| `Coda.termination`, `Coda.termination_gst`, `Coda.eventual_termination` | (N-delivery), (L-eager), (C-none), (L-rotation), of (T-punctual) "not early, after GST", "on time, after GST" and "before GST, eventually" | finitely many validators and proposers; a correct supermajority; `0 < Δ`; every entry vector is a meta-block; every view has a successor |
 | `QChorus.termination`, `QChorus.eventual_halting` | (N-delivery) for votes, path votes and `Finalized`; (L-eager); of (S-clock) only "the run's clock is the model's time"; the seam (§3), of which only the contract's termination is used | finitely many validators; a correct supermajority; the vectors exist; the fallback accepts its inputs; `0 < Δ` |
 | `QChorus.accountability_f` | (S-timely); (N-delivery) for votes, path votes and `Finalized`; (L-eager); (S-clock); the seam (§3), of which only the contract's two-delay decision is used | the deadlines are `D`, `D+Δ`, `D+2Δ`; finitely many validators; a correct supermajority; the vectors exist; the fallback accepts an input; `0 < Δ` |
 | `QChorus.proposal_inclusion` | (S-timely); of (S-clock) only "the run's clock is the model's time"; of (L-instant) only its chunk part | none |

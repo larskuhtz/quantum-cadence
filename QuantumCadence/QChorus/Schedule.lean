@@ -490,10 +490,10 @@ vector. The model's `vote`, `pathvote`, `speculate`, `fast_finalize`,
 `fallback_finalize` and `fb_input` take the vector they send, finalize or
 input as a parameter, and are enabled only for a vector with the entries the
 paper's handler computes; without these, a handler of the paper could be
-disabled in the model. Design §5.1 calls them assumptions on the immutable
-projections; they are not first-order, so the model does not state them, and
-at the concrete instance, where the vectors are functions, each holds by
-computation. A finding: Design §7.1 does not list it. -/
+disabled in the model. They are not first-order, so the model does not state
+them; they are a hypothesis of the claims (Design §7.1), and at the concrete
+instance, where the vectors are functions, each holds by computation
+(`System.vectorsExist`). -/
 structure VectorsExist (th : QTheory) : Prop where
   /-- Every choice of a value per proposer is a vote's entry vector. -/
   vote_vectors : ∀ g : proposer → val, ∃ e, ∀ p, th.vent e p = g p
@@ -514,9 +514,10 @@ can input any meta-block, and a correct party that has not stopped can stop.
 Quantum Chorus gives its inputs through the contract's relations (`fb_input`
 "inputs `a` to the fallback consensus", Algorithm 1, line 70
 (`ln:qv:input`); `halt` stops its part), so each of the two handlers is
-enabled only where the fallback consensus accepts the input. The contract
-class does not have these fields yet; this is their statement over the
-instance, used as a hypothesis until they are fields. -/
+enabled only where the fallback consensus accepts the input. It is a
+hypothesis of the claims and not a field of the contract's timed level,
+because two claims that need its stop half take no timed instance (Design
+§4.2); for Coda it is proven (`System.fbAcceptsInputs`). -/
 def FbAcceptsInputs : Prop :=
   (∀ st p x, fb.reachable st → ¬ nset.is_byz p = true → ¬ fb.stopped st p →
     (∀ y, ¬ fb.hasInput st p y) → ∃ st', fb.input st p x st') ∧

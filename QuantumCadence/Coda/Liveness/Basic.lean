@@ -27,8 +27,8 @@ first user; Coda's termination is the next.
   expired timer), `step_of_first` (the step that sets a row for the first
   time, with the row's setter lemma from [Steps.lean](Steps.lean)).
 * **(T-punctual)**: `timer_not_before` (an entry at or after GST has no
-  expired timer before `5Δ` later) and `timer_by` (every entry has its timer
-  expired by `max(entry, GST) + 5Δ`).
+  expired timer before `5Δ` later) and `timer_expires` (every entry's timer
+  eventually expires).
 * **(L-eager)**: `Quiescent` (no rule action of a correct validator is
   enabled) and `exists_quiescent` (from every state, a quiescent state
   follows before the clock passes `max(now, GST)`; from GST on, at the same
@@ -371,22 +371,19 @@ theorem timer_not_before {Δ : time} (r : TCodaRun th time) (hp : TimerPunctual 
   obtain ⟨k, hk, hl⟩ := expire_of_timer r h
   exact le_trans (hp.notEarly m i V hi hm hg k hl) (r.clk_le_of_le hk)
 
-/-- **Every entry's timer expires by `max(entry, GST) + 5Δ`.** -/
-theorem timer_by {Δ : time} (r : TCodaRun th time) (hp : TimerPunctual Δ r) {i : node}
+/-- **Every entry's timer eventually expires**: at `5Δ` after the entry if
+it is at or after GST (`onTime`), at some time otherwise (`beforeGst`). -/
+theorem timer_expires {Δ : time} (r : TCodaRun th time) (hp : TimerPunctual Δ r) {i : node}
     (hi : ¬ nset.is_byz i = true) {V : view} {m : Nat} (hm : EntersAt r i V m) :
-    ∃ n, r.clk n ≤ r.ref m + 5 • Δ ∧ TimerExpired (r.at' n) i V := by
-  by_cases hg : r.gst ≤ r.clk m
-  · obtain ⟨n, hl, hc⟩ := hp.onTime m i V hi hm hg
-    have htr := r.steps n
-    rw [hl] at htr
-    refine ⟨n + 1, ?_, expire_timer_effect htr⟩
-    rw [hc, r.ref_eq_of_gst_le hg]
-  · obtain ⟨n, hl, hc⟩ := hp.beforeGst m i V hi hm (lt_of_not_ge hg)
-    have htr := r.steps n
-    rw [hl] at htr
-    refine ⟨n + 1, ?_, expire_timer_effect htr⟩
-    have : r.ref m = r.gst := max_eq_right (le_of_lt (lt_of_not_ge hg))
-    rw [this]; exact hc
+    ∃ n, TimerExpired (r.at' n) i V := by
+  obtain ⟨n, hl⟩ : ∃ n, r.lbl n = .expire_timer i V := by
+    by_cases hg : r.gst ≤ r.clk m
+    · obtain ⟨n, hl, -⟩ := hp.onTime m i V hi hm hg
+      exact ⟨n, hl⟩
+    · exact hp.beforeGst m i V hi hm (lt_of_not_ge hg)
+  have htr := r.steps n
+  rw [hl] at htr
+  exact ⟨n + 1, expire_timer_effect htr⟩
 
 end Punctual
 
@@ -517,7 +514,7 @@ info: 'Coda.delivered' depends on axioms: [propext, Classical.choice, Quot.sound
 #print axioms Coda.delivered
 
 /--
-info: 'Coda.timer_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Coda.timer_expires' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Coda.timer_by
+#print axioms Coda.timer_expires

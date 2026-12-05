@@ -165,7 +165,7 @@ A section after the Coda safety table, for example:
 ```markdown
 ### Quantum Chorus running Coda — no contract hypothesis
 
-[QuantumCadence/System.lean](QuantumCadence/System.lean) plugs Coda into
+[QuantumCadence/System.lean](../../QuantumCadence/System.lean) plugs Coda into
 Quantum Chorus. Each result holds in every reachable state of the composed
 system (`System.Reachable c st`), at every configuration `c` meeting
 `System.Config.Valid`: distinct proposers are distinct validators,

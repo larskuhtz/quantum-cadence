@@ -12,10 +12,10 @@ Lemma 6, and the state-level part of Lemma 3), for the composed system and
 module by module through a contract; and every timed lemma (Lemmas 3, 4, 5,
 7, 8 and 12, with the claims they rest on), for every run that meets named
 premises about the network and the clocks; and the count of a view's
-broadcasts (Lemma 9) with the counting form of the view-change rule. Open:
-Lemma 10, which counts words of an implementation's memory, is not
-formalized; of the runs that show that the premises of the timed results
-can hold together, two exist and two are being written.
+broadcasts (Lemma 9) with the counting form of the view-change rule. Not formalized:
+Lemma 10, which counts words of an implementation's memory. Four runs
+show that the premises of the timed results can hold together, one of
+them a run of the composed system in which Coda runs.
 Section 6 of the paper (the Conductor) is out of scope.
 [docs/Status.md](docs/Status.md) says exactly where the work stands.
 

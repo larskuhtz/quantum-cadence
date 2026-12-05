@@ -18,7 +18,10 @@ by [Coda/Certify.lean](Coda/Certify.lean). The contract instance
 ## How to read it
 
 Each action is one rule of Algorithm 2 and cites its lines. A guard is the
-rule's condition, read off the pseudocode; nothing is added. Where the model
+rule's condition, read off the pseudocode, or, for two conjuncts, off the
+rules Section 5.1 (`sec:coda:description`) states in prose: which views'
+messages a validator keeps (`keeps`, in the receive actions) and that a
+stopped validator takes no input (`start`). Nothing else is added. Where the model
 is wider than the pseudocode (more behaviours), Design §8 lists the place.
 
 **Validators and messages** (Design §3). A validator's handler requires that
@@ -594,7 +597,9 @@ safety [strong_unanimity]
 
 /-- **Obligation, per proposer** (Lemma 14 (`lem:coda:obligation`)): if a
 correct validator decides a value other than `ALLSAFE` for `p`, some
-correct validator input that value for `p`. -/
+correct validator input that value for `p`. The input record `aux_inp J`
+is written only by `start`, an action of a correct validator, so `J` is
+correct (the invariant `inp_correct`). -/
 safety [obligation]
   ∀ (I : node) (Y : mb) (P : proposer),
     ¬ is_byz I → local_decided I Y → ent Y P ≠ allsafe → ∃ J, aux_inp J P (ent Y P)
@@ -606,14 +611,14 @@ safety [one_prepare]
   ∀ (S : node) (V : view) (X Y : mb),
     ¬ is_byz S → msg_prepare S V X → msg_prepare S V Y → X = Y
 
-/-- A correct validator broadcasts at most one `VOTE1` per view
-(Claim 4(2) (`item:coda-one-message`)). -/
+/-- A correct validator broadcasts at most one `VOTE1` per view (the
+uniqueness part of Claim 4(2) (`item:coda-one-message`)). -/
 safety [one_vote1]
   ∀ (S : node) (V : view) (X Y : mb),
     ¬ is_byz S → msg_vote1 S V X → msg_vote1 S V Y → X = Y
 
-/-- A correct validator broadcasts at most one `VOTE2` per view
-(Claim 4(2) (`item:coda-one-message`)). -/
+/-- A correct validator broadcasts at most one `VOTE2` per view (the
+uniqueness part of Claim 4(2) (`item:coda-one-message`)). -/
 safety [one_vote2]
   ∀ (S : node) (V : view) (X X' G G' : mb),
     ¬ is_byz S →
@@ -623,7 +628,8 @@ safety [one_vote2]
 
 /-- Every echo of a correct validator carries a value admissible for its
 proposer: `ALLSAFE`, or a value some correct validator input for it
-(Claim 17(1) (`item:coda-obligation-echo`)). -/
+(Claim 17(1) (`item:coda-obligation-echo`)); the inputting validator is
+correct by the invariant `inp_correct`. -/
 safety [echo_admissible]
   ∀ (S : node) (W : view) (P : proposer) (E : entry),
     ¬ is_byz S → msg_echo S W P E → E = allsafe ∨ ∃ I, aux_inp I P E

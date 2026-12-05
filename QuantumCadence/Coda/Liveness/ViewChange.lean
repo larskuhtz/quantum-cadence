@@ -344,7 +344,7 @@ theorem stuck_vote2 [Fintype node] [Fintype proposer] [ByzNodeSetHonestQuorum no
   intro i hi
   obtain ⟨n₁, hn₁⟩ := stuck_in_view hΔ hs i hi
   obtain ⟨e, -, he⟩ := exists_entersAt r (hn₁ n₁ le_rfl)
-  obtain ⟨n₂, -, ht⟩ := timer_by r hs.adm.punctual hi he
+  obtain ⟨n₂, ht⟩ := timer_expires r hs.adm.punctual hi he
   obtain ⟨g, hg⟩ := guard_exists (r.reachable n₁) i V (hn₁ n₁ le_rfl)
   obtain ⟨j, hj, -, hv⟩ := settles r hs.adm.eager (hs.gst_le_of (le_max_right (max n₁ n₂) N₀))
     (t_above hΔ _) (l := .timeout i V g) trivial hi (G := fun st => SentVote2 st i V)

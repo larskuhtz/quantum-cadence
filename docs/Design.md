@@ -266,9 +266,12 @@ Properties, each for `reachable st` and correct parties:
   `decided st p y → ent y j ≠ allsafe →
   ∃ w x, ¬ byz w ∧ hasInput st w x ∧ ent x j = ent y j`.
 
-Strong unanimity is stated over the inputs made *so far*. This is the
-paper's property (which speaks of the whole execution) in the form a
-state-based consumer can use, and it is stronger: it holds at every prefix.
+Strong unanimity and obligation are stated over the inputs made *so far*.
+This is the paper's property (which speaks of the whole execution) in the
+form a state-based consumer can use, and it is stronger: it holds at every
+prefix. So the contract asks of an implementation more than Step 6's
+wording does; an implementation that met only the whole-execution form
+would not be covered by the results about Quantum Chorus.
 Coda's proof gives exactly this (the induction of Claim 16
 (`clm:coda:unanimity_invariant`) is over the order of events). The
 whole-execution form follows from it and is derived as a corollary so the
@@ -370,10 +373,11 @@ typing fact. They meet in two handlers: `fb_input` inputs the `mb` whose
 entry at each proposer is `ofVal` of the adopted value, with
 `ofVal : val → entry` injective and never `allsafe`; `fallback_finalize`
 finalizes the `fmb` that the decided `mb` *strips to* (`allsafe` becomes
-`bot`, `ofVal v` becomes `v`). Extensionality of both projections and the
-existence of the meta-blocks the handlers build are `assumption`s on the
-immutable projections. At the instantiation the vectors are functions and
-every such assumption is proved by computation (`System.lean`).
+`bot`, `ofVal v` becomes `v`). Extensionality of both projections is an `assumption` on the
+immutable projections. The existence of the vectors the handlers build is
+not first-order and is not stated in the model: it is the hypothesis
+`QChorus.VectorsExist` of the timed claims (§7.1). At the instantiation the
+vectors are functions and both are proved by computation (`System.lean`).
 
 Encoding. `immutable relation good (v : val)`: the verdict of the
 decode/re-encode check for `v`. `good bot` holds. The checked value is
@@ -779,7 +783,7 @@ participates"; `start` and `stop` by the caller conditions of §4.2; `tick`,
 | (L-instant) | the step of (N-delivery) for a chunk precedes every step at which its recipient fires `vote` at a time `≥ max(τ,GST)+Δ`; the same for a vote and the recipient's `entry_fb_root` and `entry_fb_bot` | none: the paper's tacit assumption (below) |
 | (L-finite) | time diverges | "only finitely many handlers in any finite time interval" |
 | (C-none) | no `crash` after GST | "crashes correct validators only before GST" |
-| (T-punctual) | for a correct validator `i`: if `i` enters `V` at `e ≥ GST`, `expire_timer i V` occurs at time `e+5Δ` and at no earlier time; if `e < GST`, it occurs at some time `≤ GST+5Δ`, with no lower bound. (The action reads nothing, so the model does not exclude an expiry before the entry, and the premise does not either: no result needs it) | "arbitrary drift … before GST and … drift-free clocks after GST" |
+| (T-punctual) | for a correct validator `i`: if `i` enters `V` at `e ≥ GST`, `expire_timer i V` occurs at time `e+5Δ` and at no earlier time; if `e < GST`, it occurs at some time, with no bound on when. (The action reads nothing, so the model does not exclude an expiry before the entry, and the premise does not either: no result needs it) | "arbitrary drift … before GST and … drift-free clocks after GST" |
 | (S-clock) | the run's clock is the model's `now`, and no `tick` jumps over `t_dead`, `t_path` or `t_adopt` (Quantum Chorus) | "validators have synchronized clocks"; "upon time reaches `D`" |
 | (S-config) | `t_path = t_dead + Δ`, `t_adopt = t_dead + 2Δ` | Steps 3 and 4 |
 | (S-timely) | `t_dead − Δ ≥ GST`, and every correct validator participates by `t_dead − Δ` | "timely" (Section 3, Slots) |
@@ -820,9 +824,11 @@ during" the interval, at one time of it, and whether it is kept is decided
 by the recipient's rules at that time (proof of Claim 2 (`clm:qv:halting`):
 "This interval starts no earlier than `S`, so the validator participates
 when the messages arrive"). A receive action for a sent message of a
-correct sender is disabled exactly when the recipient already holds it or
-does not keep such messages (not participating, halted, not started, the
-view out of its window, the deadline passed). So a validator that starts
+correct sender is disabled exactly when the recipient does not keep such
+messages (not participating, halted, not started, the view more than one
+above the message's, the deadline passed) or, in Quantum Chorus, already
+holds one from that sender; Coda's receive actions stay enabled for a
+message already held, and the premise's "holds" disjunct covers that. So a validator that starts
 participating in mid-interval is not owed the message.
 
 *(L-eager) is about the clock, not about labels.* "Enabled" quantifies
@@ -847,10 +853,14 @@ proofs leave slack between deliveries and timers; whether they need it is
 checked when they are written, and if they do that is a further finding.
 
 *(T-punctual), before GST.* A view entered before GST must still time out:
-the proof of Claim 13 (`clm:coda:all_enter`) uses it. Drift-free from GST, at
-most `5Δ` of local time remain at GST. A timer started before GST may also
-expire early: the clocks drift arbitrarily until GST, so the premise gives
-no lower bound for it.
+the proof of Claim 13 (`clm:coda:all_enter`) uses it, and uses no more than
+that it happens ("the timer … eventually reaches `5Δ`"). The premise asks
+exactly that. A bound of `GST + 5Δ` would follow from drift-free clocks
+after GST only if a local clock never ran backwards before GST, which the
+paper does not say; and the clocks drift arbitrarily until GST, so there is
+no lower bound either. (The premise was first stated with the bound
+`GST + 5Δ`; the audit of the Coda model found the surplus, and the proofs
+did not need it.)
 
 The premises name environment events only, they bind correct parties only,
 and there is no premise on anything attributed to a Byzantine validator.
@@ -903,10 +913,39 @@ gets its witness run when it is proved.
 | Votes of Byzantine validators | name roots of chunks | name any value | `good` is a verdict per value |
 | Crashes in the composed system | the validator crashes | its Coda part crashes | the Quantum Chorus part has nothing volatile (§3.4) |
 | Eagerness | every rule fires as soon as enabled | untimed models do not force any step; timed claims force rule actions from GST only | safety holds for more runs; before GST the paper's validators may be crashed |
-| Leader rotation | round-robin | any assignment with a correct leader in every `n` consecutive views | the termination proof uses only that `V*` exists |
+| Leader rotation | round-robin | the model allows any assignment of at most one leader to each view above view 1 (`leader_functional`, `leader_exists`, `no_leader_view1`); the timed results assume (L-rotation): for some `k`, every `k` consecutive views contain one with a correct leader | safety holds for every assignment; the termination proof uses only that `V*` exists; round-robin gives (L-rotation) |
+| Timer expiry | "upon `5Δ` time has elapsed since entering `view_i`" | `expire_timer i V` has no guard: in the untimed model a timer can expire at any time, also before its view is entered | more behaviours; safety does not depend on when a timer expires; the timed results assume (T-punctual) |
+| Coda's inputs | a value per proposer (`VALUE`, which has no `ALLSAFE`) | `start i x` accepts any meta-block, also one with `ALLSAFE` entries | more behaviours; `strong_unanimity` carries the case as a disjunct and the contract's form excludes it; Quantum Chorus inputs values only |
+| `crash` | correct validators crash, before GST | `crash i` has no guard: it applies to any validator at any time, also one that has not started or has stopped | more behaviours; a Byzantine validator has no state that an action reads; the timed results assume (C-none) |
 
-No place is narrower. A review item for every action is: "is there a
-behaviour of the pseudocode this guard excludes?"
+| Size of a quorum set | "a set of `2f+1`" accepted entries (a clean set), accepted `VOTE2` messages (the view-change rule) | a set that the threshold predicate accepts, which at the concrete family is a set of *at least* `2f+1` validators | every step taken on a larger set is the paper's step on some subset of exactly `2f+1`: a subset of a clean set is clean and keeps the fast entry or the `f+1` entries that decide the adoption; a subset of a view-change set keeps the lock or the `f+1` guards sharing the echoed entry; and a set with no entry shared by `f+1` members has no such subset. Argued here, not formalized |
+| `entry_fast` before the trigger of Step 3 | fast and fallback entries are computed in one handler | `entry_fast` is a rule of its own, enabled as soon as a supermajority of the held votes name one value, and (L-eager) forces it then | §5.3, "The trigger of Step 3": the paper's trigger for a fast entry is that supermajority; only the path vote waits for all entries |
+| `speculate` after a finalization | speculation is part of the path-vote handler | if the validator finalizes at the same instant before its `speculate` step, the step is disabled for good | the model's speculations are a subset of the paper's; no result says that a speculation happens |
+
+No guard of an action excludes a behaviour of the pseudocode's correct
+validator; a review item for every action is: "is there a behaviour of the
+pseudocode this guard excludes?" Two places where the model keeps or admits
+less, neither a restriction of a correct validator's behaviour:
+
+* **What a validator keeps.** A receipt row holds at most one `Vote`, one
+  `PathVote`, one `Finalized` and one chunk per sender, as the variables
+  that Algorithm 1's rules read do (`chunk_i[j]`; "At most one `Vote` from
+  each validator is added to `votes_i`, and at most one `PathVote`";
+  "Received `Finalized` messages (at most one per validator)"). Algorithm 1
+  also persists every received message; a second, different message of a
+  Byzantine sender that reaches the same validator is not recorded in the
+  model, and no rule of the paper reads it. So the evidence of the
+  accountability results and the hypothesis of speculative safety speak of
+  the recorded messages only: the results promise evidence among them, and
+  speculative safety needs no conflict among them, which is in each case
+  the stronger statement.
+* **Configurations without a good root.** `propose` takes a root that
+  passes the check and is not `⊥`. At a configuration in which no root
+  passes the check no correct proposer can propose, and the timed results
+  about a timely slot hold there vacuously. A correct proposer's root
+  passes the check by construction (`Encoding.lean`), so no execution of
+  the paper is at such a configuration; the witness runs are at
+  configurations with good roots.
 
 ## 9. Tool decisions
 

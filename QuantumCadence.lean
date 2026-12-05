@@ -18,6 +18,7 @@ import QuantumCadence.Coda.UnanimousFast
 import QuantumCadence.Coda.Termination
 import QuantumCadence.Coda.Temporal
 import QuantumCadence.Coda.Witness
+import QuantumCadence.Coda.Witness.Termination
 import QuantumCadence.Coda.MessageComplexity
 import QuantumCadence.Coda.ViewChangeCounts
 import QuantumCadence.QChorus.Certify
@@ -33,6 +34,7 @@ import QuantumCadence.QChorus.Witness
 import QuantumCadence.System
 import QuantumCadence.System.Inputs
 import QuantumCadence.System.Timed
+import QuantumCadence.System.Witness
 
 /-! # Quantum Cadence — machine-checked verification: the index
 
@@ -129,11 +131,13 @@ what is assumed about Coda's part of the run is the one premise
 says: once a correct validator has input to Coda, Coda's part of the run
 meets Coda's own premises (the first paragraph of "Coda — timed results"
 below). It is a premise about the run and is not derived from premises
-stated on the composed run. One run of the composed system meets every
-premise at once (`QChorus.Witness.premises_satisfiable`, under "Supporting
-results"), but Coda receives no input in it; a run in which Coda runs and
-`CodaAdmissible` holds is not exhibited yet
-([docs/Status.md](docs/Status.md)).
+stated on the composed run. Two runs of the composed system, under
+"Supporting results", show that the premises can hold together: one on the
+fast path, in which Coda receives no input and the seam premise holds for
+lack of one (`QChorus.Witness.premises_satisfiable`), and one on the
+fallback path, with a Byzantine proposer, in which Coda receives inputs,
+decides, and its part of the run meets Coda's premises
+(`System.FallbackWitness.premises_satisfiable`).
 
 The sections that follow give the same properties module by module:
 Quantum Chorus over any fallback consensus that meets the contract, and
@@ -248,8 +252,10 @@ timers, leader rotation) and under the configuration hypotheses named.
 | Result | Statement |
 |---|---|
 | `QuantumCadence.Encoding.check_succeeds_iff_good`, `check_independent` | the decode/re-encode check on `f+1` validated chunks under a root succeeds exactly when the root is the root of some proposal's encoding, whichever chunks are used: one verdict per root, which the models write `good` |
+| `Coda.TerminationWitness.termination_premises_satisfiable`, `run_decides`, `run_never_stops`, `run_enters_every_view`, `run_contract_admissible` | the premises of Coda's termination can hold together: one configuration (4 validators, one Byzantine) and one run of the Coda model meet every hypothesis and antecedent of `Coda.termination`, `Coda.termination_gst` and `Coda.eventual_termination` at once. No correct validator ever stops in it; every correct validator decides and then enters every view, one view change every `5Δ`, and the run is admissible for Coda's instance of the contract. A variant with GST at 5 exercises the timer premise for a view entered before GST ([QuantumCadence/Coda/Witness/Termination.lean](QuantumCadence/Coda/Witness/Termination.lean)) |
 | `QuantumCadence.IdealFallback.idealFull` | the contract classes have an instance: they are not contradictory |
 | `QChorus.Witness.premises_satisfiable`, `QChorus.Witness.run_finalizes`, `QChorus.Witness.run_halts` | the premises on Quantum Chorus's runs can hold together: one configuration of the composed system (4 validators, all correct, one proposer) and one run meet (N-delivery), (L-eager), (L-instant), (S-clock), (S-timely) and every hypothesis on the configuration at once, and in that run every validator finalizes on the fast path and halts. Coda receives no input in it, so the seam premise holds in it for lack of an input ([QuantumCadence/QChorus/Witness.lean](QuantumCadence/QChorus/Witness.lean)) |
+| `System.FallbackWitness.premises_satisfiable`, `run_terminates`, `run_eventually_halts`, `run_inputs_at`, `run_decides`, `run_finalizes`, `run_halts` | the premises of the composed system's timed results can hold together while Coda runs: one configuration (4 validators, one Byzantine, which is the one proposer) and one run meet (N-delivery), (L-eager), (L-instant), (S-clock), (S-timely), `System.CodaAdmissible` and every hypothesis on the configuration at once, and a correct validator inputs to Coda in it. The proposer's chunk reaches one validator only; the correct validators vote differently, take the fallback path, input `⊥` for the proposer to Coda at `D + 2Δ`, Coda decides it in its first view, and every correct validator finalizes the meta-block that excludes the proposer and halts. `System.termination` and `System.eventual_halting` are applied to it ([QuantumCadence/System/Witness.lean](QuantumCadence/System/Witness.lean)) |
 | `Coda.Witness.unanimous_fast_premises_satisfiable`, `Coda.Witness.run_decides` | the premises of Coda's two-delay decision can hold together: one configuration (4 validators, one Byzantine) and one run of the Coda model meet every hypothesis and antecedent of `Coda.unanimous_fast` at once, and in that run every correct validator decides ([QuantumCadence/Coda/Witness.lean](QuantumCadence/Coda/Witness.lean)) |
 | `QChorus.Concrete.quorumCounts_halfFaulty`, `QChorus.Concrete.fewFaults_halfFaulty`, `QChorus.Concrete.correctQuorumExists_gen` | the hypotheses on the quorum system that the timed results take hold at the concrete quorum system: with `3f+1` validators, `⌊f/2⌋` of them Byzantine, thresholds are counts (`2f+1`, `f+1`); and for every `n ≥ 3f+1` with at most `f` Byzantine, the correct validators contain a supermajority |
 
@@ -741,6 +747,48 @@ info: 'Coda.fallbackConsensusFull_toSafety' depends on axioms: [propext, Classic
 #print axioms Coda.fallbackConsensusFull_toSafety
 
 /--
+info: 'System.FallbackWitness.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.FallbackWitness.premises_satisfiable
+
+/--
+info: 'System.FallbackWitness.run_terminates' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.FallbackWitness.run_terminates
+
+/--
+info: 'System.FallbackWitness.run_eventually_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.FallbackWitness.run_eventually_halts
+
+/--
+info: 'System.FallbackWitness.run_inputs_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.FallbackWitness.run_inputs_at
+
+/--
+info: 'System.FallbackWitness.run_decides' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.FallbackWitness.run_decides
+
+/--
+info: 'System.FallbackWitness.run_finalizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.FallbackWitness.run_finalizes
+
+/--
+info: 'System.FallbackWitness.run_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.FallbackWitness.run_halts
+
+/--
 info: 'Coda.Witness.unanimous_fast_premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -751,6 +799,42 @@ info: 'Coda.Witness.run_decides' depends on axioms: [propext, Classical.choice, 
 -/
 #guard_msgs in
 #print axioms Coda.Witness.run_decides
+
+/--
+info: 'Coda.TerminationWitness.termination_premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.TerminationWitness.termination_premises_satisfiable
+
+/--
+info: 'Coda.TerminationWitness.run_decides' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.TerminationWitness.run_decides
+
+/--
+info: 'Coda.TerminationWitness.run_never_stops' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.TerminationWitness.run_never_stops
+
+/--
+info: 'Coda.TerminationWitness.run_enters_every_view' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.TerminationWitness.run_enters_every_view
+
+/--
+info: 'Coda.TerminationWitness.run_contract_admissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.TerminationWitness.run_contract_admissible
+
+/--
+info: 'Coda.TerminationWitness.runG_admissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.TerminationWitness.runG_admissible
 
 /--
 info: 'Coda.eager_fires_once' depends on axioms: [propext, Classical.choice, Quot.sound]

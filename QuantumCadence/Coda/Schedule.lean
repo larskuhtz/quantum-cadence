@@ -47,7 +47,7 @@ correct validators only. Nothing is assumed about Byzantine validators.
   separate premise.
 * **(C-none)** `NoCrashAfterGst`.
 * **(T-punctual)** `TimerPunctual`: a view timer expires exactly `5Δ` after
-  an entry at or after GST, and by `GST + 5Δ` after an entry before GST.
+  an entry at or after GST, and eventually after an entry before GST.
 * **(L-rotation)** `LeaderRotation`: some window length `k` such that every
   `k` consecutive views contain one with a correct leader.
 
@@ -383,8 +383,9 @@ disabled**. The second disjunct is Design §7.1's existence form: whether a
 received message is kept is decided by the recipient's rules at the time
 of reception ("From the time it starts Coda, a validator keeps the Coda
 messages it receives for its previous view and later views", Section 5.1
-(`sec:coda:description`)); a recipient that has not started, or has moved
-past the message's view, is not owed it. The time `τ` is any time at which
+(`sec:coda:description`)); a recipient that has not started, or has
+entered a view above the message's view plus one (it keeps the messages of
+its previous view, `keeps`), is not owed it. The time `τ` is any time at which
 the message is alive, not only its send time, which is what delivers again
 a message lost in a crash. -/
 def Delivery (Δ : time) (r : TCodaRun th time) : Prop :=
@@ -431,7 +432,7 @@ def NoCrashAfterGst (r : TCodaRun th time) : Prop :=
 
 /-- **(T-punctual)** — a correct validator's view timer, for a view
 entered at or after GST, expires exactly `5Δ` after the entry; for a view
-entered before GST it expires by `GST + 5Δ`, and possibly early.
+entered before GST it expires eventually, with no bound on when.
 
 "Its proofs allow arbitrary drift of the local clocks before GST and
 require only drift-free clocks after GST" (Section 5.1
@@ -440,9 +441,21 @@ entering view `view_i`" (Algorithm 2, line 43 (`ln:core:on_timer_header`)),
 and a crash leaves "the validator's persistent memory intact, timers
 included" (Section 3 (`sec:model`)). The model's `expire_timer i V` reads
 nothing, so the three parts say when it happens, for a correct `i`. A
-timer started before GST may run fast or slow until GST, so nothing bounds
-its expiry from below. That a timer does not expire before its view is
-entered is not asked: no result needs it. -/
+timer started before GST may run fast or slow until GST, and the paper does
+not say that a local clock never runs backwards before GST, so nothing
+bounds its expiry from either side: "its clock advances at the rate of
+real time from GST onward, so the timer of line 43 eventually reaches `5Δ`"
+(proof of Claim 13 (`clm:coda:all_enter`)), and that is all the before-GST
+part asks. That a timer does not expire before its view is entered is not
+asked: no result needs it.
+
+The premise is about the timer, which belongs to the environment, and it
+does not except a validator that has stopped Coda in the meantime: its
+timer expires all the same. That event has no consequence, since every rule
+requires that the validator has not stopped, but a run that meets the
+premise contains it (the composed witness,
+[System/Witness.lean](../System/Witness.lean), has three such steps after
+every correct validator has halted). -/
 structure TimerPunctual (Δ : time) (r : TCodaRun th time) : Prop where
   /-- **Not early, after GST.** If `i` enters `V` at time `e ≥ GST`,
   `expire_timer i V` happens at no time before `e + 5Δ`. -/
@@ -454,12 +467,11 @@ structure TimerPunctual (Δ : time) (r : TCodaRun th time) : Prop where
   onTime : ∀ (m : Nat) (i : node) (V : view), ¬ nset.is_byz i = true → EntersAt r i V m →
     r.gst ≤ r.clk m →
       ∃ n, r.lbl n = .expire_timer i V ∧ r.clk (n + 1) = r.clk m + 5 • Δ
-  /-- **Before GST, by `GST + 5Δ`.** If `i` enters `V` at a time before GST,
-  `expire_timer i V` happens by `GST + 5Δ`: drift-free from GST on, at most
-  `5Δ` of local time remain. -/
+  /-- **Before GST, eventually.** If `i` enters `V` at a time before GST,
+  `expire_timer i V` happens at some step. -/
   beforeGst : ∀ (m : Nat) (i : node) (V : view), ¬ nset.is_byz i = true → EntersAt r i V m →
     r.clk m < r.gst →
-      ∃ n, r.lbl n = .expire_timer i V ∧ r.clk (n + 1) ≤ r.gst + 5 • Δ
+      ∃ n, r.lbl n = .expire_timer i V
 
 end Premises
 

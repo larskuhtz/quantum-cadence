@@ -143,3 +143,148 @@ proven once per phase for a symbolic `k` (54 cases plus the 36 of view `0`).
 `omega` time on goals with symbolic views. The mitigation is to state the
 rows over a decoded `(view, phase)` pair and to prove a separate decoding
 lemma. Estimate: 700–1000 lines, one or two sessions.
+
+# Termination witness: the premises of Lemma 12 are jointly satisfiable
+
+Working note on
+[QuantumCadence/Coda/Witness/Termination.lean](../../QuantumCadence/Coda/Witness/Termination.lean)
+(namespace `Coda.TerminationWitness`). It builds with no warnings
+(`scripts/container.sh build QuantumCadence.Coda.Witness.Termination`, 200 s
+for the file at `CPUS=3`). Every theorem is pinned with `#guard_msgs`, at
+`[propext, Classical.choice, Quot.sound]` or a subset of it: `delta_pos`
+uses no axiom, and `entryVectorsAreMetaBlocks` uses only `propext`. The file
+reports `scripts/paper-cites.sh` at 0 problems.
+
+## What is proven
+
+* `run_admissible : Admissible 1 run`.
+* The configuration hypotheses:
+  * `fintypeNode : Fintype (Fin 4)` and `fintypeProposer : Fintype Unit`
+  * `hqeW : ByzNodeSetHonestQuorum (Fin 4) (ByzNSet 4) nsetW`
+  * `delta_pos : (0 : ℕ) < 1`
+  * `entryVectorsAreMetaBlocks : EntryVectorsAreMetaBlocks theory`
+  * `viewsHaveSuccessors : ViewsHaveSuccessors ℕ`, via
+    `Coda.viewsHaveSuccessors_of_enum (e := natViewOrderEnum)`
+* `run_antecedents`, stated the way `TerminationClaim` states it at
+  `T₀ = 0`: `run.gst ≤ 0`, every correct validator has started by clock 0,
+  and none has stopped at any state.
+* `termination_premises_satisfiable`: one existential over the instance
+  binders of the theorems, with six conjuncts: `0 < Δ`,
+  `EntryVectorsAreMetaBlocks th`, `ViewsHaveSuccessors view`,
+  `Admissible Δ r`, "started by `r.gst`", and "never stopped".
+  * `TerminationClaim` is met at `T₀ := r.gst`.
+  * `TerminationGstClaim` is met verbatim.
+  * `eventual_termination` is met once the `≤ r.gst` bound is dropped from
+    the start antecedent.
+* The theorems applied to the run:
+  * `run_termination` (`Coda.termination`, `T₀ = 0`)
+  * `run_termination_gst`
+  * `run_eventual_termination`
+  * `run_eventual_termination_timed`, over `trW`
+* `run_decides`: every correct validator has decided `true` at state 36,
+  where the clock is 0.
+* `run_never_stops` and `run_enters_every_view`. Each correct validator has
+  entered view `V` at state `54 V + 36`, where the clock is `5 V`.
+* `run_timedAdmissible : TimedAdmissible 1 trW`, with
+  `trW := run.toTimedRun …`.
+* `run_contract_admissible : (Coda.fallbackConsensusTemporal theory delta_pos
+  entryVectorsAreMetaBlocks viewsHaveSuccessors).Admissible trW`, through
+  `fallbackConsensusTemporal_admissible_iff`.
+* Optional item, done as a variant with GST > 0: `runG := { run with gst :=
+  5 }`, with `runG_admissible` and `runG_termination_gst`.
+
+## The model as built
+
+* Sorts and quorum system:
+  * `Fin 4` under `byzNodeSetFinGen 4 1`, with validator 3 Byzantine.
+  * Proposer `Unit`, entry `Bool`, meta-block `Bool`.
+  * `theory = ⟨false, fun x _ => x, fun V l => decide (V ≠ 0 ∧ l = 0)⟩`.
+  * Views `ℕ` under `natViewOrder`; time `ℕ`; `Δ = 1`; GST 0.
+* Schedule:
+  * View 1, indices 0–35 at clock 0: start, `VOTE1` receipts, lock,
+    `VOTE2` receipts, acceptance, decide.
+  * Then one 54-step period per view `W`, at indices `54 W + 36 + o`. Its
+    first step moves the clock from `5 W` to `5 W + 5`.
+  * The period's steps are: expire ×3, `vc_lock` ×3, `recv_echo` ×9,
+    `enter_next` ×3, `recv_prepare` ×3, `vote1` ×3, `recv_vote1` ×9,
+    `lock` ×3, `recv_vote2_lock` ×9, `accept_lock` ×9. The file header
+    has the table, with the rule cited for each row.
+* The states are closed formulas in the index.
+  * The step lemma is proven at literal indices for view 1, in three
+    batches of 12.
+  * For the period it is proven once at a symbolic view `W`, in six
+    batches of 9 literal offsets.
+  * `quiet` covers every period start at a symbolic `W`.
+
+## Findings
+
+* **No premise was impossible.** The only real cost is that no correct
+  validator ever stops. As a result, the run must carry an unbounded number
+  of view changes, and (L-eager), (N-delivery) and (T-punctual) have to be
+  proven for every view at once. The symbolic-view step lemmas plus `omega`
+  closed this without manual per-view work.
+* **`EntryVectorsAreMetaBlocks`** fails at `mb = Unit`, as noted in the
+  first witness. It holds at `mb = Bool` with `ent x _ = x`. The meta-block
+  type must cover every entry vector, so with one proposer it must have at
+  least as many elements as the entry type.
+* **Premises met only trivially at GST 0**:
+  * **(T-punctual) "before GST" is vacuous**, since there is no clock below
+    0. The `runG` variant (GST 5) gives the part real instances: view 1 is
+    entered at clock 0, and its timers expire at clock 5, which is within
+    `GST + 5Δ`.
+  * **(C-none)** holds because nobody crashes.
+  * **`Fintype proposer`** holds because there is one proposer.
+  * **(N-delivery)** is met inside one clock plateau, without using the Δ
+    slack. In `runG`, the view-1 messages are delivered within `Δ` of GST,
+    measured from GST.
+* **The termination bound is met with slack, not exercised.** `V*` is the
+  view `1` (the paper's view 2). It is first entered at state 52, at clock
+  5, so the bound is `τ(V*) + 5Δ = 10`. The decisions are at clock 0,
+  already in view 1. Deciding *in* `V*` would need view 1 to fail, which
+  requires non-unanimous inputs or a decision above view 1. Both were out
+  of scope.
+* **"None stops"** is a genuine choice of the schedule. `stop` is an
+  input, not a rule, so (L-eager) never forces it.
+* **Clock-1 start** (optional, not done). This would need a one-step
+  prefix that moves the clock from 0 to 1. A candidate is
+  `expire_timer 3 0` of the Byzantine validator: it reads nothing, so it
+  is enabled at the initial state, and no rule of a correct validator
+  reads it. Every `st` row would then shift by one index, and the batches
+  would be re-proven. The proofs are index-generic, so this is mechanical,
+  but it re-solves the whole file. It adds less coverage than the GST-5
+  variant.
+
+## Verified versus inferred
+
+* **Verified by the build:** every statement above, and the axiom pins.
+* **Inferred, not measured:**
+  * The per-batch elaboration times. Only the file total was measured;
+    nine heavy batches share it, about 20 s each on average.
+  * The concrete values of `V*`, `m` and the bound. These are read off the
+    run, not proven as theorems.
+
+# (T-punctual) before GST: eventual expiry (audit B1)
+
+* **What the proofs used.** The field was used in exactly one place:
+  `Coda.timer_by`
+  ([Liveness/Basic.lean](../../QuantumCadence/Coda/Liveness/Basic.lean)).
+  That lemma's one caller is `stuck_vote2`, which proves Claim 13 step 2 in
+  [ViewChange.lean](../../QuantumCadence/Coda/Liveness/ViewChange.lean),
+  and it threw the time bound away (`obtain ⟨n₂, -, ht⟩`).
+* **No other use.** No other lemma reaches `beforeGst`, and
+  `UnanimousFast.lean` does not use it. Every timed bound (`view_floor`,
+  `above_floor`, `GoodView`, the `τ(V*) + 5Δ` of Lemma 12, and the existence
+  of `V*`) is proven from `notEarly` and `onTime`, both for post-GST views.
+  The paper's proof has the same shape. A pre-GST view's timer appears only
+  in the proof of Claim 13 (`clm:coda:all_enter`): "its clock advances at
+  the rate of real time from GST onward, so the timer of line 43 eventually
+  reaches `5Δ`". That is eventual expiry, with no bound.
+* **The change.**
+  * The field is now `beforeGst : ∀ m i V, ¬ nset.is_byz i = true →
+    EntersAt r i V m → r.clk m < r.gst → ∃ n, r.lbl n = .expire_timer i V`.
+  * `timer_by` is replaced by `timer_expires : ∃ n, TimerExpired (r.at' n)
+    i V`.
+  * The GST-5 witness's `punctualG.beforeGst` is now a label lookup with no
+    clock argument.
+  * The GST-0 witnesses were vacuous before and still are.
+  * No theorem statement changed.

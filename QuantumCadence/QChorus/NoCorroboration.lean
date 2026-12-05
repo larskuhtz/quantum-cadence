@@ -108,13 +108,13 @@ validators" is `nset.greater_than_third q`, and at most `f` validators are
 Byzantine (`is_byz`). -/
 instantiate nset : ByzNodeSet node nodeset
 /-- Three counting facts about quorums beyond intersection
-([QuorumCounting.lean](QuorumCounting.lean)). -/
+([QuorumCounting.lean](../QuorumCounting.lean)). -/
 instantiate cnt : QuantumCadence.ByzNodeSetCounting node nodeset nset
 open ByzNodeSet
 /-- Time is totally ordered. -/
 instantiate time_ord : TotalOrder time
 /-- **The fallback consensus**: any implementation of the contract
-`FallbackConsensusSafety` ([Interfaces.lean](Interfaces.lean)), over the
+`FallbackConsensusSafety` ([Interfaces.lean](../Interfaces.lean)), over the
 validators, the proposers and the fallback consensus's own meta-blocks. Its
 entry projection is `fb.ent` and its `ALLSAFE` is `fb.allsafe`. -/
 instantiate fb : FallbackConsensusSafety node proposer entry mb fbstate
