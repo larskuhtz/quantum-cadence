@@ -141,6 +141,14 @@ each result with its statement:
   ([Coda/Witness.lean](../QuantumCadence/Coda/Witness.lean)): one
   configuration and one run meeting every premise of `Coda.unanimous_fast`
   at once (`Coda.Witness.unanimous_fast_premises_satisfiable`).
+* **A witness run for Quantum Chorus's premises**
+  ([QChorus/Witness.lean](../QuantumCadence/QChorus/Witness.lean)): one
+  configuration and one run of the composed system meeting every premise on
+  runs and every configuration hypothesis at once
+  (`QChorus.Witness.premises_satisfiable`). It is a fast-path run at clock
+  0 with all four validators correct: after everyone has halted, delivery
+  and eagerness ask nothing, and Coda receives no input, so the seam holds
+  in it vacuously ([dev/QChorusWitnessReport.md](dev/QChorusWitnessReport.md)).
 * **One cold solve of the whole repository**, 2026-12-05, at commit
   `39aeab8`, from an empty proof cache and no build outputs of this
   repository: green, no cache hit, no counterexample, crash or timeout; the
@@ -158,12 +166,12 @@ Open after Coda's termination:
   first take "the Coda part of the run is admissible" as their premise on
   Coda (`QChorus.FbAdmissible`). Coda's premises stated directly on the
   composed run, with a proof that they imply it, would be easier to audit.
-* **Witness runs.** In progress: one run of the composed system meeting
-  every premise on Quantum Chorus's runs, and a Coda run in which nobody
-  stops and Coda decides (the antecedents of termination), which needs an
-  infinite schedule of view changes
-  ([dev/CodaWitnessReport.md](dev/CodaWitnessReport.md) has the plan). Not
-  started: a composed run in which Coda actually runs. The witness of the
+* **Witness runs.** In progress: a Coda run in which nobody stops and Coda
+  decides (the antecedents of termination), which needs an infinite
+  schedule of view changes
+  ([dev/CodaWitnessReport.md](dev/CodaWitnessReport.md) has the plan); and
+  a composed run on the fallback path, with a Byzantine proposer, in which
+  Coda runs and the seam holds non-vacuously. The witness of the
   two-delay decision has `t = GST = 0`, so the antecedent "no input before
   `t`" and the "before GST" part of (T-punctual) hold in it for lack of an
   earlier time.

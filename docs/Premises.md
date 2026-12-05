@@ -24,10 +24,16 @@ paper's sentence it formalizes.
 * *The results follow from the premises listed and nothing else*: each
   proof is kernel-checked and its axioms are pinned.
 * *The premises of a result can hold together*: a witness run meeting all
-  of them at once. One exists, for Coda's two-delay decision
-  (`Coda.Witness.unanimous_fast_premises_satisfiable`). **The others are
-  not written yet** ([Status.md](Status.md)); until they are, non-vacuity
-  of the other timed results rests on reading the premises.
+  of them at once. Two exist: for Coda's two-delay decision
+  (`Coda.Witness.unanimous_fast_premises_satisfiable`), and for every
+  premise on Quantum Chorus's runs with every hypothesis on the
+  configuration (`QChorus.Witness.premises_satisfiable`, a run of the
+  composed system on the fast path, in which Coda receives no input and the
+  seam of §3 holds for that reason). **Not written yet**
+  ([Status.md](Status.md)): a run for Coda's termination, and a composed
+  run in which Coda runs; until then, that the premises of Coda's
+  termination hold together, and that the seam can hold when Coda runs,
+  rests on reading them.
 * *That a premise describes real networks and real validators* is the
   auditor's judgement. The column "Paper" says which sentence of the
   paper's model it formalizes; one premise, (L-instant), formalizes no

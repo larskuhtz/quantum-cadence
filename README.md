@@ -5,15 +5,17 @@ formalizes the Quantum Cadence protocol and proves the properties its paper
 states: the slot consensus **Quantum Chorus** and the fallback consensus
 **Coda** it runs on.
 
-**State: the safety of both protocols is proven; the timed results are in
-progress.** Proven so far: every safety property of Quantum Chorus over any
-fallback consensus that meets the contract (agreement, speculative safety,
-inclusion of a recorded proposal, availability, the send counts), every
-safety property of Coda (agreement, strong unanimity, obligation), that
-Coda meets the contract's safety level, and Coda's two-delay decision in
-its leaderless view. Not proven yet: Coda's termination, Quantum Chorus's
-timed lemmas (termination, halting, proposal inclusion in a timely slot,
-accountability), and the theorems for the composed system.
+**State: the lemmas of the paper about the two protocols are proven,
+except the two complexity lemmas of Coda.** Proven: every safety property
+of Quantum Chorus and of Coda (Lemmas 1, 2, 11, 13, 14, the send counts of
+Lemma 6, and the state-level part of Lemma 3), for the composed system and
+module by module through a contract; and every timed lemma (Lemmas 3, 4, 5,
+7, 8 and 12, with the claims they rest on), for every run that meets named
+premises about the network and the clocks. Open: Lemma 9 and the counting
+form of the view-change rule (in progress); Lemma 10, which counts words of
+an implementation's memory, is not formalized; the runs that show that the
+premises of a timed result can hold together exist for one result so far.
+Section 6 of the paper (the Conductor) is out of scope.
 [docs/Status.md](docs/Status.md) says exactly where the work stands.
 
 ## What to read

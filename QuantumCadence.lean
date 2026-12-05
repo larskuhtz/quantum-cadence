@@ -27,6 +27,7 @@ import QuantumCadence.QChorus.AccountabilityF
 import QuantumCadence.QChorus.Inclusion
 import QuantumCadence.QChorus.AccountabilityHalf
 import QuantumCadence.QChorus.ConcreteQuorum
+import QuantumCadence.QChorus.Witness
 import QuantumCadence.System
 import QuantumCadence.System.Inputs
 import QuantumCadence.System.Timed
@@ -126,8 +127,11 @@ what is assumed about Coda's part of the run is the one premise
 says: once a correct validator has input to Coda, Coda's part of the run
 meets Coda's own premises (the first paragraph of "Coda — timed results"
 below). It is a premise about the run and is not derived from premises
-stated on the composed run. A run of the composed system that meets every
-premise at once is not exhibited yet ([docs/Status.md](docs/Status.md)).
+stated on the composed run. One run of the composed system meets every
+premise at once (`QChorus.Witness.premises_satisfiable`, under "Supporting
+results"), but Coda receives no input in it; a run in which Coda runs and
+`CodaAdmissible` holds is not exhibited yet
+([docs/Status.md](docs/Status.md)).
 
 The sections that follow give the same properties module by module:
 Quantum Chorus over any fallback consensus that meets the contract, and
@@ -225,6 +229,7 @@ timers, leader rotation) and under the configuration hypotheses named.
 |---|---|
 | `QuantumCadence.Encoding.check_succeeds_iff_good`, `check_independent` | the decode/re-encode check on `f+1` validated chunks under a root succeeds exactly when the root is the root of some proposal's encoding, whichever chunks are used: one verdict per root, which the models write `good` |
 | `QuantumCadence.IdealFallback.idealFull` | the contract classes have an instance: they are not contradictory |
+| `QChorus.Witness.premises_satisfiable`, `QChorus.Witness.run_finalizes`, `QChorus.Witness.run_halts` | the premises on Quantum Chorus's runs can hold together: one configuration of the composed system (4 validators, all correct, one proposer) and one run meet (N-delivery), (L-eager), (L-instant), (S-clock), (S-timely) and every hypothesis on the configuration at once, and in that run every validator finalizes on the fast path and halts. Coda receives no input in it, so the seam premise holds in it for lack of an input ([QuantumCadence/QChorus/Witness.lean](QuantumCadence/QChorus/Witness.lean)) |
 | `Coda.Witness.unanimous_fast_premises_satisfiable`, `Coda.Witness.run_decides` | the premises of Coda's two-delay decision can hold together: one configuration (4 validators, one Byzantine) and one run of the Coda model meet every hypothesis and antecedent of `Coda.unanimous_fast` at once, and in that run every correct validator decides ([QuantumCadence/Coda/Witness.lean](QuantumCadence/Coda/Witness.lean)) |
 | `QChorus.Concrete.quorumCounts_halfFaulty`, `QChorus.Concrete.fewFaults_halfFaulty`, `QChorus.Concrete.correctQuorumExists_gen` | the hypotheses on the quorum system that the timed results take hold at the concrete quorum system: with `3f+1` validators, `⌊f/2⌋` of them Byzantine, thresholds are counts (`2f+1`, `f+1`); and for every `n ≥ 3f+1` with at most `f` Byzantine, the correct validators contain a supermajority |
 
@@ -576,6 +581,24 @@ info: 'QChorus.Concrete.correctQuorumExists_gen' depends on axioms: [propext, Cl
 -/
 #guard_msgs in
 #print axioms QChorus.Concrete.correctQuorumExists_gen
+
+/--
+info: 'QChorus.Witness.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.Witness.premises_satisfiable
+
+/--
+info: 'QChorus.Witness.run_finalizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.Witness.run_finalizes
+
+/--
+info: 'QChorus.Witness.run_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.Witness.run_halts
 
 /--
 info: 'Coda.reachable_agreement' depends on axioms: [propext, Classical.choice, Quot.sound]
