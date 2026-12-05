@@ -1,6 +1,7 @@
 import QuantumCadence.ProofPrelude
 import QuantumCadence.Tooling
 import QuantumCadence.Smoke
+import QuantumCadence.Encoding
 
 /-! # Quantum Cadence — machine-checked verification
 
