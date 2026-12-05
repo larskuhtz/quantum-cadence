@@ -31,7 +31,34 @@ of every session.
 ## What is proven
 
 Proven so far, each pinned at `[propext, Classical.choice, Quot.sound]` or
-fewer:
+fewer; the index page [QuantumCadence.lean](../QuantumCadence.lean) lists
+each result with its statement:
+
+* **The composed system, safety**
+  ([System.lean](../QuantumCadence/System.lean)): every safety property of
+  Design §5.4 for Quantum Chorus running Coda, with a reachable state as
+  the only hypothesis and no auxiliary record in any statement; Claim 1
+  (`clm:qv:gadget`) also in its run form (`System.gadget_run`). The
+  configuration hypotheses are `System.Config.Valid`, and
+  `System.witness_reachable` shows a configuration and a reachable state
+  exist.
+* **Quantum Chorus, safety** ([QChorus.lean](../QuantumCadence/QChorus.lean)
+  and its family), for any fallback consensus meeting
+  `FallbackConsensusSafety`: agreement (Lemma 1 (`lem:qv:agreement`)), at
+  most one finalization, the halting gadget's backing (Claim 1
+  (`clm:qv:gadget`)), speculative safety (Lemma 2 (`lem:qv:speculation`)),
+  the untimed part of proposal inclusion (Lemma 3 (`lem:qv:censorship`)),
+  availability of finalized roots, soundness of evidence, and the send
+  counts of Lemma 6 (`lem:qv:complexity`). The count of cells is the
+  `#veil_status QChorus` pin in
+  [QChorus/Certify.lean](../QuantumCadence/QChorus/Certify.lean); the cells
+  written by hand are listed in [dev/QChorusReport.md](dev/QChorusReport.md)
+  §4. Six traces witness a speculation, a fast, a fallback and an echo
+  finalization and a halt. The mutation test
+  [QChorus/NoCorroboration.lean](../QuantumCadence/QChorus/NoCorroboration.lean)
+  pins a run of the model without the corroboration of Algorithm 1, line 18
+  (`ln:qv:accept`) in which a correct validator adopts, for a correct
+  proposer, a value other than the root every correct vote names.
 
 * **Coda, safety** ([Coda.lean](../QuantumCadence/Coda.lean) and its
   family): agreement (Lemma 11 (`lem:coda:agreement`)), strong unanimity
@@ -55,22 +82,88 @@ fewer:
   classes of [Interfaces.lean](../QuantumCadence/Interfaces.lean) have an
   instance (they are not contradictory).
 
-In progress: S6 (the Quantum Chorus model and its safety proofs), from the
-invariant plan in [dev/QChorusInvariants.md](dev/QChorusInvariants.md).
+* **Coda, timed, first leg**
+  ([Coda/UnanimousFast.lean](../QuantumCadence/Coda/UnanimousFast.lean),
+  [Coda/EagerOnce.lean](../QuantumCadence/Coda/EagerOnce.lean)):
+  `Coda.unanimous_fast` (the two-delay decision of the leaderless view),
+  `Coda.eager_fires_once` (every rule action disables itself), and the two
+  enabledness facts `Coda.input_enabled`, `Coda.stop_enabled'`.
+
+* **Coda, termination**
+  ([Coda/Termination.lean](../QuantumCadence/Coda/Termination.lean), over
+  `Coda/Liveness/`): `Coda.termination` (Lemma 12
+  (`lem:coda:termination`), in the late-start form), `Coda.termination_gst`
+  (as the paper states it), `Coda.eventual_termination` (the form the
+  contract asks for). Claims 10 to 15 of Appendix B are its lemmas
+  ([dev/CodaTerminationReport.md](dev/CodaTerminationReport.md) maps them).
+* **Quantum Chorus, timed, first leg**
+  ([QChorus/Halting.lean](../QuantumCadence/QChorus/Halting.lean), over
+  the run library in `QChorus/Liveness/`): `QChorus.finalize_after_halt`
+  (Claim 2 (`clm:qv:halting`)), `QChorus.halting_by` (Lemma 5
+  (`lem:qv:eventualhalting`), second part), `QChorus.halting_bound`, and
+  `QChorus.eager_fires_once`.
+  [dev/QChorusLiveness1Report.md](dev/QChorusLiveness1Report.md) has the
+  library by purpose and a proof plan for each remaining lemma.
+* **Quantum Chorus, timed, through the contract**
+  ([QChorus/Termination.lean](../QuantumCadence/QChorus/Termination.lean),
+  [QChorus/AccountabilityF.lean](../QuantumCadence/QChorus/AccountabilityF.lean)):
+  `QChorus.termination` (Lemma 4 (`lem:qv:termination`)),
+  `QChorus.halting` (Lemma 5 (`lem:qv:eventualhalting`), both parts),
+  `QChorus.accountability_f` (Lemma 8 (`lem:qv:acc-f`)), for any fallback
+  consensus meeting both levels of the contract. The claims list
+  `Finite proposer`, which none of the three proofs uses; it is to be
+  removed from them
+  ([dev/QChorusLemma458Report.md](dev/QChorusLemma458Report.md), F1).
+* [QChorus/ConcreteQuorum.lean](../QuantumCadence/QChorus/ConcreteQuorum.lean):
+  the quorum hypotheses of the timed claims hold at the concrete quorum
+  system.
 
 Stated, not proven (statements reviewed, proofs in progress or waiting):
-the timing model and timed claims of Coda
-([Coda/Schedule.lean](../QuantumCadence/Coda/Schedule.lean)) and of Quantum
-Chorus (`QChorus/Schedule.lean`, `QChorus/Claims.lean`, not committed until
-the model is). Coda's first liveness leg (every rule action disables
-itself; the two-delay decision of the leaderless view) is in progress.
+
+* Quantum Chorus
+  ([QChorus/Schedule.lean](../QuantumCadence/QChorus/Schedule.lean),
+  [QChorus/Claims.lean](../QuantumCadence/QChorus/Claims.lean)): Lemmas
+  3 and 7. In progress.
+
+Open after Coda's termination:
+
+* **Coda's temporal contract instance** (`FallbackConsensusTemporal` from
+  `Coda.eventual_termination` and `Coda.unanimous_fast`), with the two
+  enabledness fields of Design §4.2 added to the class, and the join.
+* **One part of (T-punctual) is used by no proof**: "a timer never expires
+  before the entry" (`TimerPunctual.afterEntry`). For a view entered after
+  GST the part "not early" already excludes it, and before GST clocks drift
+  arbitrarily. To be removed from the premise.
+* **The seam, stated on the composed run.** The composed timed results will
+  first take "the Coda part of the run is admissible" as their premise on
+  Coda (`QChorus.FbAdmissible`). Coda's premises stated directly on the
+  composed run, with a proof that they imply it, would be easier to audit.
+* **Witness runs.** In progress: one admissible Coda run for the two-delay
+  decision, one run of the composed system meeting every premise on Quantum
+  Chorus's runs. Not started: a run in which nobody stops and Coda decides
+  (the antecedents of termination), which needs an infinite schedule of
+  view changes, and a composed run in which Coda actually runs.
 
 Cleanup owed once those legs land: one generic eagerness definition in
 `Timed.lean` for both models; one form of "the correct validators form a
 supermajority" (`ByzNodeSetHonestQuorum` and `CorrectQuorumExists` are the
 same hypothesis); `FbAcceptsInputs` moved into the contract's temporal
-level; six small facts the Quantum Chorus proofs need that the model's
-invariants do not state ([dev/QChorusScheduleReport.md](dev/QChorusScheduleReport.md), F6).
+level.
+
+Open after S6 ([dev/QChorusReport.md](dev/QChorusReport.md)):
+
+* **The mutation test stops three steps short of the safety violation.**
+  The pinned run reaches the adoption that the invariant `incl_adopt`
+  excludes; the violation of `inclusion_if_recorded` itself, and of
+  `speculation`, is argued in the file's header, not pinned (the same
+  fixed simplifier budget of Veil's trace tactic as for Coda, below).
+* **A CI risk.** Three solver cells (`entry_fb_root snap_root`,
+  `fast_finalize speculation`, `fix_clean adopted_fb_bot`) take about a
+  third of the solver budget on this machine; the report's §4 has the
+  times. They are the first to write by hand if CI is slower.
+* **A tool item** (Veil fork): the action-tag class that `sat trace` needs
+  is emitted only with the model-checking scaffolding; the model declares
+  it by hand (Design §9).
 
 Open after S5 ([dev/CodaReport.md](dev/CodaReport.md)):
 
@@ -134,12 +227,12 @@ its model edits into one cold re-solve.
 |---|---|---|
 | S0 | (**done**) Scaffold and dependency build | `lake build` green; smoke model's axiom pin holds |
 | S1 | Design review against the paper (**done**) | every action, rule and statement of Design §4–§7 checked against the pseudocode and appendices; findings resolved in Design.md |
-| S2 | Trust scaffolding. Done: the locality checker (`scripts/locality.py`, tests in `scripts/locality-test.sh`), `CLAUDE.md`, README. Open: the index page (with the first end result), CI (with the upstream repository), the skill | index builds; the locality script runs on every model |
+| S2 | Trust scaffolding. Done: the locality checker (`scripts/locality.py`, tests in `scripts/locality-test.sh`), `CLAUDE.md`, README. The index page ([QuantumCadence.lean](../QuantumCadence.lean)). Open: CI (with the upstream repository), the skill | index builds; the locality script runs on every model |
 | S3 | (**done**) Spikes, each with negative controls | a decision recorded in Design §9 for each of the five |
 | S4 | (**done**) Support files carried over: `QuorumCounting`, `ByzQuorum`, `ViewOrder`, `Run`, `Fairness`, `Timed`; `Encoding.lean`; `Interfaces.lean` | all build; each primitive class has a model instance |
 | S5 | (**done**, two witnesses open, see above) `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
-| S6 | `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
-| S7 | `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis, stated without auxiliary rows; axiom pins |
+| S6 | (**done**; the mutant's violation is of an invariant, see above) `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
+| S7 | (**done**; the enabledness results and the composed timed claims are S8's) `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis, stated without auxiliary rows; axiom pins |
 | S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. First: the enabledness fields of Design §4.2 in `Interfaces.lean`. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
 | S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
 | S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
@@ -177,3 +270,27 @@ S4 is done; their re-solves are serialised.
   under `⊥`); fixed in Design §5.3 and passed to S6. Design §4.2: the
   contract's temporal level gets two enabledness fields.
   `PartProjection.lean` carried over.
+* 2026-12-04, third — S6 integrated: the Quantum Chorus family re-checked
+  in the main volume (the solver-found cells replayed from the proof cache,
+  each kernel-checked; the cold solve was the stage's own, in its volume —
+  one cold solve of the whole repository from an empty cache is owed before
+  the audit stage), the model's actions and safety statements read against
+  Algorithm 1 and Design §5. Coda's timing model and timed claims
+  stated and reviewed (Design §7.1 as reviewed); its first liveness leg
+  proven. Quantum Chorus's timing model and claims stated and reviewed.
+  The index page written. Design §5.2 lists the auxiliary records as
+  implemented.
+* 2026-12-04, fourth — Quantum Chorus's first liveness leg integrated. A
+  gap in the claims as first stated: they lacked `0 < Δ`, and without a
+  time that has no last instant (L-eager) forces nothing (a run can rest at
+  the last instant with a rule enabled). `0 < Δ` now heads the seven
+  liveness claims; Design §7.1 had it as a configuration hypothesis
+  already. The quorum hypotheses proven at the concrete family.
+  `docs/Premises.md` written.
+* 2026-12-04, fifth — S7 integrated (`System.lean`; the two enabledness
+  results added in `System/Inputs.lean`). Coda's termination integrated. A
+  gap in the configuration hypotheses found by it: the view order may be
+  finite, and then termination fails; `Coda.ViewsHaveSuccessors` is now a
+  hypothesis of the termination theorems (Design §6.1 had claimed the
+  model's order has successors; it does not require them). Lemma 3 and 7,
+  Lemma 4, 5 and 8, and two witness runs are in progress.

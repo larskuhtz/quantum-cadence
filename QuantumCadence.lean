@@ -15,8 +15,574 @@ import QuantumCadence.Coda.Compose
 import QuantumCadence.Coda.NoAcceptance
 import QuantumCadence.Coda.EagerOnce
 import QuantumCadence.Coda.UnanimousFast
+import QuantumCadence.Coda.Termination
+import QuantumCadence.QChorus.Certify
+import QuantumCadence.QChorus.NoCorroboration
+import QuantumCadence.QChorus.Claims
+import QuantumCadence.QChorus.Halting
+import QuantumCadence.QChorus.Termination
+import QuantumCadence.QChorus.AccountabilityF
+import QuantumCadence.QChorus.ConcreteQuorum
+import QuantumCadence.System
+import QuantumCadence.System.Inputs
 
-/-! # Quantum Cadence — machine-checked verification
+/-! # Quantum Cadence — machine-checked verification: the index
 
-Root module: imports every module of the development, so `lake build`
-verifies all of it. -/
+This page lists every end result of the development with the paper's
+statement it formalizes, and repeats its axiom pin. It imports every module
+that holds a result, so building it checks all of them.
+
+## What an auditor reads
+
+1. **The models**: [QuantumCadence/QChorus.lean](QuantumCadence/QChorus.lean)
+   (Algorithm 1 (`alg:qv1`)) and
+   [QuantumCadence/Coda.lean](QuantumCadence/Coda.lean)
+   (Algorithm 2 (`alg:fallback`)). Each is a transition system of correct
+   validators and the network; the actions are the paper's handlers, and the
+   `safety` declarations after them are the paper's safety claims. The
+   first part of [QuantumCadence/System.lean](QuantumCadence/System.lean)
+   (the sorts, `Config`, `Config.Valid`, the observables) says how the two
+   are put together.
+2. **The contract** between the slot consensus and its fallback consensus:
+   [QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean).
+3. **The premises of the timed results**:
+   [QuantumCadence/Coda/Schedule.lean](QuantumCadence/Coda/Schedule.lean)
+   and
+   [QuantumCadence/QChorus/Schedule.lean](QuantumCadence/QChorus/Schedule.lean),
+   one named definition per sentence of the paper's model (Section 3
+   (`sec:model`)). [docs/Premises.md](docs/Premises.md) lists them on one
+   page, with the hypotheses on the configuration.
+4. **This page**: which statements are proven, and from what.
+
+Everything else is proof, checked by Lean's kernel, and is not read. No
+solver result is trusted: every solver-found proof is reconstructed and
+kernel-checked. What is formalized, at which abstraction, and every place
+where a model admits more behaviours than the pseudocode:
+[docs/Design.md](docs/Design.md). What is not proven yet:
+[docs/Status.md](docs/Status.md).
+
+## The end results
+
+"Correct" is "not Byzantine" throughout. A *reachable state* is a state of
+some run of the model; a safety result holds in every reachable state, for
+every behaviour of the Byzantine validators and every schedule of the
+network, with no assumption on timing.
+
+### The composed system: Quantum Chorus running Coda — safety
+
+[QuantumCadence/System.lean](QuantumCadence/System.lean) plugs Coda into
+Quantum Chorus. Each result holds in every reachable state of the composed
+system (`System.Reachable c st`), and that is its only hypothesis: no
+contract, no timing, no auxiliary record. A reachable state exists only at
+a configuration `c` meeting `System.Config.Valid`
+(`System.assumptions_iff`): distinct proposers are distinct validators,
+`D ≤ D+Δ ≤ D+2Δ`, and Coda's leader schedule (at most one leader per view,
+one in every view after the first, none in the first). Values, entry
+vectors and meta-blocks are concrete here: a value is a root or `⊥`, a
+meta-block is a function on proposers.
+
+| Paper | Result | Statement |
+|---|---|---|
+| Lemma 1 (`lem:qv:agreement`) | `System.agreement` | no two correct validators finalize different meta-blocks |
+| Section 4.1 (`sec:qv:description`), "finalizes at most once" | `System.finalize_once` | a correct validator finalizes at most one meta-block |
+| Lemma 2 (`lem:qv:speculation`) | `System.speculation` | if no two votes held by correct validators and attributed to one validator differ, a meta-block a correct validator speculatively finalized equals every meta-block a correct validator finalized |
+| Lemma 3 (`lem:qv:censorship`), after its first paragraph | `System.inclusion_if_recorded` | if a correct proposer sent the root `v` and every vote sent by a correct validator names `v` for it, every meta-block finalized by a correct validator has `v` for it |
+| Claim 1 (`clm:qv:gadget`) | `System.gadget_run`, `System.gadget_backed` | in every execution, a finalization by a correct validator comes after a fast-path or a fallback-path finalization of the same meta-block by a correct validator; and in every reachable state, a finalized meta-block is backed on the fast path (for every proposer, a supermajority whose correct members hold the fast entry) or is what a decision of Coda at a correct validator strips to |
+| Section 4.1 (`sec:qv:availability`) | `System.finalized_available` | a root in a meta-block finalized by a correct validator passes the encoding check, and some correct validator holds votes naming it from more than a third of the validators |
+| Section 4.1 (`sec:qv:description`), "transferable proof of its misbehavior" | `System.evidence_sound` | two votes held by correct validators and attributed to one correct validator are equal, and two chunks held by correct validators for one correct proposer carry one root |
+| Lemma 6 (`lem:qv:complexity`), the counts | `System.one_vote`, `System.one_pathvote`, `System.one_finalized_msg`, `System.one_chunk` | a correct validator sends at most one `Vote`, one `PathVote` and one `Finalized`; a correct proposer sends each validator at most one chunk |
+| — | `System.witness_reachable` | the hypotheses can be met: a valid configuration with 4 validators, one of them Byzantine, has a reachable state |
+| Algorithm 1, line 70 (`ln:qv:input`); Algorithm 1, line 76 (`ln:qv:halt`) | `System.fb_input_enabled`, `System.halt_enabled` | the model is not narrower than the paper where Quantum Chorus hands over to Coda: the input of the adopted meta-block and the halt are enabled exactly where the paper's own conditions hold, Coda never refuses them |
+| — | `System.vectorsExist`, `System.fbAcceptsInputs` | two hypotheses of the timed results hold at this instance: the vectors the handlers build exist, and Coda accepts its inputs |
+
+The two sections that follow give the same properties module by module:
+Quantum Chorus over any fallback consensus that meets the contract, and
+Coda meeting the contract.
+
+### Quantum Chorus, the slot consensus (Algorithm 1 (`alg:qv1`)) — safety
+
+Each holds for **any** fallback consensus that meets the safety level of
+the contract (`FallbackConsensusSafety`); Coda is one (next table). "Holds"
+means: has received.
+
+| Paper | Result | Statement |
+|---|---|---|
+| Lemma 1 (`lem:qv:agreement`) | `QChorus.reachable_agreement` | no two correct validators finalize different meta-blocks |
+| Section 4.1 (`sec:qv:description`), "finalizes at most once" | `QChorus.reachable_finalize_once` | a correct validator finalizes at most one meta-block |
+| Lemma 2 (`lem:qv:speculation`) | `QChorus.reachable_speculation` | if no two votes held by correct validators and attributed to one validator differ, then a meta-block that a correct validator speculatively finalized equals every meta-block a correct validator finalized. Two differing votes of one validator are the proof of misbehaviour the lemma speaks of |
+| Lemma 3 (`lem:qv:censorship`), after its first paragraph | `QChorus.reachable_inclusion_if_recorded` | if a correct proposer sent the root `v` and every vote sent by a correct validator names `v` for it, every meta-block finalized by a correct validator has `v` for it. The first paragraph (all correct validators do vote for `v`) is a timed claim, stated in [QChorus/Claims.lean](QuantumCadence/QChorus/Claims.lean) |
+| Claim 1 (`clm:qv:gadget`) | `QChorus.reachable_gadget_backed` | a meta-block finalized by a correct validator was finalized by a correct validator on the fast path or on the fallback path. Stated over the two records `aux_fin_fast`, `aux_fin_fb`, which `QChorus.reachable_fin_fast` (with `QChorus.reachable_fastq_backed`) and `QChorus.reachable_fin_fb` unfold into what the validators hold |
+| Section 4.1 (`sec:qv:availability`) | `QChorus.reachable_finalized_available` | a root in a meta-block finalized by a correct validator passes the encoding check, and some correct validator holds `f+1` votes naming it. Stated over the record `aux_avail`, which `QChorus.reachable_avail_held` unfolds |
+| Section 4.1 (`sec:qv:description`), "transferable proof of its misbehavior" | `QChorus.reachable_evidence_sound` | two votes held by correct validators and attributed to one correct validator are equal, and two chunks held by correct validators for one correct proposer carry one root: evidence never accuses a correct validator |
+| Lemma 6 (`lem:qv:complexity`), the counts | `QChorus.reachable_one_vote`, `QChorus.reachable_one_pathvote`, `QChorus.reachable_one_finalized_msg`, `QChorus.reachable_one_chunk` | a correct validator sends at most one `Vote`, one `PathVote` and one `Finalized`; a correct proposer sends each validator at most one chunk |
+| — | `QChorus.invariants_of_reachable` | every reachable state satisfies every declared property of the model. `#veil_status QChorus` in [QChorus/Certify.lean](QuantumCadence/QChorus/Certify.lean) pins that every verification condition has a kernel-checked proof |
+
+[QuantumCadence/QChorus/NoCorroboration.lean](QuantumCadence/QChorus/NoCorroboration.lean)
+is a mutation test: the model without the corroboration that Algorithm 1,
+line 18 (`ln:qv:accept`) requires reaches a state the proven invariants
+exclude, three steps short of a finalized meta-block that leaves out a
+correct proposer's root. The build requires that state to be reachable.
+
+### Quantum Chorus — timed results
+
+Each holds for every run that meets the premises named
+([docs/Premises.md](docs/Premises.md) says what each premise is), for any
+fallback consensus that meets the contract: its safety level, and, where a
+row lists the premise "the fallback's part of the run is admissible"
+(`FbAdmissible`), its timed level too. The statement of each is the
+definition named in the last column, in
+[QChorus/Claims.lean](QuantumCadence/QChorus/Claims.lean).
+
+| Paper | Result | Statement | Premises and hypotheses | Claim |
+|---|---|---|---|---|
+| Lemma 4 (`lem:qv:termination`) | `QChorus.termination` | if every correct validator participates, every correct validator finalizes | (N-delivery), (L-eager), (S-clock), `FbAdmissible`; finitely many validators; a supermajority of correct validators; the vectors exist; the fallback consensus accepts its inputs; `0 < Δ` | `TerminationClaim` |
+| Lemma 5 (`lem:qv:eventualhalting`) | `QChorus.halting` (`QChorus.eventual_halting`, `QChorus.halting_by`) | if every correct validator participates, every correct validator halts; and if every correct validator has finalized by `T`, every correct validator has halted by `max(T, GST) + Δ` | first part: those of Lemma 4; second part: (N-delivery), (L-eager); finitely many validators; a supermajority of correct validators; the fallback consensus accepts a stop; `0 < Δ` | `HaltingClaim` |
+| Lemma 8 (`lem:qv:acc-f`) | `QChorus.accountability_f` | in a timely slot, if some correct validator has not finalized by `D + 4Δ`, there is a proposer for which some correct validator holds path votes with a fallback entry from a supermajority, or for which two correct validators hold two votes of one validator that differ | (S-timely), (N-delivery), (L-eager), (S-clock), `FbAdmissible`; the deadlines are `D`, `D+Δ`, `D+2Δ`; finitely many validators; a supermajority of correct validators; the vectors exist; the fallback consensus accepts its inputs; `0 < Δ` | `AccountabilityFClaim` |
+| Claim 2 (`clm:qv:halting`) | `QChorus.finalize_after_halt` | if a correct validator has halted by `H`, every correct validator that participates by `S` has finalized by `max(S, H, GST) + Δ` | (N-delivery), (L-eager); finitely many validators; `0 < Δ` | `FinalizeAfterHaltClaim` |
+| Section 4.1 (`sec:qv:description`), "On halting" | `QChorus.halting_bound` | if a correct validator has halted by `H` and every correct validator participates by `T`, every correct validator has halted by `max(T, H, GST) + 2Δ` | those of Claim 2 and of the second part of Lemma 5 | `HaltingBoundClaim` |
+| — | `QChorus.eager_fires_once` | a rule action that has fired is not enabled again with the same parameters (what makes "rules fire at once" satisfiable) | none | `EagerFiresOnceClaim` |
+
+Lemma 8 is stated in the paper for Coda; it is proven here for any fallback
+consensus whose contract gives the two-delay decision of the leaderless
+view (`unanimous_fast`), which is all the paper's proof uses of Coda.
+
+Stated in the same file and **not proven yet**: proposal inclusion in a
+timely slot (Lemma 3 (`lem:qv:censorship`)) and accountability under
+`⌊f/2⌋` faults (Lemma 7 (`lem:qv:acc-half`)).
+
+### Coda, the fallback consensus (Algorithm 2 (`alg:fallback`)) — safety
+
+| Paper | Result | Statement |
+|---|---|---|
+| Lemma 11 (`lem:coda:agreement`) | `Coda.reachable_agreement` | no two correct validators decide different meta-blocks |
+| Lemma 13 (`lem:coda:strong_unanimity`) | `Coda.strong_unanimity_contract` | if every correct validator that inputs has the value `v` (not `ALLSAFE`) for a proposer, no correct validator decides `ALLSAFE` for that proposer |
+| Lemma 14 (`lem:coda:obligation`) | `Coda.obligation_contract` | an entry of a decided meta-block other than `ALLSAFE` is the entry of some correct validator's input for that proposer |
+| Claim 4 (`clm:coda:unique_votes`) | `Coda.reachable_one_prepare`, `Coda.reachable_one_vote1`, `Coda.reachable_one_vote2` | a correct validator sends at most one `PREPARE`, one `VOTE1` and one `VOTE2` per view |
+| Claim 17 (`clm:coda:obligation_invariant`) | `Coda.reachable_echo_admissible` | a correct validator's echo carries `ALLSAFE` or the entry of a correct validator's input |
+| — | `Coda.fallbackConsensusSafety` | Coda meets the safety level of the contract (`FallbackConsensusSafety`): the three lemmas above, with the model's own transitions as the contract's |
+| — | `Coda.invariants_of_reachable` | every reachable state satisfies every declared property of the model. `#veil_status Coda` in [Coda/Certify.lean](QuantumCadence/Coda/Certify.lean) pins that every verification condition has a kernel-checked proof |
+
+[QuantumCadence/Coda/NoAcceptance.lean](QuantumCadence/Coda/NoAcceptance.lean)
+is a mutation test: the model without the acceptance rule of Algorithm 2,
+line 17 (`ln:vc:rule_accept_vote2_lock`) reaches a state the proven
+invariants exclude. The build requires that violation.
+
+### Coda — timed results
+
+Each holds for every *admissible* run (`Coda.Admissible`: message delivery
+within `Δ` after GST, rules fire at once, no crash after GST, punctual view
+timers, leader rotation) and under the configuration hypotheses named.
+
+| Paper | Result | Statement | Configuration hypotheses |
+|---|---|---|---|
+| Lemma 12 (`lem:coda:termination`), as the paper states it | `Coda.termination_gst` | if every correct validator has started by GST and none stops, every correct validator decides by `τ(V*) + 5Δ`, where `V*` is the first view above view 1 that no correct validator enters before GST and whose leader is correct, and `τ(V*)` the time of its first entry by a correct validator | finitely many validators and proposers; a supermajority of correct validators; `0 < Δ`; every entry vector is a meta-block (`Coda.EntryVectorsAreMetaBlocks`); every view has a successor (`Coda.ViewsHaveSuccessors`) |
+| Lemma 12 (`lem:coda:termination`), in the form of the remark after it (late starts) | `Coda.termination` | the same with any time `T₀ ≥ GST` in place of GST: this is the form Quantum Chorus needs, where a validator starts Coda when it adopts | as above |
+| Section 5.1 (`sec:coda:description`), "If every correct validator inputs, every correct validator eventually outputs" | `Coda.eventual_termination` | if every correct validator eventually starts and none stops, every correct validator eventually decides | as above |
+| Section 5 (`sec:fallback-implementation`), "The leaderless view"; used by Lemma 8 (`lem:qv:acc-f`) | `Coda.unanimous_fast` | if every correct validator starts at one time `t ≥ GST` with the same meta-block and none stops by `t+Δ`, every correct validator has decided or stopped by `t+2Δ` | finitely many validators; a supermajority of correct validators; `0 < Δ` |
+| — | `Coda.eager_fires_once` | a rule action that has fired is not enabled again with the same parameters (what makes "rules fire at once" satisfiable) | none |
+| — | `Coda.input_enabled`, `Coda.stop_enabled'` | Coda accepts an input from a correct validator that has none and has not stopped, and a stop from one that has not stopped | none |
+
+### Supporting results
+
+| Result | Statement |
+|---|---|
+| `QuantumCadence.Encoding.check_succeeds_iff_good`, `check_independent` | the decode/re-encode check on `f+1` validated chunks under a root succeeds exactly when the root is the root of some proposal's encoding, whichever chunks are used: one verdict per root, which the models write `good` |
+| `QuantumCadence.IdealFallback.idealFull` | the contract classes have an instance: they are not contradictory |
+| `QChorus.Concrete.quorumCounts_halfFaulty`, `QChorus.Concrete.fewFaults_halfFaulty`, `QChorus.Concrete.correctQuorumExists_gen` | the hypotheses on the quorum system that the timed results take hold at the concrete quorum system: with `3f+1` validators, `⌊f/2⌋` of them Byzantine, thresholds are counts (`2f+1`, `f+1`); and for every `n ≥ 3f+1` with at most `f` Byzantine, the correct validators contain a supermajority |
+
+## The trust base, re-derived
+
+Each pin below is a `#guard_msgs` guard around Lean's own `#print axioms`:
+the build fails unless the result depends on exactly the axioms listed,
+which are `propext`, `Classical.choice` and `Quot.sound`, the three standard
+axioms of Lean's classical logic, or two of them. In particular no
+`sorryAx` (an admitted proof) and no axiom of this project. The same pins are at each result's own site.
+
+The pins say that each proof is complete and kernel-checked. They do not say
+that the statement is the right one: that the models formalize the protocol
+and that the premises are sound is what the four items above are read for.
+-/
+
+/--
+info: 'System.agreement' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.agreement
+
+/--
+info: 'System.finalize_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.finalize_once
+
+/--
+info: 'System.speculation' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.speculation
+
+/--
+info: 'System.inclusion_if_recorded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.inclusion_if_recorded
+
+/--
+info: 'System.gadget_run' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.gadget_run
+
+/--
+info: 'System.gadget_backed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.gadget_backed
+
+/--
+info: 'System.finalized_available' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.finalized_available
+
+/--
+info: 'System.evidence_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.evidence_sound
+
+/--
+info: 'System.one_vote' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.one_vote
+
+/--
+info: 'System.one_pathvote' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.one_pathvote
+
+/--
+info: 'System.one_finalized_msg' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.one_finalized_msg
+
+/--
+info: 'System.one_chunk' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.one_chunk
+
+/--
+info: 'System.witness_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.witness_reachable
+
+/--
+info: 'System.vectorsExist' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.vectorsExist
+
+/--
+info: 'System.fbAcceptsInputs' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.fbAcceptsInputs
+
+/--
+info: 'System.fb_input_enabled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.fb_input_enabled
+
+/--
+info: 'System.halt_enabled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.halt_enabled
+
+/--
+info: 'System.assumptions_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.assumptions_iff
+
+/--
+info: 'QChorus.reachable_agreement' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_agreement
+
+/--
+info: 'QChorus.reachable_finalize_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_finalize_once
+
+/--
+info: 'QChorus.reachable_speculation' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_speculation
+
+/--
+info: 'QChorus.reachable_inclusion_if_recorded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_inclusion_if_recorded
+
+/--
+info: 'QChorus.reachable_gadget_backed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_gadget_backed
+
+/--
+info: 'QChorus.reachable_fin_fast' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_fin_fast
+
+/--
+info: 'QChorus.reachable_fastq_backed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_fastq_backed
+
+/--
+info: 'QChorus.reachable_fin_fb' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_fin_fb
+
+/--
+info: 'QChorus.reachable_finalized_available' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_finalized_available
+
+/--
+info: 'QChorus.reachable_avail_held' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_avail_held
+
+/--
+info: 'QChorus.reachable_evidence_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_evidence_sound
+
+/--
+info: 'QChorus.reachable_one_vote' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_one_vote
+
+/--
+info: 'QChorus.reachable_one_pathvote' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_one_pathvote
+
+/--
+info: 'QChorus.reachable_one_finalized_msg' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_one_finalized_msg
+
+/--
+info: 'QChorus.reachable_one_chunk' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_one_chunk
+
+/--
+info: 'QChorus.invariants_of_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.invariants_of_reachable
+
+/--
+info: 'QChorus.termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.termination
+
+/--
+info: 'QChorus.eventual_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.eventual_halting
+
+/--
+info: 'QChorus.halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.halting
+
+/--
+info: 'QChorus.accountability_f' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.accountability_f
+
+/--
+info: 'QChorus.finalize_after_halt' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.finalize_after_halt
+
+/--
+info: 'QChorus.halting_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.halting_by
+
+/--
+info: 'QChorus.halting_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.halting_bound
+
+/--
+info: 'QChorus.eager_fires_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.eager_fires_once
+
+/--
+info: 'QChorus.Concrete.quorumCounts_halfFaulty' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.Concrete.quorumCounts_halfFaulty
+
+/--
+info: 'QChorus.Concrete.fewFaults_halfFaulty' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.Concrete.fewFaults_halfFaulty
+
+/--
+info: 'QChorus.Concrete.correctQuorumExists_gen' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.Concrete.correctQuorumExists_gen
+
+/--
+info: 'Coda.reachable_agreement' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.reachable_agreement
+
+/--
+info: 'Coda.strong_unanimity_contract' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.strong_unanimity_contract
+
+/--
+info: 'Coda.obligation_contract' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.obligation_contract
+
+/--
+info: 'Coda.reachable_one_prepare' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.reachable_one_prepare
+
+/--
+info: 'Coda.reachable_one_vote1' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.reachable_one_vote1
+
+/--
+info: 'Coda.reachable_one_vote2' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.reachable_one_vote2
+
+/--
+info: 'Coda.reachable_echo_admissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.reachable_echo_admissible
+
+/--
+info: 'Coda.fallbackConsensusSafety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.fallbackConsensusSafety
+
+/--
+info: 'Coda.invariants_of_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.invariants_of_reachable
+
+/--
+info: 'Coda.termination_gst' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.termination_gst
+
+/--
+info: 'Coda.termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.termination
+
+/--
+info: 'Coda.eventual_termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.eventual_termination
+
+/--
+info: 'Coda.unanimous_fast' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.unanimous_fast
+
+/--
+info: 'Coda.eager_fires_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.eager_fires_once
+
+/--
+info: 'Coda.input_enabled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.input_enabled
+
+/--
+info: 'Coda.stop_enabled'' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.stop_enabled'
+
+/--
+info: 'QuantumCadence.Encoding.check_succeeds_iff_good' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QuantumCadence.Encoding.check_succeeds_iff_good
+
+/--
+info: 'QuantumCadence.Encoding.check_independent' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QuantumCadence.Encoding.check_independent
+
+/--
+info: 'QuantumCadence.IdealFallback.idealFull' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QuantumCadence.IdealFallback.idealFull

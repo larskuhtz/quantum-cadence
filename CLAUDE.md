@@ -49,7 +49,21 @@ or remember a side condition, needs a reason.
   native plugins loaded. Bare `lake env lean FILE` aborts on the first solver
   call without a Lean diagnostic.
 * One volume per concurrent build: `VOLUME=qc-lake-<name> scripts/container.sh …`.
-  Two builds in one volume corrupt each other.
+  Two builds in one volume corrupt each other. A new volume starts from the
+  image's dependency tree only; to start from everything already built,
+  clone the main one (seconds):
+  `podman volume create qc-lake-<name> && podman volume export qc-lake-dev | podman volume import qc-lake-<name> -`.
+  The source tree is shared by all volumes, so an edit to a model file or
+  to `Interfaces.lean` makes every volume re-check the family that imports
+  it.
+* **At `Fin (3 * f + 1)`, pass the quorum system explicitly.** Veil
+  declares a global `ByzNodeSet (Fin (3 * f + 1)) (ByzNSet (3 * f + 1))`
+  instance with exactly `f` Byzantine validators. A statement at that type
+  that leaves `[nset : ByzNodeSet …]` to instance search gets it silently,
+  and then, for one, `FewFaults f` is false for `f ≥ 1`. Write
+  `@QChorus.QuorumCounts … B _ f` with the intended `B`
+  ([QChorus/ConcreteQuorum.lean](QuantumCadence/QChorus/ConcreteQuorum.lean)
+  shows the form).
 * When reading output, count **all** markers: `✅` proved, `❌`
   counterexample, `💥` solver crash, `⏱` timeout, `♻` proof-cache replay
   (kernel-checked). Grepping only `❌` hides failures.

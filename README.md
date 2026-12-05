@@ -5,17 +5,26 @@ formalizes the Quantum Cadence protocol and proves the properties its paper
 states: the slot consensus **Quantum Chorus** and the fallback consensus
 **Coda** it runs on.
 
-**State: design complete and reviewed; no protocol result is proven yet.**
-[docs/Status.md](docs/Status.md) says exactly where the work stands and what
-comes next. This page will carry the list of proven results, each with its
-premises, once there are any.
+**State: the safety of both protocols is proven; the timed results are in
+progress.** Proven so far: every safety property of Quantum Chorus over any
+fallback consensus that meets the contract (agreement, speculative safety,
+inclusion of a recorded proposal, availability, the send counts), every
+safety property of Coda (agreement, strong unanimity, obligation), that
+Coda meets the contract's safety level, and Coda's two-delay decision in
+its leaderless view. Not proven yet: Coda's termination, Quantum Chorus's
+timed lemmas (termination, halting, proposal inclusion in a timely slot,
+accountability), and the theorems for the composed system.
+[docs/Status.md](docs/Status.md) says exactly where the work stands.
 
 ## What to read
 
 | If you want to know | Read |
 |---|---|
-| what will be proven, about which model, under which premises | [docs/Design.md](docs/Design.md) |
-| where the model deliberately allows more than the paper's pseudocode | Design §8 |
+| what is proven, in the paper's words, and from which axioms | [QuantumCadence.lean](QuantumCadence.lean), the index page |
+| what the protocols are taken to be | the two models: [QuantumCadence/QChorus.lean](QuantumCadence/QChorus.lean) (Algorithm 1), [QuantumCadence/Coda.lean](QuantumCadence/Coda.lean) (Algorithm 2), and the contract between them, [QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean) |
+| what the timed results assume | [docs/Premises.md](docs/Premises.md) |
+| why the models are written as they are, and at which abstraction | [docs/Design.md](docs/Design.md) |
+| where a model deliberately allows more than the paper's pseudocode | Design §8 |
 | what was found about the paper itself | [docs/Status.md](docs/Status.md), "Findings about the paper" |
 | how the paper's labels map to the references used here | [docs/paper-labels.tsv](docs/paper-labels.tsv) |
 | how to work on the code | [CLAUDE.md](CLAUDE.md) |

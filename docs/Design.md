@@ -424,11 +424,24 @@ of accepted entry: a relation with a `Bool` argument is mistranslated by
 the tool under its default options
 ([dev/Spikes12.md](dev/Spikes12.md), pitfall 2).
 
-Auxiliary (read by no action): `aux_seen i p s e` — the votes `i` held when
-it computed a fallback entry for `p` (the proofs of Lemma 2
-(`lem:qv:speculation`) and Lemma 7 (`lem:qv:acc-half`) reason about
-exactly this set); the "some correct validator has …" rows of
-[dev/QChorusInvariants.md](dev/QChorusInvariants.md).
+Auxiliary (read by no action; `scripts/locality.py` checks that):
+
+| Row | Set by | Meaning |
+|---|---|---|
+| `aux_seen i p s e` | `entry_fb_root`, `entry_fb_bot` | the votes `i` held when it computed its fallback entry for `p` (the proofs of Lemma 2 (`lem:qv:speculation`) and Lemma 7 (`lem:qv:acc-half`) reason about exactly this set) |
+| `aux_fastq p v` | `note_fast` | some correct validator has seen the fast-path threshold for `v` at `p` |
+| `aux_fin_fast x`, `aux_fin_fb x` | `fast_finalize`, `fallback_finalize` | some correct validator finalized `x` on the fast path, on the fallback path |
+| `aux_avail p v` | `note_fast`, `entry_fb_root`, `accept_fast` | some correct validator holds `f+1` votes naming the root `v` at `p` |
+
+Two safety properties are stated over them, `gadget_backed` and
+`finalized_available` (§5.4); each has an invariant that unfolds the row
+into the rows of the protocol (`fin_fast` with `fastq_backed`, `fin_fb`,
+`avail_held`), and `System.lean` restates both without the auxiliary rows.
+
+The initial state has every row empty, the fallback consensus in an initial
+state of its own (`assumption [fb_init_ok] fb.init fb_init`, the base case
+of "the fallback state is reachable") and an arbitrary time: a run may
+start at any `now`, which only adds runs.
 
 ### 5.3 Actions
 
@@ -574,10 +587,12 @@ hypothesis.
 `node`, `nodeset`, `proposer`, `entry` with `immutable individual allsafe`,
 `mb` with `immutable function ent : mb → proposer → entry` (extensional).
 `view` with `instantiate vord : TotalOrderWithMinimum view` — the minimum
-is the paper's view 1 — and the successor structure of `ViewOrder.lean`
-(carried over from Cadence): every view has an immediate successor, which
-gives "`V+1`", "the previous view" and "`n` consecutive views" without
-arithmetic. `immutable relation leader (V) (l)`: every view other than the
+is the paper's view 1. "`V+1`", "the previous view" and "`n` consecutive
+views" are written with the order's immediate-successor relation
+(`vord.next`), without arithmetic. The model does not require that every
+view has a successor (the order may be finite); the safety results hold
+either way, and the termination theorems take it as a configuration
+hypothesis (§7.1; `ViewOrder.lean` proves it at `ℕ`). `immutable relation leader (V) (l)`: every view other than the
 minimum has exactly one leader, and the minimum has none (Section 5.1,
 Protocol overview).
 
@@ -775,7 +790,8 @@ so they show in its statement:
 | finitely many validators (`Fintype node`) | the paper's `n`; a quorum is assembled at one state, and "the last correct validator to start" exists |
 | finitely many proposers (`Fintype proposer`) | proposers are validators; with infinitely many, a view change has infinitely many echo steps at one instant and (L-eager) cannot be met |
 | a supermajority of correct validators (`ByzNodeSetHonestQuorum`) | "at most `f` of `n ≥ 3f+1` are Byzantine"; proven for the concrete family in `ByzQuorum.lean` |
-| `0 < Δ` | a delay bound; at `Δ = 0` a view timer expires at the instant of the entry and can preempt the votes it races |
+| `0 < Δ` | a delay bound. Two uses: at `Δ = 0` a view timer expires at the instant of the entry and can preempt the votes it races; and `0 < Δ` gives a time without a last instant (`t < t + Δ`), without which (L-eager) forces nothing, since a run could rest at the last instant forever with a rule enabled |
+| every view has a successor (`Coda.ViewsHaveSuccessors`) | the model's view order (`TotalOrderWithMinimum`) has finite instances; with a last view Coda's termination fails (a run that enters the last view before GST, where timers may expire early). The paper's views are 1, 2, 3, …; holds at `ℕ` |
 | the vectors exist (`VectorsExist`; for Coda, every entry vector is a meta-block) | the models take the vector a handler builds (a vote's entries, a meta-block) as an action parameter, so a handler is enabled only if a vector with the computed entries exists; not first-order, so no model states it; true by computation where vectors are functions |
 | the fallback accepts its inputs (`FbAcceptsInputs`, to become the contract fields of §4.2) | Quantum Chorus's `fb_input` and `halt` take the contract's input relations |
 | for Lemma 7 (`lem:qv:acc-half`) only: the quorum predicates are counts at `n = 3f+1` (`QuorumCounts f`), and at most `⌊f/2⌋` validators are Byzantine (`FewFaults f`) | the lemma counts votes; the models keep thresholds first-order |
@@ -834,9 +850,9 @@ no lower bound for it.
 
 The premises name environment events only, they bind correct parties only,
 and there is no premise on anything attributed to a Byzantine validator.
-[Premises.md](Premises.md) will carry one entry per premise (role,
-plausibility, satisfiability witness, where used, paper sentence) once the
-statements exist in Lean.
+[Premises.md](Premises.md) carries one entry per premise (what it says, the
+paper's sentence, which result uses it), with the configuration hypotheses
+and the caller conditions.
 
 ### 7.2 Coda's termination
 
@@ -906,6 +922,7 @@ files under `spikes/`.
 | The checked value | The relation `chk_is v w`. A Lean function taking `good` as an argument breaks the translation. |
 | A `Bool`-valued projection (`pfast`) | Works. A `Bool` *argument* of a relation does not: one relation per flag value. |
 | Crash as a bulk reset | Accepted and cheap. Every invariant is stated over sent rows, or over received rows in the form "held ⟹ sent". |
+| Trace queries on a model of 26 actions | The class of action tags that `sat trace` needs is declared by hand in front of `veil module QChorus`, in the shape the tool generates: the tool emits it only together with its model-checking scaffolding, which does not elaborate at this number of actions. It plays no part in any proof. |
 
 Three things to know when working on a model file: one `veil module` per
 file; declaration order can change a cell's time by two orders of
