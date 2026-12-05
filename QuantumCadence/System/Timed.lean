@@ -73,7 +73,7 @@ namespace System
 
 open QuantumCadence
 open scoped QuantumCadence.Timed
-open QChorus (Correct FinalizedAs HasFinalized Halted SentChunk QuorumCounts FewFaults fbPart
+open QChorus (Correct FinalizedAs HasFinalized Halted SentChunk FewFaults fbPart
   fbComponent)
 open Classical
 
@@ -292,7 +292,7 @@ and votes negative at `p` from `⌊f/2⌋ + 1` validators.
 Premises: `0 < Δ`; `QuorumCounts f`, `FewFaults f`; (S-config), written
 out; (S-timely), (N-delivery), (L-eager), (L-instant), (S-clock). -/
 theorem accountability_half [Fintype node] (f : Nat) (hΔ : 0 < Δ)
-    (hcounts : QuorumCounts (node := node) f) (hfew : FewFaults (node := node) f)
+    (hcounts : QuorumCounts nset f) (hfew : FewFaults (node := node) f)
     (hcfg : c.t_path = c.t_dead + Δ ∧ c.t_adopt = c.t_dead + 2 • Δ) :
     ∀ r : TimedRun c, STimely Δ r → NDelivery Δ r →
       LEager r → LInstant Δ r → SClock r →

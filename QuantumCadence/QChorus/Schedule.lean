@@ -1,5 +1,6 @@
 import QuantumCadence.QChorus
 import QuantumCadence.PartProjection
+import QuantumCadence.QuorumCounts
 import Mathlib.Data.Fintype.Card
 
 /-! # QChorus.Schedule — the timed vocabulary and the premises of Quantum Chorus
@@ -57,9 +58,11 @@ about runs, are stated here because the claims need them as hypotheses:
 `FbAcceptsInputs` (the fallback consensus accepts its two inputs, Design
 §4.2), `VectorsExist` (the vectors the handlers build exist),
 `CorrectQuorumExists` (the correct validators form a supermajority) and
-`QuorumCounts` with `FewFaults` (the quorum predicates are counts, for
-Lemma 7 (`lem:qv:acc-half`)). Each one's doc comment says why it is needed
-and where it is discharged.
+`FewFaults` (at most `⌊f/2⌋` Byzantine validators, for Lemma 7
+(`lem:qv:acc-half`)). Each one's doc comment says why it is needed and where
+it is discharged. Lemma 7 also takes `QuantumCadence.QuorumCounts` (the
+quorum predicates are counts), stated in
+[QuorumCounts.lean](../QuorumCounts.lean).
 
 (C-none), (T-punctual) and (L-rotation) are Coda's premises and reach
 Quantum Chorus only through `FbAdmissible`.
@@ -528,28 +531,6 @@ rest on correct validators' messages only. Proven, not assumed, at the
 concrete family (`byzNodeSetFinGen_honest`, [ByzQuorum.lean](../ByzQuorum.lean)). -/
 def CorrectQuorumExists : Prop :=
   ∃ q, nset.supermajority q ∧ ∀ a, nset.member a q = true → ¬ nset.is_byz a = true
-
-/-- The members of a quorum `q`, as a finite set. -/
-def members [Fintype node] (q : nodeset) : Finset node :=
-  Finset.univ.filter (fun a => nset.member a q = true)
-
-/-- **The quorum predicates are counts, at `n = 3f+1` validators** — the
-reading of "`2f+1` messages" and "`f+1` messages" that Lemma 7
-(`lem:qv:acc-half`) counts with: there are `3f+1` validators, a
-supermajority is a set of at least `2f+1` of them, a "greater than a third"
-set one of at least `f+1`, and every set of validators is a quorum set
-(`nodeset`). The model keeps thresholds first-order over the abstract
-quorum sort (Design §1, principle 8); this structure ties them to counts
-where a statement counts. Veil's `byzNodeSetFin` at `Fin (3f+1)` meets it. -/
-structure QuorumCounts [Fintype node] (f : Nat) : Prop where
-  /-- There are `n = 3f+1` validators. -/
-  card_nodes : Fintype.card node = 3 * f + 1
-  /-- "`2f+1` validators". -/
-  supermajority_iff : ∀ q, nset.supermajority q ↔ 2 * f + 1 ≤ (members (node := node) q).card
-  /-- "`f+1` validators". -/
-  greater_than_third_iff : ∀ q, nset.greater_than_third q ↔ f + 1 ≤ (members (node := node) q).card
-  /-- Every set of validators is a quorum set. -/
-  every_set : ∀ S : Finset node, ∃ q, members (node := node) q = S
 
 /-- **At most `⌊f/2⌋` validators are Byzantine** (Lemma 7
 (`lem:qv:acc-half`): "Suppose … that at most `⌊f/2⌋` validators are

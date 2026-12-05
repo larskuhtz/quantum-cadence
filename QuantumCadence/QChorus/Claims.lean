@@ -29,7 +29,9 @@ order: **conditions on the configuration** (`0 < Δ`; finitely many validators;
 `SConfig`, and for Lemma 7 `QuorumCounts` and `FewFaults`), then **for every
 timed run**, the **premises on the run** (`NDelivery`, `LEager`, `LInstant`,
 `SClock`, `STimely`, `FbAdmissible`), then the lemma's own antecedent. The
-conclusion is the lemma's. (L-finite) is in no list: every run satisfies it
+conclusion is the lemma's. Each named condition is stated in [Schedule.lean](Schedule.lean),
+except `QuorumCounts`, which is stated in
+[QuorumCounts.lean](../QuorumCounts.lean). (L-finite) is in no list: every run satisfies it
 (`QChorus.lFinite`).
 
 `0 < Δ` — "the known `Δ`" is a positive bound on message delays — heads every
@@ -242,7 +244,8 @@ least `⌊f/2⌋ + 1` `Vote` messages, from different validators, whose entry fo
 `p_j` is negative."
 
 The counts are read at `n = 3f+1` validators with the quorum predicates
-counts (`QuorumCounts f`), and "at most `⌊f/2⌋` Byzantine" is `FewFaults f`.
+counts (`QuorumCounts nset f`, [QuorumCounts.lean](../QuorumCounts.lean)),
+and "at most `⌊f/2⌋` Byzantine" is `FewFaults f`.
 
 Premises: (S-timely), (S-config) (`D + Δ` is when fallback entries are
 formed), (N-delivery), (L-eager) (the vote at `D`, the path vote by
@@ -251,7 +254,7 @@ delivery comes before the fallback entry formed at `D + Δ`. If a correct
 validator halts by `D + Δ`, Claim 2 (`clm:qv:halting`). The fallback
 consensus is not involved. -/
 def AccountabilityHalfClaim [Fintype node] (f : Nat) (th : QTheory) (Δ : time) : Prop :=
-  0 < Δ → QuorumCounts (node := node) f → FewFaults (node := node) f →
+  0 < Δ → QuorumCounts nset f → FewFaults (node := node) f →
   SConfig th Δ → VectorsExist th →
   ∀ r : QRun th, STimely Δ r → NDelivery Δ r → LEager r → LInstant Δ r → SClock r →
     (∃ i, Correct i ∧ ¬ FinalizedBy r i (th.t_dead + 2 • Δ)) →

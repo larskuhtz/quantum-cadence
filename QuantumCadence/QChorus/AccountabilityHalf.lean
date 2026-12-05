@@ -53,7 +53,7 @@ local notation "QTheory" => QChorus.Theory node nodeset proposer val vvec pvec f
 omit [Inhabited node] [Inhabited nodeset] cnt in
 /-- **At least `n − ⌊f/2⌋` validators are correct**, at `n = 3f+1` with at most
 `⌊f/2⌋` Byzantine ones. -/
-theorem card_correct_ge [Fintype node] {f : Nat} (hQC : QuorumCounts (node := node) f)
+theorem card_correct_ge [Fintype node] {f : Nat} (hQC : QuorumCounts nset f)
     (hFF : FewFaults (node := node) f) :
     3 * f + 1 ≤ (Finset.univ.filter (fun a => ¬ nset.is_byz a = true)).card + f / 2 := by
   have h1 : (Finset.univ.filter (fun a => nset.is_byz a = true)).card +
@@ -68,12 +68,12 @@ omit [Inhabited node] [Inhabited nodeset] cnt in
 `⌊f/2⌋` Byzantine validators: there are at least `2f+1` of them, and every
 set of validators is a quorum set (`QuorumCounts`). -/
 theorem correctQuorumExists_of_counts [Fintype node] {f : Nat}
-    (hQC : QuorumCounts (node := node) f) (hFF : FewFaults (node := node) f) :
+    (hQC : QuorumCounts nset f) (hFF : FewFaults (node := node) f) :
     CorrectQuorumExists (node := node) := by
   have hCc := card_correct_ge hQC hFF
   obtain ⟨q, hq⟩ := hQC.every_set (Finset.univ.filter (fun a => ¬ nset.is_byz a = true))
   refine ⟨q, (hQC.supermajority_iff q).mpr (by rw [hq]; omega), fun a ha => ?_⟩
-  have : a ∈ members (node := node) q := by simp [members, ha]
+  have : a ∈ members nset q := by simp [members, ha]
   rw [hq] at this
   simpa using this
 
@@ -94,7 +94,7 @@ so at least `n − ⌊f/2⌋ − 2f ≥ 1` are positive, and a correct validator
 votes positive holds the chunk (the model's `vote_chunks`). If two of them
 name different roots, that is item (1). Otherwise at most `2f` are positive,
 so at least `n − ⌊f/2⌋ − 2f ≥ ⌊f/2⌋ + 1` are negative: item (2). -/
-theorem vote_count_evidence [Fintype node] {f : Nat} (hQC : QuorumCounts (node := node) f)
+theorem vote_count_evidence [Fintype node] {f : Nat} (hQC : QuorumCounts nset f)
     (hFF : FewFaults (node := node) f) {st : QState} (hr : (QSys).reachable th st) {w : node}
     {p : proposer}
     (hguard : ¬ ∃ q x, nset.supermajority q ∧

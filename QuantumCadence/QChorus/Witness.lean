@@ -653,7 +653,7 @@ theorem cqe : @CorrectQuorumExists (Fin 4) (ByzNSet 4) nsetW :=
   Concrete.correctQuorumExists_allCorrect 1
 
 /-- `QuorumCounts` at `f = 1`: thresholds are counts at `n = 3f + 1`. -/
-theorem qc : @QuorumCounts (Fin 4) (ByzNSet 4) nsetW _ 1 := Concrete.quorumCounts_allCorrect 1
+theorem qc : QuorumCounts nsetW 1 := Concrete.quorumCounts_allCorrect 1
 
 /-- `FewFaults` at `f = 1`: at most `⌊f/2⌋ = 0` validators are Byzantine. -/
 theorem ff : @FewFaults (Fin 4) (ByzNSet 4) nsetW _ 1 := Concrete.fewFaults_allCorrect 1
@@ -678,7 +678,7 @@ theorem premises_satisfiable :
     QChorus.VectorsExist (fb := fbW) thW ∧
     QChorus.FbAcceptsInputs (nset := nsetW) (fb := fbW) ∧
     SConfig thW 1 ∧
-    @QuorumCounts (Fin 4) (ByzNSet 4) nsetW _ 1 ∧ @FewFaults (Fin 4) (ByzNSet 4) nsetW _ 1 ∧
+    QuorumCounts nsetW 1 ∧ @FewFaults (Fin 4) (ByzNSet 4) nsetW _ 1 ∧
     NDelivery 1 run ∧ LEager run ∧ LInstant 1 run ∧ SClock run ∧ STimely 1 run ∧
     AllParticipate run ∧
     ∀ {Δ : ℕ} (T : FallbackConsensusTemporal (Fin 4) Unit (Entry Unit) (FbBlock Unit Unit)

@@ -60,8 +60,10 @@ or remember a side condition, needs a reason.
   declares a global `ByzNodeSet (Fin (3 * f + 1)) (ByzNSet (3 * f + 1))`
   instance with exactly `f` Byzantine validators. A statement at that type
   that leaves `[nset : ByzNodeSet …]` to instance search gets it silently,
-  and then, for one, `FewFaults f` is false for `f ≥ 1`. Write
-  `@QChorus.QuorumCounts … B _ f` with the intended `B`
+  and then, for one, `FewFaults f` is false for `f ≥ 1`. `QuorumCounts B f`
+  ([QuorumCounts.lean](QuantumCadence/QuorumCounts.lean)) takes the quorum
+  system explicitly for this reason; for a definition that takes it as an
+  instance, write `@QChorus.FewFaults … B _ f` with the intended `B`
   ([QChorus/ConcreteQuorum.lean](QuantumCadence/QChorus/ConcreteQuorum.lean)
   shows the form).
 * When reading output, count **all** markers: `✅` proved, `❌`

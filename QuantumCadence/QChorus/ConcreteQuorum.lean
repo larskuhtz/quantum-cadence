@@ -5,15 +5,19 @@ import Mathlib.Data.Fintype.Fin
 /-! # The quorum hypotheses of the timed claims, at the concrete quorum family
 
 The timed claims of Quantum Chorus take three conditions on the quorum
-system as hypotheses, stated in [Schedule.lean](Schedule.lean) (section
-`Configuration`): `CorrectQuorumExists` (some supermajority has only correct
-members), `QuorumCounts f` (there are `3f+1` validators and the quorum
-predicates are the counts `2f+1` and `f+1`) and `FewFaults f` (at most
-`⌊f/2⌋` validators are Byzantine). This file proves that each holds at the
-concrete quorum family `byzNodeSetFinGen` of [ByzQuorum.lean](../ByzQuorum.lean)
-(validators `Fin n`, quorum sets sorted lists), and the first two also at
-Veil's tight instance `byzNodeSetFin`, so a theorem assuming them is not
-vacuous. `FewFaults` is met both with no Byzantine validator and with exactly
+system as hypotheses: `CorrectQuorumExists` (some supermajority has only
+correct members) and `FewFaults f` (at most `⌊f/2⌋` validators are
+Byzantine), stated in [Schedule.lean](Schedule.lean) (section
+`Configuration`), and `QuorumCounts nset f` (there are `3f+1` validators and
+the quorum predicates are the counts `2f+1` and `f+1`), stated in
+[QuorumCounts.lean](../QuorumCounts.lean). This file proves that each holds
+at the concrete quorum family `byzNodeSetFinGen` of
+[ByzQuorum.lean](../ByzQuorum.lean) (validators `Fin n`, quorum sets sorted
+lists), for the two Byzantine predicates below, and `CorrectQuorumExists`
+also at Veil's tight instance `byzNodeSetFin`, so a theorem assuming them is
+not vacuous. The general facts that `QuorumCounts` holds at both families
+are `QuantumCadence.quorumCounts_gen` and `QuantumCadence.quorumCounts_tight`.
+`FewFaults` is met both with no Byzantine validator and with exactly
 `⌊f/2⌋` of them.
 -/
 
@@ -50,19 +54,6 @@ variable (n f : Nat) (hf : 3 * f + 1 ≤ n)
   (is_byz : Fin n → Prop) [DecidablePred is_byz]
   (hbyz : (List.ofFn (n := n) id |>.filter (fun i => decide (is_byz i))).length ≤ f)
 
-/-- At the concrete family, the members of a quorum set are the elements of
-its list. -/
-theorem members_gen (q : ByzNSet n) :
-    @members (Fin n) (ByzNSet n) (byzNodeSetFinGen n f hf is_byz hbyz) _ q = q.val.toFinset := by
-  ext a
-  simp +instances [members, byzNodeSetFinGen]
-
-/-- At the concrete family, a quorum set has as many members as its list has
-entries. -/
-theorem card_members_gen (q : ByzNSet n) :
-    (@members (Fin n) (ByzNSet n) (byzNodeSetFinGen n f hf is_byz hbyz) _ q).card = q.val.length := by
-  rw [members_gen, List.toFinset_card_of_nodup q.property.nodup]
-
 /-- **A supermajority of correct validators exists at the concrete family**,
 for every committee size `n ≥ 3f+1` and every admissible choice of at most
 `f` Byzantine validators: the correct validators themselves are one. -/
@@ -71,45 +62,6 @@ theorem correctQuorumExists_gen :
   (correctQuorumExists_iff_honestQuorum _).mpr ⟨byzNodeSetFinGen_honest n f hf is_byz hbyz⟩
 
 end Gen
-
-section Tight
-
-variable (f : Nat)
-  (is_byz : Fin (3 * f + 1) → Prop) [DecidablePred is_byz]
-  (hbyz : (List.ofFn (n := 3 * f + 1) id |>.filter (fun i => decide (is_byz i))).length ≤ f)
-
-/-- Every set of validators `Fin n` is the element set of a quorum set
-`ByzNSet n`: its sorted list of elements. -/
-theorem exists_list_of_finset {n : Nat} (S : Finset (Fin n)) :
-    ∃ q : ByzNSet n, q.val.toFinset = S :=
-  ⟨⟨S.sort, (Finset.sortedLT_sort S).pairwise⟩, Finset.sort_toFinset S _⟩
-
-/-- **The quorum predicates are counts at the concrete family with `3f+1`
-validators**: there are `3f+1` validators, a supermajority is a set of at
-least `2f+1` of them, a "greater than a third" set one of at least `f+1`,
-and every set of validators is a quorum set. This holds for every admissible
-choice of at most `f` Byzantine validators. -/
-theorem quorumCounts_gen :
-    @QuorumCounts (Fin (3 * f + 1)) (ByzNSet (3 * f + 1))
-      (byzNodeSetFinGen (3 * f + 1) f (Nat.le_refl _) is_byz hbyz) _ f :=
-  -- Explicit `@…mk`: Veil's global instance `insByzNodeSetFinSimple` lives at
-  -- the same type and would otherwise be synthesized for the instance slot.
-  @QuorumCounts.mk (Fin (3 * f + 1)) (ByzNSet (3 * f + 1))
-    (byzNodeSetFinGen (3 * f + 1) f (Nat.le_refl _) is_byz hbyz) _ f
-    (Fintype.card_fin _)
-    (fun q => by
-      rw [card_members_gen]
-      dsimp +instances [byzNodeSetFinGen]
-      omega)
-    (fun q => by
-      rw [card_members_gen]
-      dsimp +instances [byzNodeSetFinGen]
-      rfl)
-    (fun S => by
-      obtain ⟨q, hq⟩ := exists_list_of_finset S
-      exact ⟨q, by rw [members_gen, hq]⟩)
-
-end Tight
 
 /-! ## Few faults
 
@@ -177,8 +129,7 @@ def halfFaulty (f : Nat) : ByzNodeSet (Fin (3 * f + 1)) (ByzNSet (3 * f + 1)) :=
 
 /-- **The quorum predicates are counts at the all-correct concrete quorum
 system** with `3f+1` validators. -/
-theorem quorumCounts_allCorrect (f : Nat) :
-    @QuorumCounts (Fin (3 * f + 1)) (ByzNSet (3 * f + 1)) (allCorrect f) _ f :=
+theorem quorumCounts_allCorrect (f : Nat) : QuorumCounts (allCorrect f) f :=
   quorumCounts_gen f _ _
 
 /-- **At most `⌊f/2⌋` validators are Byzantine at the all-correct concrete
@@ -189,8 +140,7 @@ theorem fewFaults_allCorrect (f : Nat) :
 
 /-- **The quorum predicates are counts at the concrete quorum system with
 `⌊f/2⌋` Byzantine validators** and `3f+1` validators in all. -/
-theorem quorumCounts_halfFaulty (f : Nat) :
-    @QuorumCounts (Fin (3 * f + 1)) (ByzNSet (3 * f + 1)) (halfFaulty f) _ f :=
+theorem quorumCounts_halfFaulty (f : Nat) : QuorumCounts (halfFaulty f) f :=
   quorumCounts_gen f _ _
 
 /-- **At most `⌊f/2⌋` validators are Byzantine at the concrete quorum system
@@ -232,34 +182,6 @@ variable (f : Nat)
   (is_byz : Fin (3 * f + 1) → Prop) [DecidablePred is_byz]
   (hbyz : (List.ofFn (n := 3 * f + 1) id |>.filter (fun i => decide (is_byz i))).length ≤ f)
 
-/-- At Veil's tight instance, the members of a quorum set are the elements of
-its list. -/
-theorem members_tight (q : ByzNSet (3 * f + 1)) :
-    @members (Fin (3 * f + 1)) (ByzNSet (3 * f + 1))
-      (byzNodeSetFin (3 * f + 1) f rfl is_byz hbyz) _ q = q.val.toFinset := by
-  ext a
-  simp +instances [members, byzNodeSetFin]
-
-/-- **The quorum predicates are counts at Veil's tight instance** with `3f+1`
-validators, for every admissible Byzantine predicate. -/
-theorem quorumCounts_tight :
-    @QuorumCounts (Fin (3 * f + 1)) (ByzNSet (3 * f + 1))
-      (byzNodeSetFin (3 * f + 1) f rfl is_byz hbyz) _ f :=
-  @QuorumCounts.mk (Fin (3 * f + 1)) (ByzNSet (3 * f + 1))
-    (byzNodeSetFin (3 * f + 1) f rfl is_byz hbyz) _ f
-    (Fintype.card_fin _)
-    (fun q => by
-      rw [members_tight, List.toFinset_card_of_nodup q.property.nodup]
-      dsimp +instances [byzNodeSetFin]
-      rfl)
-    (fun q => by
-      rw [members_tight, List.toFinset_card_of_nodup q.property.nodup]
-      dsimp +instances [byzNodeSetFin]
-      rfl)
-    (fun S => by
-      obtain ⟨q, hq⟩ := exists_list_of_finset S
-      exact ⟨q, by rw [members_tight, hq]⟩)
-
 /-- **A supermajority of correct validators exists at Veil's tight
 instance**, for every admissible Byzantine predicate: the correct validators
 themselves are one. -/
@@ -289,9 +211,6 @@ Each theorem rests on Lean's three standard axioms at most, and on no
 /-- info: 'QChorus.Concrete.correctQuorumExists_gen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms QChorus.Concrete.correctQuorumExists_gen
-/-- info: 'QChorus.Concrete.quorumCounts_gen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QChorus.Concrete.quorumCounts_gen
 /-- info: 'QChorus.Concrete.quorumCounts_allCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms QChorus.Concrete.quorumCounts_allCorrect
@@ -313,9 +232,6 @@ Each theorem rests on Lean's three standard axioms at most, and on no
 /-- info: 'QChorus.Concrete.correctQuorumExists_halfFaulty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms QChorus.Concrete.correctQuorumExists_halfFaulty
-/-- info: 'QChorus.Concrete.quorumCounts_tight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QChorus.Concrete.quorumCounts_tight
 /-- info: 'QChorus.Concrete.correctQuorumExists_tight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms QChorus.Concrete.correctQuorumExists_tight

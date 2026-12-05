@@ -38,7 +38,15 @@ def members [Fintype node] (B : ByzNodeSet node nodeset) (q : nodeset) : Finset 
 /-- **The quorum predicates are counts, at `n = 3f+1` validators**: there
 are `3f+1` validators, a supermajority of `B` is a set of at least `2f+1` of
 them, a "greater than a third" set one of at least `f+1`, and every finite
-set of validators is the member set of a quorum set. -/
+set of validators is the member set of a quorum set (`nodeset`).
+
+This is the reading of "`2f+1` messages" and "`f+1` messages" that the
+paper's counting arguments use: Lemma 7 (`lem:qv:acc-half`) counts votes
+with it, and Appendix B.3 (`app:coda:count`) counts accepted `VOTE2`
+messages. The models keep thresholds first-order over the abstract quorum
+sort (Design §1, principle 8); this structure ties them to counts where a
+statement counts. The concrete family and Veil's `byzNodeSetFin` at
+`Fin (3f+1)` meet it (`quorumCounts_gen`, `quorumCounts_tight`). -/
 structure QuorumCounts [Fintype node] (B : ByzNodeSet node nodeset) (f : Nat) : Prop where
   /-- There are `n = 3f+1` validators. -/
   card_nodes : Fintype.card node = 3 * f + 1
