@@ -24,9 +24,10 @@ paper's sentence it formalizes.
 * *The results follow from the premises listed and nothing else*: each
   proof is kernel-checked and its axioms are pinned.
 * *The premises of a result can hold together*: a witness run meeting all
-  of them at once. **These witnesses are not written yet**
-  ([Status.md](Status.md)); until they are, non-vacuity of the timed
-  results rests on reading the premises.
+  of them at once. One exists, for Coda's two-delay decision
+  (`Coda.Witness.unanimous_fast_premises_satisfiable`). **The others are
+  not written yet** ([Status.md](Status.md)); until they are, non-vacuity
+  of the other timed results rests on reading the premises.
 * *That a premise describes real networks and real validators* is the
   auditor's judgement. The column "Paper" says which sentence of the
   paper's model it formalizes; one premise, (L-instant), formalizes no
@@ -51,7 +52,7 @@ Definitions:
 | (N-delivery) | `Coda.Delivery`, `QChorus.NDelivery` | For every time `τ` of the run: a message that a correct validator has sent and that stays alive throughout `[τ, max(τ,GST)+Δ]` reaches every correct recipient at some time in `[max(τ,GST), max(τ,GST)+Δ]`. "Reaches" is: at some state in that interval the recipient holds the message, or its receive action for it is disabled (it does not keep such messages at that time: not participating, halted, not started, the view out of its window, the deadline passed, or it already holds one). | Section 3 (`sec:model`), "After GST, message delays are bounded by the known `Δ` …" |
 | (L-eager) | `Coda.Eager`, `QChorus.LEager` | While a rule action of a correct validator is enabled, time does not pass beyond `max(now, GST)`: from GST on the clock stands still until no rule is enabled. The rule actions are an enumerated list (`Coda.Label.IsRule`, `QChorus.IsRule`). | Section 4.1 (`sec:qv:description`), "Every rule fires as soon as its condition holds"; Section 3 (`sec:model`), "Local computation is instantaneous" |
 | (C-none) | `Coda.NoCrashAfterGst` | No correct validator crashes at or after GST. (The Quantum Chorus model has no crash action: nothing of Algorithm 1 is volatile.) | Section 3 (`sec:model`), "The adversary crashes correct validators only before GST …" |
-| (T-punctual) | `Coda.TimerPunctual` | A correct validator's view timer expires only after it entered the view; for a view entered at `e ≥ GST`, exactly at `e+5Δ`; for a view entered before GST, at some time up to `GST+5Δ`. | Section 5.1 (`sec:coda:description`), "arbitrary drift of the local clocks before GST and … drift-free clocks after GST"; Algorithm 2, line 43 (`ln:core:on_timer_header`) |
+| (T-punctual) | `Coda.TimerPunctual` | A correct validator's view timer expires, for a view entered at `e ≥ GST`, exactly at `e+5Δ`; for a view entered before GST, at some time up to `GST+5Δ`. | Section 5.1 (`sec:coda:description`), "arbitrary drift of the local clocks before GST and … drift-free clocks after GST"; Algorithm 2, line 43 (`ln:core:on_timer_header`) |
 | (L-rotation) | `Coda.LeaderRotation` | For some `k`, every `k` consecutive views contain a view with a correct leader. Weaker than round-robin, which gives `k = n`. | Section 5.1 (`sec:coda:description`), "rotates round-robin among the validators" |
 | (S-clock) | `QChorus.SClock` | The run's clock is the model's global time, and no step jumps over one of the three deadlines `D`, `D+Δ`, `D+2Δ`. | Section 3 (`sec:model`), "validators have synchronized clocks"; Algorithm 1, line 46 (`ln:qv:vote`), "upon time reaches `D`" |
 | (S-timely) | `QChorus.STimely` | The slot is timely: its starting time `D−Δ` is at least GST and every correct validator participates by then. | Section 3 (`sec:model`), "We call a slot timely if …" |
@@ -87,7 +88,10 @@ fallback's part of the run, read as a run of the fallback consensus, is
 admissible in the sense of the contract's own field `Admissible`. For Coda
 that field is `Coda.Admissible` of §1, on some labelling of the part's
 steps by Coda's actions (`Coda.TimedAdmissible`; the instance is
-`Coda.fallbackConsensusTemporal`). Stating Coda's premises directly on the composed
+`Coda.fallbackConsensusTemporal`). At the composed system the premise is
+written out as `System.CodaAdmissible`
+([System/Timed.lean](../QuantumCadence/System/Timed.lean)), and it is the
+only thing the composed results assume about Coda. Stating Coda's premises directly on the composed
 run and deriving the seam from them is not done yet
 ([Status.md](Status.md)).
 
@@ -138,4 +142,5 @@ removed from that result's row.
 | `QChorus.accountability_f` | (S-timely); (N-delivery) for votes, path votes and `Finalized`; (L-eager); (S-clock); the seam (§3), of which only the contract's two-delay decision is used | the deadlines are `D`, `D+Δ`, `D+2Δ`; finitely many validators; a correct supermajority; the vectors exist; the fallback accepts an input; `0 < Δ` |
 | `QChorus.proposal_inclusion` | (S-timely); of (S-clock) only "the run's clock is the model's time"; of (L-instant) only its chunk part | none |
 | `QChorus.accountability_half` | (S-timely); (N-delivery) for votes, path votes and `Finalized` (not for chunks); (L-eager); of (L-instant) only its vote part, and of that only the order, not the time bound; (S-clock) | thresholds are counts at `n = 3f+1`; at most `⌊f/2⌋` Byzantine; of "the deadlines are `D`, `D+Δ`, `D+2Δ`" only the second; the vectors exist; `0 < Δ` |
+| `System.proposal_inclusion`, `System.termination`, … ([System/Timed.lean](../QuantumCadence/System/Timed.lean)) | those of the `QChorus` result of the same name, with the seam as `System.CodaAdmissible` | those of the `QChorus` result of the same name, without "the vectors exist" and "the fallback accepts its inputs" (proven at the composed system); for the three results through the seam, also those of `Coda.termination` except "every entry vector is a meta-block" (proven) |
 | `Coda.fallbackConsensusTemporal`, `Coda.fallbackConsensusFull` | those of `Coda.termination` and `Coda.unanimous_fast`, as the contract's `Admissible` | those of `Coda.termination` |

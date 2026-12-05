@@ -311,18 +311,22 @@ and its fallback share one `Δ` by type.
   `t`. Inputs spread over time would not do: a validator that started long
   before would leave view 1 on its timer.
 
-* **input_enabled**, **stop_enabled**: the module accepts its two inputs.
-  In a reachable state, a correct party that has not stopped and has no
-  input yet can input any meta-block, and a correct party that has not
-  stopped can stop. Both are first-order. They are at this level because
-  no safety proof needs them and the solver need not see them; what needs
-  them is that the consumer is not narrower than the paper. Quantum Chorus
-  takes the contract's input relations in its `fb_input` and `halt`
-  actions, so each of the two is enabled only where the fallback accepts
-  the input. With these fields the composed system's `fb_input` and `halt`
-  are enabled exactly where their own guards hold
-  (`System.fb_input_enabled`, `System.halt_enabled`, §2), which is what the
-  eagerness premise (§7.1) and the claim "no narrower" (§8) need.
+**The module accepts its two inputs** is not a field of the class. It is
+the named hypothesis `QChorus.FbAcceptsInputs` on the safety level: in a
+reachable state, a correct party that has not stopped and has no input yet
+can input any meta-block, and a correct party that has not stopped can
+stop. No safety proof needs it and the solver need not see it; what needs
+it is that the consumer is not narrower than the paper. Quantum Chorus
+takes the contract's input relations in its `fb_input` and `halt` actions,
+so each of the two is enabled only where the fallback accepts the input.
+It is a hypothesis of the claims and not a field of the timed level because
+two claims that need its stop half (`HaltingByClaim`, `HaltingBoundClaim`)
+involve no timed property of the fallback consensus and take no timed
+instance. It is proven for Coda (`Coda.input_enabled`,
+`Coda.stop_enabled'`, `System.fbAcceptsInputs`), so at the composed system
+`fb_input` and `halt` are enabled exactly where their own guards hold
+(`System.fb_input_enabled`, `System.halt_enabled`, §2), which is what the
+eagerness premise (§7.1) and the claim "no narrower" (§8) need.
 
 `unanimous_fast` is what Lemma 8 (`lem:qv:acc-f`) uses of Coda. Its proof
 splits on whether a correct validator halts by `D+3Δ`, which is `t + Δ` for
@@ -775,7 +779,7 @@ participates"; `start` and `stop` by the caller conditions of §4.2; `tick`,
 | (L-instant) | the step of (N-delivery) for a chunk precedes every step at which its recipient fires `vote` at a time `≥ max(τ,GST)+Δ`; the same for a vote and the recipient's `entry_fb_root` and `entry_fb_bot` | none: the paper's tacit assumption (below) |
 | (L-finite) | time diverges | "only finitely many handlers in any finite time interval" |
 | (C-none) | no `crash` after GST | "crashes correct validators only before GST" |
-| (T-punctual) | for a correct validator `i`: `expire_timer i V` occurs only when `i` has entered `V` (the action reads nothing, so the model does not exclude an earlier one); if `i` enters `V` at `e ≥ GST`, it occurs at time `e+5Δ` and at no earlier time; if `e < GST`, it occurs at some time `≤ GST+5Δ`, with no lower bound but the entry | "arbitrary drift … before GST and … drift-free clocks after GST" |
+| (T-punctual) | for a correct validator `i`: if `i` enters `V` at `e ≥ GST`, `expire_timer i V` occurs at time `e+5Δ` and at no earlier time; if `e < GST`, it occurs at some time `≤ GST+5Δ`, with no lower bound. (The action reads nothing, so the model does not exclude an expiry before the entry, and the premise does not either: no result needs it) | "arbitrary drift … before GST and … drift-free clocks after GST" |
 | (S-clock) | the run's clock is the model's `now`, and no `tick` jumps over `t_dead`, `t_path` or `t_adopt` (Quantum Chorus) | "validators have synchronized clocks"; "upon time reaches `D`" |
 | (S-config) | `t_path = t_dead + Δ`, `t_adopt = t_dead + 2Δ` | Steps 3 and 4 |
 | (S-timely) | `t_dead − Δ ≥ GST`, and every correct validator participates by `t_dead − Δ` | "timely" (Section 3, Slots) |
@@ -793,7 +797,7 @@ so they show in its statement:
 | `0 < Δ` | a delay bound. Two uses: at `Δ = 0` a view timer expires at the instant of the entry and can preempt the votes it races; and `0 < Δ` gives a time without a last instant (`t < t + Δ`), without which (L-eager) forces nothing, since a run could rest at the last instant forever with a rule enabled |
 | every view has a successor (`Coda.ViewsHaveSuccessors`) | the model's view order (`TotalOrderWithMinimum`) has finite instances; with a last view Coda's termination fails (a run that enters the last view before GST, where timers may expire early). The paper's views are 1, 2, 3, …; holds at `ℕ` |
 | the vectors exist (`VectorsExist`; for Coda, every entry vector is a meta-block) | the models take the vector a handler builds (a vote's entries, a meta-block) as an action parameter, so a handler is enabled only if a vector with the computed entries exists; not first-order, so no model states it; true by computation where vectors are functions |
-| the fallback accepts its inputs (`FbAcceptsInputs`, to become the contract fields of §4.2) | Quantum Chorus's `fb_input` and `halt` take the contract's input relations |
+| the fallback accepts its inputs (`FbAcceptsInputs`, §4.2) | Quantum Chorus's `fb_input` and `halt` take the contract's input relations |
 | for Lemma 7 (`lem:qv:acc-half`) only: the quorum predicates are counts at `n = 3f+1` (`QuorumCounts f`), and at most `⌊f/2⌋` validators are Byzantine (`FewFaults f`) | the lemma counts votes; the models keep thresholds first-order |
 
 Notes on the forms.

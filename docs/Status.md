@@ -130,37 +130,48 @@ each result with its statement:
   the quorum hypotheses of the timed claims hold at the concrete quorum
   system.
 
+* **The timed results at the composed system**
+  ([System/Timed.lean](../QuantumCadence/System/Timed.lean)): every claim
+  of Quantum Chorus at Coda's instance, written out, with no contract
+  hypothesis: `System.proposal_inclusion`, `finalize_after_halt`,
+  `termination`, `eventual_halting`, `halting_by`, `halting_bound`,
+  `accountability_half`, `accountability_f`. What remains a premise about
+  Coda is `System.CodaAdmissible`, the seam.
+* **A witness run for Coda's two-delay decision**
+  ([Coda/Witness.lean](../QuantumCadence/Coda/Witness.lean)): one
+  configuration and one run meeting every premise of `Coda.unanimous_fast`
+  at once (`Coda.Witness.unanimous_fast_premises_satisfiable`).
+* **One cold solve of the whole repository**, 2026-12-05, at commit
+  `39aeab8`, from an empty proof cache and no build outputs of this
+  repository: green, no cache hit, no counterexample, crash or timeout; the
+  slowest solver cell took 43 s of the 180 s budget on this machine (16
+  cores, 6 jobs). CI's slower machines are the open risk, below.
+
 Open after Coda's termination:
 
-* **The timed results at the composed system**: the claims of Quantum
-  Chorus at `Coda.fallbackConsensusTemporal`, with no contract hypothesis.
-* **The two enabledness fields of Design §4.2** are not in the contract
-  class yet; `QChorus.FbAcceptsInputs` is a hypothesis of the claims,
-  proven for Coda (`System.fbAcceptsInputs`).
 * **Parts of premises that no proof uses**
   ([dev/QChorusLemma37Report.md](dev/QChorusLemma37Report.md)): the time
   bound in the vote part of (L-instant) (only the order is used); Lemma 7
   uses one of the two equations of (S-config) and no chunk delivery. They
   are left in the premises: each premise is stated once, for all results.
-* **One part of (T-punctual) is used by no proof**: "a timer never expires
-  before the entry" (`TimerPunctual.afterEntry`). For a view entered after
-  GST the part "not early" already excludes it, and before GST clocks drift
-  arbitrarily. To be removed from the premise.
 * **The seam, stated on the composed run.** The composed timed results will
   first take "the Coda part of the run is admissible" as their premise on
   Coda (`QChorus.FbAdmissible`). Coda's premises stated directly on the
   composed run, with a proof that they imply it, would be easier to audit.
-* **Witness runs.** In progress: one admissible Coda run for the two-delay
-  decision, one run of the composed system meeting every premise on Quantum
-  Chorus's runs. Not started: a run in which nobody stops and Coda decides
-  (the antecedents of termination), which needs an infinite schedule of
-  view changes, and a composed run in which Coda actually runs.
+* **Witness runs.** In progress: one run of the composed system meeting
+  every premise on Quantum Chorus's runs, and a Coda run in which nobody
+  stops and Coda decides (the antecedents of termination), which needs an
+  infinite schedule of view changes
+  ([dev/CodaWitnessReport.md](dev/CodaWitnessReport.md) has the plan). Not
+  started: a composed run in which Coda actually runs. The witness of the
+  two-delay decision has `t = GST = 0`, so the antecedent "no input before
+  `t`" and the "before GST" part of (T-punctual) hold in it for lack of an
+  earlier time.
 
 Cleanup owed once those legs land: one generic eagerness definition in
 `Timed.lean` for both models; one form of "the correct validators form a
 supermajority" (`ByzNodeSetHonestQuorum` and `CorrectQuorumExists` are the
-same hypothesis); `FbAcceptsInputs` moved into the contract's temporal
-level.
+same hypothesis).
 
 Open after S6 ([dev/QChorusReport.md](dev/QChorusReport.md)):
 
@@ -245,7 +256,7 @@ its model edits into one cold re-solve.
 | S5 | (**done**, two witnesses open, see above) `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
 | S6 | (**done**; the mutant's violation is of an invariant, see above) `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
 | S7 | (**done**; the enabledness results and the composed timed claims are S8's) `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis, stated without auxiliary rows; axiom pins |
-| S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. First: the enabledness fields of Design §4.2 in `Interfaces.lean`. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
+| S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. The fallback's enabledness is the named hypothesis `QChorus.FbAcceptsInputs` (Design §4.2), not a class field. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
 | S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
 | S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
 | S11 | Counting results (Design §6.5) | pinned |

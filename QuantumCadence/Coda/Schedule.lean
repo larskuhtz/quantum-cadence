@@ -46,9 +46,8 @@ correct validators only. Nothing is assumed about Byzantine validators.
 * **(L-finite)** is the run type's own `TLRun.clk_unbounded`, not a
   separate premise.
 * **(C-none)** `NoCrashAfterGst`.
-* **(T-punctual)** `TimerPunctual`: a view timer never expires before the
-  entry; it expires exactly `5Δ` after an entry at or after GST, and by
-  `GST + 5Δ` after an entry before GST.
+* **(T-punctual)** `TimerPunctual`: a view timer expires exactly `5Δ` after
+  an entry at or after GST, and by `GST + 5Δ` after an entry before GST.
 * **(L-rotation)** `LeaderRotation`: some window length `k` such that every
   `k` consecutive views contain one with a correct leader.
 
@@ -430,10 +429,9 @@ continuously online from GST onward." (Section 3 (`sec:model`).) Every
 def NoCrashAfterGst (r : TCodaRun th time) : Prop :=
   ∀ n i, ¬ nset.is_byz i = true → r.lbl n = .crash i → r.clk (n + 1) < r.gst
 
-/-- **(T-punctual)** — a correct validator's view timer never expires
-before it entered the view; for a view entered at or after GST it expires
-exactly `5Δ` after the entry; for a view entered before GST it expires by
-`GST + 5Δ`, and possibly early.
+/-- **(T-punctual)** — a correct validator's view timer, for a view
+entered at or after GST, expires exactly `5Δ` after the entry; for a view
+entered before GST it expires by `GST + 5Δ`, and possibly early.
 
 "Its proofs allow arbitrary drift of the local clocks before GST and
 require only drift-free clocks after GST" (Section 5.1
@@ -441,14 +439,11 @@ require only drift-free clocks after GST" (Section 5.1
 entering view `view_i`" (Algorithm 2, line 43 (`ln:core:on_timer_header`)),
 and a crash leaves "the validator's persistent memory intact, timers
 included" (Section 3 (`sec:model`)). The model's `expire_timer i V` reads
-nothing, so the four parts say when it happens, for a correct `i`. A
+nothing, so the three parts say when it happens, for a correct `i`. A
 timer started before GST may run fast or slow until GST, so nothing bounds
-its expiry from below but the entry itself. -/
+its expiry from below. That a timer does not expire before its view is
+entered is not asked: no result needs it. -/
 structure TimerPunctual (Δ : time) (r : TCodaRun th time) : Prop where
-  /-- **Never before the entry.** `expire_timer i V` happens only when `i`
-  has entered `V`. -/
-  afterEntry : ∀ (n : Nat) (i : node) (V : view), ¬ nset.is_byz i = true →
-    r.lbl n = .expire_timer i V → Entered (r.at' n) i V
   /-- **Not early, after GST.** If `i` enters `V` at time `e ≥ GST`,
   `expire_timer i V` happens at no time before `e + 5Δ`. -/
   notEarly : ∀ (m : Nat) (i : node) (V : view), ¬ nset.is_byz i = true → EntersAt r i V m →

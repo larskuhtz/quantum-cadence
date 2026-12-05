@@ -17,6 +17,7 @@ import QuantumCadence.Coda.EagerOnce
 import QuantumCadence.Coda.UnanimousFast
 import QuantumCadence.Coda.Termination
 import QuantumCadence.Coda.Temporal
+import QuantumCadence.Coda.Witness
 import QuantumCadence.QChorus.Certify
 import QuantumCadence.QChorus.NoCorroboration
 import QuantumCadence.QChorus.Claims
@@ -28,6 +29,7 @@ import QuantumCadence.QChorus.AccountabilityHalf
 import QuantumCadence.QChorus.ConcreteQuorum
 import QuantumCadence.System
 import QuantumCadence.System.Inputs
+import QuantumCadence.System.Timed
 
 /-! # Quantum Cadence — machine-checked verification: the index
 
@@ -98,7 +100,36 @@ meta-block is a function on proposers.
 | Algorithm 1, line 70 (`ln:qv:input`); Algorithm 1, line 76 (`ln:qv:halt`) | `System.fb_input_enabled`, `System.halt_enabled` | the model is not narrower than the paper where Quantum Chorus hands over to Coda: the input of the adopted meta-block and the halt are enabled exactly where the paper's own conditions hold, Coda never refuses them |
 | — | `System.vectorsExist`, `System.fbAcceptsInputs` | two hypotheses of the timed results hold at this instance: the vectors the handlers build exist, and Coda accepts its inputs |
 
-The two sections that follow give the same properties module by module:
+### The composed system: Quantum Chorus running Coda — timed results
+
+[QuantumCadence/System/Timed.lean](QuantumCadence/System/Timed.lean): the
+timed claims of the paper about the slot consensus, for Quantum Chorus
+running Coda, each statement written out. Each holds for every timed run of
+the composed system that meets the premises named
+([docs/Premises.md](docs/Premises.md) says what each is). Nothing is
+assumed of the fallback consensus through its contract: it is Coda, and
+what is assumed about Coda's part of the run is the one premise
+`System.CodaAdmissible`.
+
+| Paper | Result | Statement | Premises on the run | Hypotheses on the configuration |
+|---|---|---|---|---|
+| Lemma 3 (`lem:qv:censorship`) | `System.proposal_inclusion` | in a timely slot, every correct proposer has sent its chunks to all validators under one root `v ≠ ⊥`, and every meta-block finalized by a correct validator has `v` for it | (S-timely), (S-clock), (L-instant) | none |
+| Lemma 4 (`lem:qv:termination`) | `System.termination` | if every correct validator participates, every correct validator finalizes | (N-delivery), (L-eager), (S-clock), `CodaAdmissible` | `0 < Δ`; finitely many validators and proposers; a supermajority of correct validators; every view of Coda has a successor |
+| Lemma 5 (`lem:qv:eventualhalting`), first part | `System.eventual_halting` | if every correct validator participates, every correct validator halts | as Lemma 4 | as Lemma 4 |
+| Lemma 5 (`lem:qv:eventualhalting`), second part | `System.halting_by` | if every correct validator has finalized by `T`, every correct validator has halted by `max(T, GST) + Δ` | (N-delivery), (L-eager) | `0 < Δ`; finitely many validators; a supermajority of correct validators |
+| Lemma 7 (`lem:qv:acc-half`) | `System.accountability_half` | in a timely slot with `n = 3f+1` validators of which at most `⌊f/2⌋` are Byzantine, if some correct validator has not finalized by `D + 2Δ`, there is a proposer for which correct validators hold two of its chunks under different roots, or hold one of its chunks and votes negative for it from at least `⌊f/2⌋ + 1` validators | (S-timely), (N-delivery), (L-eager), (L-instant), (S-clock) | `0 < Δ`; thresholds are counts at `n = 3f+1` (`QuorumCounts f`); at most `⌊f/2⌋` Byzantine (`FewFaults f`); the deadlines are `D`, `D+Δ`, `D+2Δ` |
+| Lemma 8 (`lem:qv:acc-f`) | `System.accountability_f` | in a timely slot, if some correct validator has not finalized by `D + 4Δ`, there is a proposer for which some correct validator holds path votes with a fallback entry from a supermajority, or for which two correct validators hold two votes of one validator that differ | (S-timely), (N-delivery), (L-eager), (S-clock), `CodaAdmissible` | `0 < Δ`; finitely many validators and proposers; a supermajority of correct validators; the deadlines are `D`, `D+Δ`, `D+2Δ`; every view of Coda has a successor |
+| Claim 2 (`clm:qv:halting`) | `System.finalize_after_halt` | if a correct validator has halted by `H`, every correct validator that participates by `S` has finalized by `max(S, H, GST) + Δ` | (N-delivery), (L-eager) | `0 < Δ`; finitely many validators |
+| Section 4.1 (`sec:qv:description`), "On halting" | `System.halting_bound` | if a correct validator has halted by `H` and every correct validator participates by `T`, every correct validator has halted by `max(T, H, GST) + 2Δ` | (N-delivery), (L-eager) | `0 < Δ`; finitely many validators; a supermajority of correct validators |
+
+`System.CodaAdmissible` (the seam, [docs/Premises.md](docs/Premises.md) §3)
+says: once a correct validator has input to Coda, Coda's part of the run
+meets Coda's own premises (the first paragraph of "Coda — timed results"
+below). It is a premise about the run and is not derived from premises
+stated on the composed run. A run of the composed system that meets every
+premise at once is not exhibited yet ([docs/Status.md](docs/Status.md)).
+
+The sections that follow give the same properties module by module:
 Quantum Chorus over any fallback consensus that meets the contract, and
 Coda meeting the contract.
 
@@ -194,6 +225,7 @@ timers, leader rotation) and under the configuration hypotheses named.
 |---|---|
 | `QuantumCadence.Encoding.check_succeeds_iff_good`, `check_independent` | the decode/re-encode check on `f+1` validated chunks under a root succeeds exactly when the root is the root of some proposal's encoding, whichever chunks are used: one verdict per root, which the models write `good` |
 | `QuantumCadence.IdealFallback.idealFull` | the contract classes have an instance: they are not contradictory |
+| `Coda.Witness.unanimous_fast_premises_satisfiable`, `Coda.Witness.run_decides` | the premises of Coda's two-delay decision can hold together: one configuration (4 validators, one Byzantine) and one run of the Coda model meet every hypothesis and antecedent of `Coda.unanimous_fast` at once, and in that run every correct validator decides ([QuantumCadence/Coda/Witness.lean](QuantumCadence/Coda/Witness.lean)) |
 | `QChorus.Concrete.quorumCounts_halfFaulty`, `QChorus.Concrete.fewFaults_halfFaulty`, `QChorus.Concrete.correctQuorumExists_gen` | the hypotheses on the quorum system that the timed results take hold at the concrete quorum system: with `3f+1` validators, `⌊f/2⌋` of them Byzantine, thresholds are counts (`2f+1`, `f+1`); and for every `n ≥ 3f+1` with at most `f` Byzantine, the correct validators contain a supermajority |
 
 ## The trust base, re-derived
@@ -316,6 +348,60 @@ info: 'System.assumptions_iff' depends on axioms: [propext, Classical.choice, Qu
 -/
 #guard_msgs in
 #print axioms System.assumptions_iff
+
+/--
+info: 'System.proposal_inclusion' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.proposal_inclusion
+
+/--
+info: 'System.termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.termination
+
+/--
+info: 'System.eventual_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.eventual_halting
+
+/--
+info: 'System.halting_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.halting_by
+
+/--
+info: 'System.accountability_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.accountability_half
+
+/--
+info: 'System.accountability_f' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.accountability_f
+
+/--
+info: 'System.finalize_after_halt' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.finalize_after_halt
+
+/--
+info: 'System.halting_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.halting_bound
+
+/--
+info: 'System.codaAdmissible_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.codaAdmissible_iff
 
 /--
 info: 'QChorus.reachable_agreement' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -586,6 +672,18 @@ info: 'Coda.fallbackConsensusFull_toSafety' depends on axioms: [propext, Classic
 -/
 #guard_msgs in
 #print axioms Coda.fallbackConsensusFull_toSafety
+
+/--
+info: 'Coda.Witness.unanimous_fast_premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.Witness.unanimous_fast_premises_satisfiable
+
+/--
+info: 'Coda.Witness.run_decides' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.Witness.run_decides
 
 /--
 info: 'Coda.eager_fires_once' depends on axioms: [propext, Classical.choice, Quot.sound]
