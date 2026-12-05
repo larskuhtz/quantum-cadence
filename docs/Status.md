@@ -80,7 +80,7 @@ its model edits into one cold re-solve.
 | S0 | Scaffold and dependency build | `lake build` green; smoke model's axiom pin holds |
 | S1 | Design review against the paper (**done**) | every action, rule and statement of Design §4–§7 checked against the pseudocode and appendices; findings resolved in Design.md |
 | S2 | Trust scaffolding. Done: the locality checker (`scripts/locality.py`, tests in `scripts/locality-test.sh`), `CLAUDE.md`, README. Open: the index page (with the first end result), CI (with the upstream repository), the skill | index builds; the locality script runs on every model |
-| S3 | Spikes (Design §9), each with a negative control | a decision recorded in Design §9 for each of the five |
+| S3 | (**done**) Spikes, each with negative controls | a decision recorded in Design §9 for each of the five |
 | S4 | (**done**) Support files carried over: `QuorumCounting`, `ByzQuorum`, `ViewOrder`, `Run`, `Fairness`, `Timed`; `Encoding.lean`; `Interfaces.lean` | all build; each primitive class has a model instance |
 | S5 | `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
 | S6 | `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |

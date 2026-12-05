@@ -284,7 +284,7 @@ hold in every reachable state, with any set of stopped parties.
 (`step`) are all its other transitions; for Coda these include `crash` and
 `expire_timer`. `Coda/Compose.lean` states this partition of Coda's labels,
 so that in the composed system a Coda instance starts only through
-`adopt_input` and stops only through `halt`.
+`fb_input` and stops only through `halt`.
 
 ### 4.2 `FallbackConsensusTemporal` (over timed runs; plain Lean only)
 
@@ -349,7 +349,7 @@ The paper has both notions under one name: a finalized meta-block holds a
 root or `⊥` for each proposer (Section 4.1), and a meta-block of the
 fallback consensus holds a value or `ALLSAFE` (Algorithm 2 (`alg:fallback`),
 Notation). Two sorts make "a finalized meta-block holds no `ALLSAFE`" a
-typing fact. They meet in two handlers: `adopt_input` inputs the `mb` whose
+typing fact. They meet in two handlers: `fb_input` inputs the `mb` whose
 entry at each proposer is `ofVal` of the adopted value, with
 `ofVal : val → entry` injective and never `allsafe`; `fallback_finalize`
 finalizes the `fmb` that the decided `mb` *strips to* (`allsafe` becomes
@@ -381,33 +381,41 @@ The models do no arithmetic.
 ### 5.2 State
 
 Sent: `msg_chunk p r v` — the proposer `p` sent `r` its chunk under root
-`v` (sender `pnode p`, rule L6); `msg_vote s E`; `msg_pathvote s F`;
+`v` (sender `pnode p`, rule L6); `msg_vote s e`; `msg_pathvote s f`;
 `msg_finalized s x`.
 
 Received and local, for validator `i`:
 
-| Row | Algorithm 1 (`alg:qv1`) | Read by |
-|---|---|---|
-| `local_participating i`, `local_halted i` | participation; halt status | every handler |
-| `rcv_chunk i p v` | `chunk_i[j]`, with its root | `recv_chunk`, `vote` |
-| `rcv_vote i s E` | `votes_i` (at most one per sender) | `recv_vote`, `pathvote`, acceptance |
-| `rcv_pathvote i s F` | `pathVotes_i` (at most one per sender) | `recv_pathvote`, `fast_finalize`, `fix_clean` |
-| `rcv_finalized i s x` | received `Finalized` messages (at most one per validator) | `recv_finalized`, `echo_finalize`, `halt` |
-| `local_clean i p q` | the clean set `clean(j)`, recorded once | `fix_clean`, `adopt_input` |
-| `local_input i` | once-only: adoption done, input given | `adopt_input` |
-| `local_spec i x` | speculatively finalized `x : fmb` (output) | `speculate` |
-| `local_finalized i x` | finalized `x : fmb` (`finalized_i`; output) | every finalizing handler |
+| Row | Algorithm 1 (`alg:qv1`) |
+|---|---|
+| `local_participating i`, `local_halted i` | participation; halt status |
+| `rcv_chunk i p v` | `chunk_i[j]`, with its root |
+| `rcv_vote i s e` | `votes_i` (at most one per sender) |
+| `local_efast i p v`, `local_efb i p v` | `entry_i[j]`: a fast entry for `v`, a fallback entry for `v` |
+| `rcv_pathvote i s f` | `pathVotes_i` (at most one per sender) |
+| `local_fastq i p v` | `i` has seen the fast-path threshold for `p`: a supermajority of path votes fast for `v`, and the chunks to check `v` |
+| `local_accfast i s p v`, `local_accfb i s p v` | `i` has accepted `s`'s entry for `p` (Algorithm 1, line 18 (`ln:qv:accept`)) |
+| `local_clean i p q` | the clean set `clean(j)`, recorded once |
+| `local_adopted i p v` | `adopted_i[j]` |
+| `local_input i` | once-only: input given |
+| `rcv_finalized i s x` | received `Finalized` messages (at most one per validator) |
+| `local_spec i x` | speculatively finalized `x : fmb` (output) |
+| `local_finalized i x` | finalized `x : fmb` (`finalized_i`; output) |
 
-`msg_vote i E` and `msg_pathvote i F` are also the record of the once-only
-steps 2 and 3, and `msg_pathvote i F` holds `entry_i`. The adopted
-meta-block (`adopted_i`) is the input record of the fallback consensus at
-index `i` (`fb.hasInput fb_st i a`); the model keeps no second copy.
+`msg_vote i e` and `msg_pathvote i f` are also the record of the once-only
+steps 2 and 3. The adopted meta-block as a whole is the input record of the
+fallback consensus at index `i` (`fb.hasInput fb_st i a`).
 
-Auxiliary (read by no action): `aux_pv_seen i s E` — the votes `i` held
-when it issued its path vote (the proofs of Lemma 2 (`lem:qv:speculation`), Lemma 3 (`lem:qv:censorship`)
-and Lemma 7 (`lem:qv:acc-half`) reason about exactly this set);
-`aux_fin_fast i`, `aux_fin_fallback i`, `aux_fin_gadget i` — on which path
-`i` finalized (Claim 1 (`clm:qv:gadget`)).
+A fast entry and a fallback entry are two rows, and so are the two kinds
+of accepted entry: a relation with a `Bool` argument is mistranslated by
+the tool under its default options
+([dev/Spikes12.md](dev/Spikes12.md), pitfall 2).
+
+Auxiliary (read by no action): `aux_seen i p s e` — the votes `i` held when
+it computed a fallback entry for `p` (the proofs of Lemma 2
+(`lem:qv:speculation`) and Lemma 7 (`lem:qv:acc-half`) reason about
+exactly this set); the "some correct validator has …" rows of
+[dev/QChorusInvariants.md](dev/QChorusInvariants.md).
 
 ### 5.3 Actions
 
@@ -418,55 +426,75 @@ Handlers of a correct validator `i`. All require `¬ is_byz i`. All but
 `participate` and `propose` require
 `local_participating i ∧ ¬ local_halted i`.
 
+**Per-proposer steps.** Algorithm 1 (`alg:qv1`) computes, inside one
+handler, one thing per proposer: an entry (Step 3), an adopted value
+(Step 5), and on the fast path a threshold. The model computes each in a
+step of its own and records it in the row the paper's variable corresponds
+to; the handler's remaining step requires the record for every proposer.
+The reason is the tool: a guard that nests "for every proposer there is a
+value and a quorum" inside the rule does not get through the solver within
+the budget ([dev/Spikes345.md](dev/Spikes345.md), spike 4;
+[dev/Spikes12.md](dev/Spikes12.md), spike 2). The split admits more
+interleavings than the handler, never fewer (§8), and under the eagerness
+premise all steps of one handler happen at one instant.
+
 | Action | Algorithm 1 (`alg:qv1`) | Guard (beyond the above) and effect |
 |---|---|---|
 | `participate i` | "upon starting", a validator that is no proposer | `i` is no `pnode p`; not participating: starts participating |
 | `propose i p v` | "upon starting", a proposer, to Algorithm 1, line 36 (`ln:qv:disseminate`) | `pnode p = i`; not participating; no chunk of `p` sent yet (`¬ ∃ R w, msg_chunk p R w`); `good v`, `v ≠ bot`: starts participating and sets `msg_chunk p R v` for every `R` |
 | `recv_chunk i p v` | Algorithm 1, line 37 (`ln:qv:chunk`) | `is_byz (pnode p) ∨ msg_chunk p i v`; no chunk for `p` yet; `now ≤ t_dead`: records `rcv_chunk i p v` |
-| `vote i E` | Step 2, Algorithm 1, line 46 (`ln:qv:vote`) | not voted; `t_dead ≤ now` or a chunk for every proposer; `E` has the chunk's root where there is one and `bot` elsewhere: `msg_vote i E` |
-| `recv_vote i s E` | Rules, Algorithm 1, line 15 (`ln:qv:allornothing`) | `is_byz s ∨ msg_vote s E`; none from `s` yet |
-| `pathvote i F` | Step 3, Algorithm 1, lines 49–58 (`ln:qv:fastroot`–`ln:qv:pathvote`) | not path-voted; (`t_path ≤ now` and votes from a supermajority) or (for every proposer, a supermajority of votes naming one value); `F` is given by the entry rule below: `msg_pathvote i F`, snapshot `aux_pv_seen` |
-| `speculate i x` | Algorithm 1, lines 60–62 (`ln:qv:speccheck`–`ln:qv:speculate`) | own path vote all fast; not finalized; not yet speculated (`¬ ∃ y, local_spec i y`); `fent x p = chk v` for the own fast entry `v` at each `p`: `local_spec i x`. One handler with `pathvote` in the paper; §8. |
-| `recv_pathvote i s F` | Rules | `is_byz s ∨ msg_pathvote s F`; none from `s` yet |
-| `fast_finalize i x` | Algorithm 1, lines 64–65 (`ln:qv:fastcheck`–`ln:qv:fastdecide`) | not finalized; for every proposer `p` a value `v` with a supermajority of received path votes fast for `v`, `fent x p = chk v`, and if `v ≠ bot` then `f+1` received votes positive for `v`: finalizes `x`, `msg_finalized i x` |
-| `fix_clean i p q` | Step 4, Algorithm 1, line 21 (`ln:qv:clean`) | no clean set for `p` yet; `q` a supermajority of senders whose entries for `p` are accepted and whose fast entries agree: `local_clean i p q` |
-| `adopt_input i a` | Step 5, Algorithm 1, lines 68–70 (`ln:qv:adopt`–`ln:qv:input`) | not yet input; `t_adopt ≤ now`; a clean set for every proposer; `a : mb` with `ent a p = ofVal` of the value the adoption rule gives for `p`: `local_input i`, and the input `fb.input fb_st i a` |
+| `vote i e` | Step 2, Algorithm 1, line 46 (`ln:qv:vote`) | not voted; `t_dead ≤ now` or a chunk for every proposer; `e` has the chunk's root where there is one and `bot` elsewhere: `msg_vote i e` |
+| `recv_vote i s e` | Rules, Algorithm 1, line 15 (`ln:qv:allornothing`) | `is_byz s ∨ msg_vote s e`; none from `s` yet |
+| `entry_fast i p v` | Step 3, Algorithm 1, lines 49–50 (`ln:qv:fastroot`–`ln:qv:fastbot`) | no entry for `p` yet; not path-voted; a supermajority of held votes name `v` for `p`: `local_efast i p v` |
+| `entry_fb_root i p v` | Step 3, Algorithm 1, line 51 (`ln:qv:decode`) | no entry for `p` yet; not path-voted; `t_path ≤ now`; votes held from a supermajority; no value named for `p` by a supermajority of them; `v ≠ bot`, `good v`, `v` named by `f+1` of them: `local_efb i p v`, snapshot `aux_seen i p` |
+| `entry_fb_bot i p` | Step 3, Algorithm 1, line 51 (`ln:qv:decode`) | as above up to "no value named by a supermajority"; no root is named by `f+1` held votes, or one that is fails the check: `local_efb i p bot`, snapshot |
+| `pathvote i f` | Step 3, Algorithm 1, line 58 (`ln:qv:pathvote`) | not path-voted; for every `p`, `f` is fast at `p` with `local_efast i p (pval f p)` or not fast with `local_efb i p (pval f p)`: `msg_pathvote i f` |
+| `speculate i x` | Algorithm 1, lines 60–62 (`ln:qv:speccheck`–`ln:qv:speculate`) | own path vote sent and all fast; not finalized; not yet speculated; `fent x p` is the checked value of the own entry at each `p`: `local_spec i x` |
+| `recv_pathvote i s f` | Rules | `is_byz s ∨ msg_pathvote s f`; none from `s` yet |
+| `note_fast i p v` | Algorithm 1, line 64 (`ln:qv:fastcheck`) | not yet noted for `p`; a supermajority of held path votes fast for `v` at `p`; if `v ≠ bot`, `f+1` held votes positive for `v` at `p`: `local_fastq i p v` |
+| `fast_finalize i x` | Algorithm 1, line 65 (`ln:qv:fastdecide`) | not finalized; for every `p` a `v` with `local_fastq i p v` and `fent x p` the checked value of `v`: finalizes `x`, `msg_finalized i x` |
+| `accept_fast i s p v` | Step 4, Algorithm 1, line 18 (`ln:qv:accept`) | holds `s`'s path vote, fast for `v` at `p`; `f+1` held votes name `v` for `p`; not yet accepted: `local_accfast i s p v` |
+| `accept_fb i s p v` | Step 4, Algorithm 1, line 18 (`ln:qv:accept`) | holds `s`'s path vote, a fallback entry for `v` at `p`; not yet accepted: `local_accfb i s p v` |
+| `fix_clean i p q` | Step 4, Algorithm 1, line 21 (`ln:qv:clean`) | no clean set for `p` yet; `q` a supermajority; `i` has accepted the entry for `p` of every member; the accepted fast entries of members agree: `local_clean i p q` |
+| `adopt_fast i p u v` | Step 5, Algorithm 1, lines 26–29 (`ln:qv:adoptcheck`–`ln:qv:adoptbot`) | `t_adopt ≤ now`; nothing adopted for `p` yet; the clean set of `p` has a member with an accepted fast entry for `u`; `v` is the checked value of `u`: `local_adopted i p v` |
+| `adopt_fb_root i p u` | Step 5 | `t_adopt ≤ now`; nothing adopted for `p` yet; no member of the clean set of `p` has an accepted fast entry; `u ≠ bot` carried by the accepted fallback entries of `f+1` members: `local_adopted i p u` |
+| `adopt_fb_bot i p` | Step 5 | as above up to "no fast entry"; no root is carried by the fallback entries of `f+1` members: `local_adopted i p bot` |
+| `fb_input i a` | Step 5, Algorithm 1, line 70 (`ln:qv:input`) | not yet input; a value adopted for every `p`, and `ent a p = ofVal` of it: `local_input i`, and the input `fb.input fb_st i a` |
 | `fallback_finalize i y x` | Step 6, Algorithm 1, line 73 (`ln:qv:fallbackdecide`) | not finalized; `fb.decided fb_st i y`; `y` strips to `x`: finalizes `x`, `msg_finalized i x` |
 | `recv_finalized i s x` | Rules | `is_byz s ∨ msg_finalized s x`; none from `s` yet |
 | `echo_finalize i x` | Algorithm 1, line 74 (`ln:qv:echo`) | not finalized; `f+1` received `Finalized x`: finalizes `x`, `msg_finalized i x` |
 | `halt i x` | Algorithm 1, line 76 (`ln:qv:halt`) | `2f+1` received `Finalized x`: if not finalized, finalizes `x` and sets `msg_finalized i x`; `local_halted i`; the input `fb.stop fb_st i` |
 
-Three points about this table.
+Notes on this table.
+
+*The trigger of Step 3.* The paper's handler fires when "`D+Δ` has come and
+votes from `2f+1` validators are held, or every proposer has a
+supermajority of votes naming one value". In the model `pathvote` needs an
+entry for every proposer; a fallback entry needs the first disjunct, and a
+fast entry needs its own supermajority and nothing else. So `pathvote` is
+enabled exactly under the paper's trigger. Computing a fast entry before
+the trigger changes nothing: a supermajority of votes naming `v` stays one
+(votes are kept, one per sender), so the handler would compute the same
+entry at the trigger.
+
+*The checked value.* "`w` is the checked value of `v`" is the relation
+`chk_is v w := w = (if good v then v else bot)`.
 
 *Fired once.* Every handler other than a reception carries a guard that
 its own effect makes false (`halt` by the standing `¬ local_halted i`).
 `QChorus.eager_fires_once` states this for the eager class of §7.1 and is
 proved, not read off the table.
 
-*Successor states.* `fb_step`, `adopt_input` and `halt` change `fb_st`
+*Successor states.* `fb_step`, `fb_input` and `halt` change `fb_st`
 through the contract's relations. The successor is chosen inside the action
-body and is not an action parameter, so a label names who acts on what and
-nothing else. (If the tool needs the successor as a parameter, the timed
-premises quantify it away; spike 3 of §9 decides.)
+body (`let n :| fb.input fb_st i a n`), so a label names who acts on what
+and nothing else. The model carries `fb.reachable fb_st` as an invariant;
+that is not a restatement of a contract property but what makes the
+contract's properties apply.
 
 *Finalizing does not end participation.* No handler other than the
-finalizing ones requires "not finalized"; in particular `adopt_input` does
+finalizing ones requires "not finalized"; in particular `fb_input` does
 not.
-
-Derived predicates (`ghost relation`s over `i`'s own rows):
-
-* *accepted* (Step 4, Algorithm 1, line 18 (`ln:qv:accept`)): `i` holds `s`'s path vote `F`, and
-  the entry for `p` is a fallback entry, or it is fast for `v` and `i`
-  holds `f+1` votes whose entry for `p` is `v`.
-* *entry rule* (Step 3) for proposer `p`, over `votes_i`: fast `v` if a
-  supermajority of the held votes name `v` for `p`; otherwise fallback `v`
-  for a root `v` named by `f+1` held votes with `good v`; otherwise
-  fallback `bot`, when no root is named by `f+1` held votes or the root
-  chosen among those that are fails the check.
-* *adoption rule* (Step 5, `adopt(S)`) for the recorded clean set of `p`:
-  `bot` if it holds a fast entry for `bot`; `chk v` if it holds a fast
-  entry for a root `v`; otherwise a root carried by `f+1` of its fallback
-  entries; otherwise `bot`.
 
 ### 5.4 Safety properties (Veil `safety`)
 
@@ -661,8 +689,10 @@ clock in the run).
 Two classes of labels are written out as enumerations, never as
 complements, so a new action is in neither until someone puts it there.
 
-* **Rule actions** (the eager class). Quantum Chorus: `vote`, `pathvote`,
-  `speculate`, `fast_finalize`, `fix_clean`, `adopt_input`,
+* **Rule actions** (the eager class). Quantum Chorus: `vote`,
+  `entry_fast`, `entry_fb_root`, `entry_fb_bot`, `pathvote`, `speculate`,
+  `note_fast`, `fast_finalize`, `accept_fast`, `accept_fb`, `fix_clean`,
+  `adopt_fast`, `adopt_fb_root`, `adopt_fb_bot`, `fb_input`,
   `fallback_finalize`, `echo_finalize`, `halt`. Coda: `vote1`, `lock`,
   `timeout`, `decide`, `accept_lock`, `accept_none`, `vc_lock`, `vc_guard`,
   `vc_allsafe`, `amplify`, `enter_next`, `catch_up`.
@@ -679,7 +709,7 @@ participates"; `start` and `stop` by the caller conditions of §4.2; `tick`,
 | (N-alive) | *definition*, not a premise: a Quantum Chorus message is alive from its send on; a Coda message of view `W` sent by `s` is alive while `s` has entered no view above `W+1` | Algorithm 2, line 15 (`ln:rule_abandon`); "never abandons a broadcast" |
 | (N-delivery) | for a message of a correct sender, sent at `τ` and alive throughout `[τ, max(τ,GST)+Δ]`, and a correct recipient: there is a step whose time lies in `[max(τ,GST), max(τ,GST)+Δ]` at which the recipient holds the message or its receive action for it is disabled | "After GST, message delays are bounded by the known `Δ`…" |
 | (L-eager) | the clock does not advance at or after GST while a rule action of a correct validator is enabled | "Every rule fires as soon as its condition holds"; "Local computation is instantaneous" |
-| (L-instant) | the step of (N-delivery) for a chunk precedes every step at which its recipient fires `vote` at a time `≥ max(τ,GST)+Δ`; the same for a vote and `pathvote` | none: the paper's tacit assumption (below) |
+| (L-instant) | the step of (N-delivery) for a chunk precedes every step at which its recipient fires `vote` at a time `≥ max(τ,GST)+Δ`; the same for a vote and the recipient's `entry_fb_root` and `entry_fb_bot` | none: the paper's tacit assumption (below) |
 | (L-finite) | time diverges | "only finitely many handlers in any finite time interval" |
 | (C-none) | no `crash` after GST | "crashes correct validators only before GST" |
 | (T-punctual) | for a correct validator that enters view `V` at time `e`: `expire_timer i V` does not occur before `e+5Δ`; if `e ≥ GST` it occurs at time `e+5Δ`; if `e < GST` it occurs at some time `≤ GST+5Δ` | "arbitrary drift … before GST and … drift-free clocks after GST" |
@@ -768,6 +798,7 @@ gets its witness run when it is proved.
 | First clean set | "the first set `S` obtained" | any clean set, recorded once | every proof holds for an arbitrary clean set; the paper's choice is not persistent (§3.4), so after a crash it is not determined either |
 | Ties in Step 3 | "ties broken arbitrarily" | any root with `f+1` votes | same |
 | `speculate` | part of the path-vote handler | a separate step, enabled when the handler's `if` holds | the model's speculations are a subset of the paper's with the same content; the step is a rule action under (L-eager) |
+| Per-proposer steps | entries, acceptance, adoption and the fast-path threshold are computed inside their handlers, for all proposers on one set of held messages | one recorded step per proposer (§5.3); the entries of different proposers may be computed on different sets of held votes | every argument of Appendix A is per proposer and uses the messages held when that proposer's entry was computed; each recorded fact other than a fallback entry is stable once true; under (L-eager) the steps of one handler happen at one instant |
 | Fallback output | output and the finalization it causes form one handler | `fb_step` decides, `fallback_finalize` finalizes | `decided` is monotone, Quantum Chorus has no crash, and an intervening `halt` finalizes anyway |
 | View-change echoes | one handler echoes for every proposer | `vc_guard` and `vc_allsafe` echo for one proposer | each step sends an echo the paper's handler sends for the same set |
 | `propose` | proposal chosen before the slot | any good root, once | the proposal's content is not modelled |
@@ -779,28 +810,33 @@ gets its witness run when it is proved.
 No place is narrower. A review item for every action is: "is there a
 behaviour of the pseudocode this guard excludes?"
 
-## 9. Risks and spikes
+## 9. Tool decisions
 
-Before the full models, small spikes settle the tool questions, each with a
-negative control, on a one-view / one-proposer sibling model:
+Five spikes settled how the models are written. Each ran with proof
+reconstruction on and the proof cache off, and each has negative controls
+that fail as they should. Reports:
+[dev/Spikes12.md](dev/Spikes12.md), [dev/Spikes345.md](dev/Spikes345.md);
+files under `spikes/`.
 
-1. **Nested threshold guards.** `∀ P, ∃ Q, supermajority Q ∧ ∀ S, member S Q
-   → rcv_echo …` in a guard, versus a recorded local assembly row per
-   proposer. Decide by solver behaviour; both are faithful.
-2. **Negative threshold conditions** in a guard (`¬ ∃ b, greater_than_third
-   b ∧ …`) and an invariant restating the entry rule over the `aux_pv_seen`
-   snapshot. Fallback: derive the snapshot facts at run level.
-3. **The contract consumer**: a model instantiating
-   `FallbackConsensusSafety` and proving a toy agreement from the
-   unanimity field as stated (it has a universal antecedent); and whether
-   an action can choose the successor of a contract operation in its body.
-4. **Opaque vectors with a `Bool`-valued projection and an `if`-defined
-   function** (`chk`, the stripped output) under `foldBoolAtoms`.
-5. **Crash as a bulk reset** of volatile rows, and the invariants that must
-   survive it.
+| Question | Decision |
+|---|---|
+| A guard "for every proposer, a supermajority of held echoes for `ent x P`" | Written directly in the guard (Coda's `enter_next`, `catch_up`, `vote1`). The invariant behind it is stated over the *sent* echoes. |
+| A guard "for every proposer, some value with a quorum of some messages" | Not written directly: it does not fit the solver budget. One recorded step per proposer (§5.3). |
+| Negated threshold conditions | Work as guards and in invariants. One action per case of a rule, not one action holding the whole rule. |
+| The snapshot of held votes | Kept (`aux_seen`), for facts carried across time. |
+| The contract as a class constraint | Works as written; the consumer carries `fb.reachable fb_st`; the successor of a contract operation is chosen in the action body. |
+| The checked value | The relation `chk_is v w`. A Lean function taking `good` as an argument breaks the translation. |
+| A `Bool`-valued projection (`pfast`) | Works. A `Bool` *argument* of a relation does not: one relation per flag value. |
+| Crash as a bulk reset | Accepted and cheap. Every invariant is stated over sent rows, or over received rows in the form "held ⟹ sent". |
+
+Three things to know when working on a model file: one `veil module` per
+file; declaration order can change a cell's time by two orders of
+magnitude, so a slow cell is timed in a few perturbed copies before its
+number is believed; a cell that times out may be reported as a solver crash
+by the tool's second attempt, and counts as not discharged.
 
 The known hard part of Coda's safety proof is the view change: the
 invariant that a decision constrains every later guard is not inductive
-view by view and needs the all-views strengthening of §6.4, as the MVBA's
-lock persistence did in Cadence. [dev/CodaInvariants.md](dev/CodaInvariants.md)
-has the invariant plan.
+view by view. [dev/CodaInvariants.md](dev/CodaInvariants.md) has the form
+that is, and [dev/QChorusInvariants.md](dev/QChorusInvariants.md) the plan
+for Quantum Chorus.

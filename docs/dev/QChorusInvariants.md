@@ -33,17 +33,25 @@ auxiliary rows below make that possible. Write `chk` so that it adds no
 
 | Row | Set by | Meaning |
 |---|---|---|
-| `aux_pv_seen i s E` | `pathvote` | the votes `i` held when it issued its path vote |
-| `aux_pv_fast s p v` | `pathvote` | correct `s` issued a fast entry for `v` at `p` |
-| `aux_pv_fb s p v` | `pathvote` | correct `s` issued a fallback entry for `v` at `p` |
+| `aux_seen i p s e` | `entry_fb_root`, `entry_fb_bot` | the votes `i` held when it computed its fallback entry for `p` |
+| `aux_pv_fast s p v` | `pathvote` | correct `s` sent a path vote with a fast entry for `v` at `p` |
+| `aux_pv_fb s p v` | `pathvote` | correct `s` sent a path vote with a fallback entry for `v` at `p` |
 | `aux_fin_fast x` | `fast_finalize` | a correct validator finalized `x` on the fast path |
 | `aux_fin_fb x` | `fallback_finalize` | a correct validator finalized `x` on the fallback path |
-| `aux_avail p v` | `fast_finalize`, `pathvote`, acceptance | a correct validator holds `f+1` votes positive for root `v` at `p` |
+| `aux_avail p v` | `note_fast`, `entry_fb_root`, `accept_fast` | a correct validator holds `f+1` votes positive for root `v` at `p` |
 
 `aux_fin_gadget` of an earlier draft is not needed: `gadget_backed` is
 `local_finalized i x → aux_fin_fast x ∨ aux_fin_fb x`.
 
 ## 3. Base invariants
+
+The model computes entries, acceptance, adoption and the fast-path
+threshold in recorded per-proposer steps (Design §5.3). Each recorded row
+needs its "recorded ⟹ the condition held" invariant, stated over sent
+rows where the condition is about messages of correct senders: for
+`local_efast`, `local_efb` (with the snapshot), `local_accfast`,
+`local_accfb`, `local_fastq`, `local_adopted`; and "a sent path vote
+carries the recorded entries". Items 5, 6 and 8 below are these invariants.
 
 1. Held ⟹ sent, for a correct owner and a correct sender: `rcv_vote`,
    `rcv_pathvote`, `rcv_finalized`, `rcv_chunk` (sender `pnode p`).
@@ -54,7 +62,7 @@ auxiliary rows below make that possible. Write `chk` so that it adds no
    `msg_vote s E ∧ vent E p ≠ bot → rcv_chunk s p (vent E p)`.
 5. **The entry rule on the snapshot** (what spike 2 tests), for
    `msg_pathvote s F`, correct `s`, each `p`, with `v = pval F p`:
-   * the snapshot is what was held: `aux_pv_seen s w E → rcv_vote s w E`,
+   * the snapshot is what was held: `aux_seen s p w e → rcv_vote s w e`,
      and it is a supermajority of senders or the early trigger held;
    * fast: a supermajority of snapshot votes name `v` at `p`;
    * fallback root `v`: `good v`, and `f+1` snapshot votes name `v`;
@@ -89,7 +97,7 @@ auxiliary rows below make that possible. Write `chk` so that it adds no
   → ent a p = ofVal (fent x p)`.
 
 (M) is inductive both ways round. If the input comes second
-(`adopt_input`): (FQ)'s `Q` and the clean set share a correct `c`, whose
+(`fb_input`): (FQ)'s `Q` and the clean set share a correct `c`, whose
 one path vote is fast for `v`, so (Ad-fast) applies. If the fast
 finalization comes second: the finalizer's quorum and the recorded clean
 set share a correct `c`; `i` still holds `c`'s path vote (no crash), it is
