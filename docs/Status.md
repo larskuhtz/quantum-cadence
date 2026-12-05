@@ -8,8 +8,13 @@ of every session.
 
 * **Repository**: local only, branch `master`, no remote yet.
 * **Paper target**: commit `4e799f2` of the paper repository (Design §0).
-* **Design**: written ([Design.md](Design.md)); fidelity review against the
-  paper pending (stage S1).
+* **Design**: written ([Design.md](Design.md)) and reviewed once against
+  the paper, action by action and statement by statement
+  ([dev/DesignReview1.md](dev/DesignReview1.md): 3 blockers, 8 majors, 23
+  minors). Every finding is resolved in Design.md. Stage S1 is done.
+* **Paper label map**: [paper-labels.tsv](paper-labels.tsv), read from the
+  submitted PDF because this machine has no TeX; `scripts/paper-cites.sh`
+  checks every citation against it and passes.
 * **Scaffold**: toolchain `v4.32.0`, dependency pins identical to the
   Cadence project's manifest (Verso entries left out), Mathlib cache
   fetched, `ProofPrelude`/`Tooling`/`scripts/scratch.sh` carried over,
@@ -26,14 +31,41 @@ Nothing yet.
 
 ## What will not be formalized (and why)
 
-* "Every `Chunk`, `Vote`, `PathVote` carries exactly one signature" (Lemma
+* "Every `Chunk`, `Vote`, `PathVote` carries exactly one signature" (Lemma 6
   (`lem:qv:complexity`), first sentence): a statement about message
   formats, which the model does not have. The send counts of that lemma are
   proven.
-* The word count of Lemma (`lem:coda:memory_complexity`): its formal
+* The word count of Lemma 10 (`lem:coda:memory_complexity`): its formal
   content here is the two-view window and the echo count.
 * Section 6 (the Conductor), hiding, quiescence, the retrieval mechanism:
   Design §0.
+* Slot safety across slots (Section 4.2: it "holds trivially"): the model
+  has one slot, and `agreement` is its content.
+
+## Findings about the paper
+
+From the design review. None has been reported to the authors yet.
+
+* **P1 (affects two lemmas).** Nothing orders a message delivered at an
+  instant against a rule that time reaching that instant triggers. The
+  proofs of Lemma 3 (`lem:qv:censorship`) and Lemma 7 (`lem:qv:acc-half`)
+  need the delivery first (a chunk delivered at exactly `D`; votes
+  delivered at exactly `D+Δ`). As written, each lemma has a counter-run in
+  the paper's model. The formalization adds the named premise (L-instant)
+  (Design §7.1). A fix in the paper: a convention that a validator handles
+  the messages delivered at an instant before the rules that time reaching
+  that instant triggers.
+* **P2.** "The first set `S` obtained" (Algorithm 1, line 21
+  (`ln:qv:clean`)) is ambiguous, and the choice is not in the persistent
+  memory. No proof depends on which clean set is chosen.
+* **P3.** Section 4.1, "On halting", gives the bound `max(T, H, GST)+2Δ`
+  and cites Lemma 5 (`lem:qv:eventualhalting`), which states
+  `max(T, GST)+Δ`. The prose bound follows from Claim 2 (`clm:qv:halting`)
+  with the lemma.
+* **P4.** Section 5, "The leaderless view": the two-delay decision needs
+  "no correct validator stops before sending its `Vote2`". The proof of
+  Lemma 8 (`lem:qv:acc-f`) handles this by its case split; the statement in
+  the prose does not.
 
 ## Stages
 
@@ -43,7 +75,7 @@ its model edits into one cold re-solve.
 | Stage | Content | Exit criterion |
 |---|---|---|
 | S0 | Scaffold and dependency build | `lake build` green; smoke model's axiom pin holds |
-| S1 | Design review against the paper | every action, rule and statement of Design §4–§7 checked against the pseudocode and appendices; findings resolved in Design.md |
+| S1 | Design review against the paper (**done**) | every action, rule and statement of Design §4–§7 checked against the pseudocode and appendices; findings resolved in Design.md |
 | S2 | Trust scaffolding: index page, locality check script, CI skeleton, `CLAUDE.md`, skill | index builds; the locality script runs on the smoke model |
 | S3 | Spikes (Design §9), each with a negative control | a decision recorded in Design §9 for each of the five |
 | S4 | Support files carried over: `QuorumCounting`, `ByzQuorum`, `ViewOrder`, `Run`, `Fairness`, `Timed`; `Encoding.lean`; `Interfaces.lean` | all build; each primitive class has a model instance |
@@ -51,8 +83,8 @@ its model edits into one cold re-solve.
 | S6 | `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
 | S7 | `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis; axiom pins |
 | S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness | claims and premises reviewed as statements before proofs; `Premises.md` |
-| S9 | Paper label map and citation check; guide; README | citations checked mechanically |
-| S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma (`lem:qv:acc-f`) with no contract hypothesis |
+| S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
+| S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
 | S11 | Counting results (Design §6.5) | pinned |
 | S12 | Independent audit of statements, premises and model fidelity | findings resolved or recorded |
 
@@ -64,9 +96,16 @@ S4 is done; their re-solves are serialised.
 1. Node/npm on the build machine (see above).
 2. Scope: the Conductor (Section 6) is treated as out of scope because the
    paper specifies no algorithm and states no lemma for it.
+3. The premise (L-instant) and finding P1: is the same-instant ordering the
+   authors' intent, and should the paper say so?
+4. An upstream repository for this one (nothing is pushed).
 
 ## Session log
 
 * 2026-12-04 — kickoff. Decision: separate repository. Digests of the
   Cadence project (`docs/dev/`). Scaffold written, build blocked on Node.
-  Design written.
+  Design written. Label map and citation check. Design review 1; Design.md
+  revised for every finding (the network model with explicit reception and
+  no Byzantine actions survived the review; the timed premises changed
+  most: an enumerated eager class, delivery as an existence statement, the
+  premise (L-instant), timers of views entered before GST).

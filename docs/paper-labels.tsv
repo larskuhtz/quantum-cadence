@@ -1,0 +1,164 @@
+# Paper label map: every LaTeX label of the compiled paper, with its reference as the
+# rendered PDF shows it. Generated with the help of a Claude agent; checked by scripts/paper-cites.sh.
+# rev: 4e799f2
+# commit: 4e799f21d5e73fd3a88b7dd62e42cf556eb8eb9e
+# Numbering and pages were read from the submitted PDF of 2026-10-23 (commit eb17ea6,
+# submitted/quantum-cadence-arxiv-submitted-2026-10-23.pdf), because no TeX build was available.
+# HEAD differs from eb17ea6 only in sections/8-related-work.tex and references.bib, so every
+# reference is unchanged; pages of the references and the appendices (20 and later) may shift
+# by a page at HEAD. Regenerate with a TeX build of the target when one is available.
+# Item labels are written as the paper cites them: Claim 4(2) is item 2 of Claim 4.
+# label	reference	page
+sec:intro	Section 1	1
+sec:background	Section 2	2
+sec:model	Section 3	3
+sec:protocol	Section 4	4
+sec:qv:description	Section 4.1	4
+fig:protocol-overview	Figure 1	6
+alg:qv1	Algorithm 1	5
+ln:qv:allornothing	Algorithm 1, line 15	5
+ln:qv:accept	Algorithm 1, line 18	5
+ln:qv:clean	Algorithm 1, line 21	5
+ln:qv:adoptcheck	Algorithm 1, line 26	5
+ln:qv:adoptbot	Algorithm 1, line 29	5
+ln:qv:disseminate	Algorithm 1, line 36	5
+ln:qv:chunk	Algorithm 1, line 37	5
+ln:qv:vote	Algorithm 1, line 46	5
+ln:qv:fastroot	Algorithm 1, line 49	5
+ln:qv:fastbot	Algorithm 1, line 50	5
+ln:qv:decode	Algorithm 1, line 51	5
+ln:qv:pathvote	Algorithm 1, line 58	5
+ln:qv:speccheck	Algorithm 1, line 60	5
+ln:qv:speculate	Algorithm 1, line 62	5
+ln:qv:fastcheck	Algorithm 1, line 64	5
+ln:qv:fastdecide	Algorithm 1, line 65	5
+ln:qv:adopt	Algorithm 1, line 68	5
+ln:qv:input	Algorithm 1, line 70	5
+ln:qv:fallbackdecide	Algorithm 1, line 73	5
+ln:qv:echo	Algorithm 1, line 74	5
+ln:qv:halt	Algorithm 1, line 76	5
+sec:qv:availability	Section 4.1	9
+lem:qv:agreement	Lemma 1	9
+lem:qv:speculation	Lemma 2	9
+lem:qv:censorship	Lemma 3	9
+lem:qv:termination	Lemma 4	9
+lem:qv:eventualhalting	Lemma 5	10
+lem:qv:complexity	Lemma 6	10
+lem:qv:acc-half	Lemma 7	10
+lem:qv:acc-f	Lemma 8	10
+sec:fallback-implementation	Section 5	10
+sec:coda:description	Section 5.1	11
+fig:coda-view	Figure 2	12
+alg:fallback	Algorithm 2	15
+ln:core:notation_header	Algorithm 2, line 1	15
+ln:core:notation_metablock	Algorithm 2, line 2	15
+ln:core:const_allsafe	Algorithm 2, line 3	15
+ln:core:notation_none	Algorithm 2, line 4	15
+ln:core:global_header	Algorithm 2, line 5	15
+ln:core:ps_view	Algorithm 2, line 6	15
+ln:core:vs_header	Algorithm 2, line 8	15
+ln:core:pv_guard	Algorithm 2, line 9	15
+ln:core:pv_lock	Algorithm 2, line 10	15
+ln:core:pv_votes	Algorithm 2, line 11	15
+ln:core:pv_echo_set	Algorithm 2, line 12	15
+ln:core:storage_rule	Algorithm 2, line 13	15
+line:persistant_memory	Algorithm 2, line 14	15
+ln:rule_abandon	Algorithm 2, line 15	15
+ln:vc:rule_vote2_format	Algorithm 2, line 16	15
+ln:vc:rule_accept_vote2_lock	Algorithm 2, line 17	15
+ln:vc:rule_accept_vote2_bot	Algorithm 2, line 18	15
+ln:vc:rule_one_vote2_per_sender	Algorithm 2, line 19	15
+ln:core:functions_header	Algorithm 2, line 20	15
+ln:vc:fn_echo	Algorithm 2, line 21	15
+ln:vc:fn_echo_if	Algorithm 2, line 22	15
+ln:vc:fn_echo_broadcast	Algorithm 2, line 23	15
+ln:core:fn_justified	Algorithm 2, line 24	15
+ln:core:fn_justified_return	Algorithm 2, line 25	15
+ln:core:init_header	Algorithm 2, line 26	15
+ln:core:init_set_proposal	Algorithm 2, line 27	15
+ln:core:init_enter_view1	Algorithm 2, line 28	15
+ln:core:on_enter_header	Algorithm 2, line 29	15
+ln:core:on_enter_set_view	Algorithm 2, line 30	15
+ln:core:on_enter_dummy_view	Algorithm 2, line 31	15
+ln:core:on_enter_dummy_vote1	Algorithm 2, line 32	15
+ln:core:on_enter_if_leader	Algorithm 2, line 33	15
+ln:core:on_prepare_header	Algorithm 2, line 34	15
+ln:core:on_prepare_wait_guard	Algorithm 2, line 34	15
+ln:core:on_prepare_if_no_vote1	Algorithm 2, line 35	15
+ln:core:on_prepare_broadcast_vote1	Algorithm 2, line 36	15
+ln:core:on_vote1_quorum_header	Algorithm 2, line 37	15
+ln:core:on_vote1_quorum_if_no_vote2	Algorithm 2, line 38	15
+ln:core:on_vote1_quorum_set_lock	Algorithm 2, line 39	15
+ln:core:on_vote1_quorum_set_vote2	Algorithm 2, line 40	15
+ln:core:on_vote2_quorum_header	Algorithm 2, line 41	15
+ln:core:on_vote2_quorum_if_undecided	Algorithm 2, line 42	15
+ln:core:on_timer_header	Algorithm 2, line 43	15
+ln:core:on_timer_if_no_vote2	Algorithm 2, line 44	15
+ln:core:on_timer_set_vote2	Algorithm 2, line 45	15
+ln:vc:on_vote2_quorum_compute_approved	Algorithm 2, line 47	15
+ln:rule_view_change_gate	Algorithm 2, line 47	15
+ln:core:notation_every_witness	Algorithm 2, line 47	15
+ln:vc:on_vote2_quorum_set_approved_lock	Algorithm 2, line 48	15
+ln:vc:on_vote2_quorum_set_approved_allsafe	Algorithm 2, line 49	15
+ln:vc:on_vote2_quorum_guard_if	Algorithm 2, line 50	15
+ln:vc:on_vote2_quorum_guard_echo	Algorithm 2, line 51	15
+ln:vc:on_vote2_quorum_allsafe_echo	Algorithm 2, line 52	15
+ln:vc:upon_enter_next_view	Algorithm 2, line 53	15
+ln:vc:upon_enter_set_guard	Algorithm 2, line 54	15
+ln:vc:upon_enter_enter	Algorithm 2, line 55	15
+ln:vc:upon_catch_up	Algorithm 2, line 57	15
+ln:vc:upon_catch_up_set_guard	Algorithm 2, line 58	15
+ln:vc:upon_catch_up_enter	Algorithm 2, line 59	15
+ln:vc:upon_echo_amplification	Algorithm 2, line 61	15
+ln:vc:upon_echo_amplification_invoke	Algorithm 2, line 62	15
+sec:coda:model	Section 5.2	14
+lem:coda:message_complexity	Lemma 9	14
+lem:coda:memory_complexity	Lemma 10	14
+sec:coda:differences	Section 5.3	14
+sec:conductor	Section 6	16
+sec:evaluation	Section 7	17
+fig:evaluation	Figure 3	17
+sec:related	Section 8	18
+app:slot	Appendix A	20
+clm:qv:gadget	Claim 1	20
+clm:qv:halting	Claim 2	22
+app:coda	Appendix B	25
+clm:coda:monotonic	Claim 3	25
+clm:coda:unique_votes	Claim 4	26
+item:coda-write-once	Claim 4(1)	26
+item:coda-one-message	Claim 4(2)	26
+item:coda-vote2-carries-lock	Claim 4(3)	26
+clm:coda:vote1_guard	Claim 5	26
+clm:coda:accepted_lock	Claim 6	26
+clm:coda:unique_in_vdec	Claim 7	27
+clm:coda:residue	Claim 8	27
+clm:coda:messages_after_vdec	Claim 9	27
+item:coda-echo-vdec	Claim 9(1)	27
+item:coda-vote1-vdec	Claim 9(2)	27
+clm:coda:guard_after_vdec	Subclaim 1	27
+clm:coda:vote1_after_vdec	Subclaim 2	27
+clm:coda:echo_after_vdec	Subclaim 3	28
+lem:coda:agreement	Lemma 11	28
+clm:coda:echo_implies_entry	Claim 10	28
+clm:coda:entry_downward_closed	Claim 11	29
+clm:coda:forever_alive	Claim 12	29
+clm:coda:all_enter	Claim 13	29
+clm:coda:view_floor	Claim 14	30
+clm:coda:prompt_entry	Claim 15	30
+lem:coda:termination	Lemma 12	31
+clm:coda:unanimity_invariant	Claim 16	32
+item:coda-unanimity-echo	Claim 16(1)	32
+item:coda-unanimity-vote1	Claim 16(2)	32
+clm:coda:unanimity_guard	Subclaim 4	32
+clm:coda:unanimity_vote1	Subclaim 5	32
+clm:coda:unanimity_echo	Subclaim 6	32
+lem:coda:strong_unanimity	Lemma 13	33
+clm:coda:obligation_invariant	Claim 17	33
+item:coda-obligation-echo	Claim 17(1)	33
+item:coda-obligation-vote1	Claim 17(2)	33
+clm:coda:obligation_guard	Subclaim 7	33
+clm:coda:obligation_vote1	Subclaim 8	33
+clm:coda:obligation_echo	Subclaim 9	33
+lem:coda:obligation	Lemma 14	34
+clm:coda:echoes_per_view	Claim 18	34
+app:coda:count	Appendix B.3	35
