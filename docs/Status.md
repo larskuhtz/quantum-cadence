@@ -81,10 +81,10 @@ its model edits into one cold re-solve.
 | S1 | Design review against the paper (**done**) | every action, rule and statement of Design §4–§7 checked against the pseudocode and appendices; findings resolved in Design.md |
 | S2 | Trust scaffolding: index page, locality check script, CI skeleton, `CLAUDE.md`, skill | index builds; the locality script runs on the smoke model |
 | S3 | Spikes (Design §9), each with a negative control | a decision recorded in Design §9 for each of the five |
-| S4 | Support files carried over: `QuorumCounting`, `ByzQuorum`, `ViewOrder`, `Run`, `Fairness`, `Timed`; `Encoding.lean`; `Interfaces.lean` | all build; each primitive class has a model instance |
+| S4 | (**done**) Support files carried over: `QuorumCounting`, `ByzQuorum`, `ViewOrder`, `Run`, `Fairness`, `Timed`; `Encoding.lean`; `Interfaces.lean` | all build; each primitive class has a model instance |
 | S5 | `Coda.lean` and its family: agreement, strong unanimity, obligation, the `one_*` invariants | `#veil_status Coda` n/n real at the predicted count; `Coda ⊨ FallbackConsensusSafety`; a `sat trace` or witness that a decision and an `allsafe` decision are reachable; one mutation test |
 | S6 | `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
-| S7 | `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis; axiom pins |
+| S7 | `System.lean`: Quantum Chorus at the Coda instance. Needs Cadence's `PartProjection.lean` (the stutter lift for a component that stops being stepped), not yet carried over | every §5.4 property with no contract hypothesis; axiom pins |
 | S8 | Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness | claims and premises reviewed as statements before proofs; `Premises.md` |
 | S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
 | S10 | Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |

@@ -225,9 +225,24 @@ Interface:
 | `hasInput st p x`, `stopped st p` | input records | |
 | `decided st p x` | output | "outputs a meta-block" |
 
-Frame and effect fields as in `MVBASafety`: the records are monotone,
-inputs have their effect, internal steps do not change a correct party's
-input records, nothing is decided or input initially.
+Frame and effect fields: the records and the output are monotone; an input
+has its effect; nothing is decided, input or stopped initially; and the
+records of a correct party change only by that party's own input:
+
+* an internal step changes no correct party's `hasInput` or `stopped`;
+* `input st p x st'` adds, for correct parties, at most the record that `p`
+  has input `x`, and changes no `stopped`;
+* `stop st p st'` adds, for correct parties, at most the record that `p` has
+  stopped, and changes no `hasInput`.
+
+Quantum Chorus needs each of these: the adopted meta-block is the input
+record (§5.2), so "every correct input so far has `v` at `p`" must survive
+another validator's input, and "no correct validator halts, so none has
+stopped" must survive every step.
+
+`ent` and `allsafe` are data of the class, so the consuming model uses the
+contract's projection and the contract's `ALLSAFE`, and declares none of
+its own.
 
 Properties, each for `reachable st` and correct parties:
 
@@ -261,10 +276,17 @@ so that in the composed system a Coda instance starts only through
 
 ### 4.2 `FallbackConsensusTemporal` (over timed runs; plain Lean only)
 
-`Admissible` is a parameter of the class: a predicate on timed runs of the
+`Admissible` is a field of the class: a predicate on timed runs of the
 implementation, which each implementation defines from its own premises
 (for Coda: §7.1 over Coda's labels). `System.lean` proves that the composed
-run's premises imply it for the Coda part of the run.
+run's premises imply it for the Coda part of the run. The class does not
+ask that an admissible run exists: a run without inputs would satisfy such
+a field and show nothing. Non-vacuity is the witness that comes with each
+instance (principle 6): a run that is admissible and in which the
+antecedents of both properties hold.
+
+The network delay bound `Δ` is a parameter of the class, so Quantum Chorus
+and its fallback share one `Δ` by type.
 
 * **termination**: in an admissible run, if every correct party inputs and
   no correct party stops, every correct party eventually decides.
@@ -273,6 +295,9 @@ run's premises imply it for the Coda part of the run.
 * **unanimous_fast**: in an admissible run, if every correct party inputs
   the same meta-block at one time `t ≥ GST` and no correct party stops by
   `t + Δ`, then every correct party has decided or stopped by `t + 2Δ`.
+  "At one time `t`" is: it has input by `t` and has input nothing before
+  `t`. Inputs spread over time would not do: a validator that started long
+  before would leave view 1 on its timer.
 
 `unanimous_fast` is what Lemma 8 (`lem:qv:acc-f`) uses of Coda. Its proof
 splits on whether a correct validator halts by `D+3Δ`, which is `t + Δ` for
