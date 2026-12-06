@@ -1,0 +1,129 @@
+# Re-verify the whole development from the sources in this commit.
+#
+# One job. It builds every module of the repository from scratch (`lake
+# build`, no proof cache, no stored build output of this repository) inside
+# the pinned dependency image, so every proof is searched for again and
+# checked by Lean's kernel on every run. A failed verification condition, a
+# missing proof, a drifted axiom pin or a broken `#guard_msgs` fails the run.
+#
+# Cold on purpose. A proof cache would replay a hand-written proof cell
+# without elaborating its tactic (CLAUDE.md, "Build"), and the whole suite is
+# small enough to solve again each time.
+#
+# Before the build, three checks on the checkout that need no Lean: the
+# paper citations against the label map, the relative links, and the
+# locality rules of the two models.
+name: verify
+
+on:
+  # Only the default branch on push; every other branch is covered by its
+  # pull request, so this does not run twice for one commit.
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: read the repository. The image is public and is pulled
+# without credentials.
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    # x86-64, the architecture the development is built on locally, so a
+    # failure here can be reproduced with the same image.
+    runs-on: ubuntu-24.04
+    # Sized for the cold build on a 4-core runner, with room to spare.
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out the sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Seconds, and independent of the build: fail early.
+      - name: Check the paper citations
+        run: scripts/paper-cites.sh
+
+      - name: Check the relative links
+        run: scripts/links.py
+
+      - name: Check the locality rules
+        run: |
+          set -euo pipefail
+          scripts/locality-test.sh
+          python3 scripts/locality.py QuantumCadence/QChorus.lean
+          python3 scripts/locality.py QuantumCadence/Coda.lean
+
+      # The runner ships with about 14 GB free; the image is about 13 GB on
+      # disk and the named volume gets a copy of its dependency tree. Remove
+      # the preinstalled toolchains inline rather than through a third-party
+      # action.
+      - name: Reclaim disk space
+        run: |
+          set -euo pipefail
+          before=$(df --output=avail -BG / | tail -1)
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /usr/local/lib/node_modules \
+                      /opt/hostedtoolcache "${AGENT_TOOLSDIRECTORY:-}" || true
+          sudo docker image prune --all --force || true
+          echo "free before:${before} after:$(df --output=avail -BG / | tail -1)"
+
+      # CPUS and MEMORY must fit the runner (4 cores, 16 GB); the script's
+      # defaults are sized for a workstation. JOBS=2: two `lean` processes at
+      # a time, so that solver calls near their time budget do not contend.
+      # The image is the one scripts/container.sh pins by digest.
+      - name: Build everything, cold
+        env:
+          RUNTIME: docker
+          CPUS: '4'
+          MEMORY: 13g
+          JOBS: '2'
+        run: |
+          set -euo pipefail
+          scripts/container.sh build 2>&1 | tee build.log
+
+      # Defence in depth. `lake build` already exits non-zero on a failure,
+      # but the rule here is to count every marker: a counterexample (❌), a
+      # solver crash (💥) and a timeout (⏱). A `sorry` would be a silent
+      # regression of the trust base.
+      - name: Assert the verification markers
+        run: |
+          set -euo pipefail
+          fail=0
+          for m in '❌' '💥' '⏱'; do
+            n=$(grep -c -- "$m" build.log || true)
+            if [ "$n" != 0 ]; then
+              echo "::error::found $n occurrence(s) of $m"; fail=1
+            fi
+          done
+          if grep -nE "declaration uses .sorry." build.log; then
+            echo "::error::a module depends on sorry"; fail=1
+          fi
+          if grep -nE '^warning:|: warning:' build.log; then
+            echo "::error::the build printed a warning"; fail=1
+          fi
+          if ! grep -q 'Build completed successfully' build.log; then
+            echo "::error::the build did not complete"; fail=1
+          fi
+          printf 'proven   %s\nreplayed %s\n' \
+            "$(grep -c -- '✅' build.log || true)" \
+            "$(grep -c -- '♻'  build.log || true)"
+          exit "$fail"
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-log-${{ github.run_id }}
+          path: build.log
+          retention-days: 14
