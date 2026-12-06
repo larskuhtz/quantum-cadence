@@ -26,21 +26,24 @@ detail, is {src}`docs/Status.md`.
 * *The memory bound of Coda* ({cite}`lem:coda:memory_complexity`). It
   counts words of an implementation's persistent memory, and the model has
   no representation of memory to count. The model does follow the rule the
-  bound comes from: a validator keeps state for its current view and the
-  one before.
+  bound comes from, in this form: a validator receives only messages of
+  its previous view and later ones, and no handler reads a row of an older
+  view. The rows themselves are never deleted.
 * *The signature and bit counts.* Of {cite}`lem:qv:complexity`, the proven
   part is that a correct validator sends each kind of message at most
   once. That each message carries one signature is a statement about a
   message format, which the model does not have. Of
   {cite}`lem:coda:message_complexity`, the proven part is the number of
   broadcasts of one view.
-* *Slot safety across slots.* The paper says that it holds trivially from
-  agreement. The model has one slot, and agreement is its content.
+* *Slot safety.* The paper defines it as "a finalized block carries the
+  slot's number" and says that it holds trivially. The model has one slot
+  and no slot numbers.
 * *Cryptography.* Signatures, Merkle commitments and erasure codes are
   not modelled as algorithms. What the model takes from them: a message
   attributed to a correct validator was sent by it; a chunk is valid or
-  not under a root, as an uninterpreted predicate. Hiding, and the
-  retrieval of a proposal from its chunks, are outside the model.
+  not under a root, as an uninterpreted predicate. Hiding and quiescence,
+  which the paper sets aside too, and the retrieval of a proposal from its
+  chunks are outside the model.
 
 # Where a statement differs in form from the paper
 
@@ -57,7 +60,10 @@ detail, is {src}`docs/Status.md`.
 * *Thresholds.* The models speak of sets that a threshold predicate
   accepts. Where the paper says "`2f + 1` messages", the model has "the
   messages of a set of at least `2f + 1` validators"
-  ({chapter Models}[chapter 4]).
+  ({chapter Models}[chapter 4]). For the counting form of Coda's
+  view-change rule ({cite}`app:coda:count`), that both readings produce the
+  same echoes is argued in prose and not formalized
+  ({chapter Modules}[chapter 5]).
 
 # Premises that are stronger than a proof needs
 
@@ -121,8 +127,11 @@ None of these has been reported to the authors yet.
 at an instant against a rule that time reaching that instant triggers. The
 proofs of {cite}`lem:qv:censorship` and {cite}`lem:qv:acc-half` need the
 delivery first: a chunk delivered at exactly `D`, votes delivered at
-exactly `D + Δ`. As written, each lemma has a counter-run in the paper's
-model. The development adds the premise `QChorus.LInstant`. A fix in the
+exactly `D + Δ`. As written, by our reading, each lemma has a counter-run
+in the paper's model. The counter-runs are described in prose
+({src}`docs/dev/DesignReview1.md`; the one for {cite}`lem:qv:censorship`
+also in {src}`docs/dev/AuditQChorus.md`) and are not formalized. The
+development adds the premise `QChorus.LInstant`. A fix in the
 paper would be a convention: a validator handles the messages delivered at
 an instant before the rules that time reaching that instant triggers.
 
@@ -139,7 +148,8 @@ states `max(T, GST) + Δ`. The prose bound follows from the lemma with
 *P4. The two-delay decision* of the leaderless view needs that no correct
 validator stops before it sends its `Vote2`. The proof of
 {cite}`lem:qv:acc-f` covers this by a case split; the prose statement in
-{cite}`sec:coda:description` does not mention it.
+{cite}`sec:fallback-implementation`, "The leaderless view", does not
+mention it.
 
 *P5. Clocks.* {cite}`sec:model` assumes synchronized clocks;
 {cite}`sec:coda:description` says that Coda's proofs allow arbitrary drift

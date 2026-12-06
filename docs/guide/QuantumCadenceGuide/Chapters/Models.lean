@@ -168,8 +168,7 @@ pseudocode. Every proof holds for all of them.
 :::
 
 Each action's description cites its lines. A line-by-line comparison of
-{cite}`alg:qv1` with the model, written by a reviewer who had not seen the
-development, is {src}`docs/dev/AuditQChorus.md` §1; the one for
+{cite}`alg:qv1` with the model, by an independent reviewer, is {src}`docs/dev/AuditQChorus.md` §1; the one for
 {cite}`alg:fallback` is {src}`docs/dev/AuditCoda.md`.
 
 # The fallback consensus inside Quantum Chorus

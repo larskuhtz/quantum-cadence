@@ -85,7 +85,8 @@ request and on every commit of the main branch:
 * {src}`scripts/locality.py` on both models, with its own tests;
 * {src}`scripts/paper-cites.sh`: every reference to the paper names a
   label of the paper and gives the reference the PDF shows;
-* {src}`scripts/links.py`: every link in the documentation names a file.
+* {src}`scripts/links.py`: every link in the documentation names a file;
+* the build of this guide, against the modules just verified.
 
 # Probing
 

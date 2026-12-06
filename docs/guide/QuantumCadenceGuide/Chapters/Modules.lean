@@ -13,7 +13,7 @@ set_option pp.rawOnError true
 file := "modules"
 %%%
 
-_The contract between Quantum Chorus and its fallback consensus, what is proven on each side of it, and how the two sides are joined so that no assumption about the fallback consensus remains._
+_The contract between Quantum Chorus and its fallback consensus, what is proven on each side of it, and how the two sides are joined so that no hypothesis "the fallback consensus meets its contract" remains._
 
 The paper specifies the fallback consensus by its properties (Step 6 of
 {cite}`sec:qv:description`) and proves Quantum Chorus from those
@@ -136,7 +136,11 @@ them, and they are proven in every reachable state:
 The first is the first sentence of {cite}`lem:coda:message_complexity`:
 the number of distinct messages a correct validator broadcasts in one
 view. The second is {cite}`app:coda:count`: the view-change rule can be
-evaluated from counts of accepted messages.
+evaluated from counts of accepted messages. One step of the second is not
+formalized. The model's view-change rule reads the messages of a set of
+at least `2f + 1` validators, the paper's exactly `2f + 1` messages; that
+both produce the same echoes is argued in the header of
+{src}`QuantumCadence/Coda/ViewChangeCounts.lean`.
 
 # Joining the two
 
@@ -150,15 +154,10 @@ the place of the parameter. Nothing else is added:
 Both models are stated against the same predicate for "Byzantine", the
 `is_byz` of their common quorum system, so Coda's instance is literally of
 the type that Quantum Chorus's parameter asks for. The end theorems of
-chapter 2 are then one application each. This is the proof of agreement
-in {src}`QuantumCadence/System.lean`, in full:
-
-```
-theorem agreement (hr : Reachable c st) {i i' : node} {x x' : Block proposer root}
-    (hi : Correct i) (hi' : Correct i') (hx : FinalizedAs st i x) (hx' : FinalizedAs st i' x') :
-    x = x' :=
-  QChorus.reachable_agreement (fb := fbOf c) hr i i' x x' ⟨hi, hi', hx, hx'⟩
-```
+chapter 2 are then the model's properties at this instance. The proof of
+{decl}`System.agreement` is one line, the application of
+{decl}`QChorus.reachable_agreement` at `fbOf c`; the others restate the
+model's property over the observables first, and some combine several.
 
 For the timed results the join is the premise of chapter 3:
 `System.CodaAdmissible` is `QChorus.FbAdmissible` at Coda's instance, by

@@ -58,8 +58,9 @@ abstraction is left.
 {defn System.LeaderSchedule}
 
 The times `D + Δ` and `D + 2Δ` are fields of their own because the model
-does no arithmetic; a safety result needs only their order. The timed
-results add that they are what their names say.
+does no arithmetic; a safety result needs only their order. The two
+accountability results add, as a hypothesis, that they are what their
+names say.
 
 *States and reachability.* A state of the composed system is a state of
 the Quantum Chorus model whose fallback part is a state of the Coda model.
@@ -117,7 +118,8 @@ sender, as the rules of {cite}`alg:qv1` read at most one.
 # The results
 
 Every statement below has the hypothesis `Reachable c st` and, besides it,
-only the antecedent of the paper's sentence.
+only the antecedent of the paper's sentence. The one exception is the run
+form of the halting gadget, which is about an execution.
 
 ## Agreement
 
@@ -144,9 +146,17 @@ one validator, held by correct validators:
 
 That the evidence can only name a Byzantine validator is the next result.
 
-## No correct validator is accused
+## Equivocation evidence never names a correct validator
 
 {claim System.evidence_sound}
+
+This covers the evidence that is an equivocation: two votes of one
+validator, two chunks of one proposer. The accountability results of
+{chapter Timed}[chapter 3] also conclude two kinds of evidence that are
+not equivocations (a chunk together with negative votes; path votes with
+fallback entries). Nothing is proven here about whom those name. Outside
+a timely slot they can concern a correct proposer: before GST its chunks
+may reach nobody in time.
 
 ## Proposal inclusion, the part without timing
 
@@ -174,9 +184,20 @@ the protocol and outside this development, as in the paper.
 A validator can finalize because others report that they did. The claim
 is that every finalization goes back to one on the fast path or on the
 fallback path. It is stated twice: over executions, and over what a
-reachable state holds.
+reachable state holds. An execution is a sequence of states from an
+initial state, with the action taken at each step
+({chapter Timed}[chapter 3] quotes `LRun`):
+
+{defn System.Run}
 
 {claim System.gadget_run}
+
+In the two definitions that follow, `FastEntry st s p v` reads the row
+"`s` has a fast entry for `v` at `p`" ({decl}`System.FastEntry`),
+`checked` replaces a root that fails the encoding check by `⊥`
+({decl}`System.checked`), `fbPart st` is Coda's state inside `st`,
+`Coda.Decided` reads Coda's decision record, and `strip` replaces an
+`ALLSAFE` entry by `⊥` ({decl}`System.strip`).
 
 {defn System.FastBacked}
 
@@ -187,8 +208,8 @@ reachable state holds.
 ## Send counts
 
 Of {cite}`lem:qv:complexity`, the part that is about the protocol's
-behaviour: each message is sent at most once. The lemma's count of
-signatures and bits is not formalized.
+behaviour: each message is sent at most once. The lemma's signature count
+is not formalized.
 
 {claim System.one_vote}
 
@@ -228,10 +249,13 @@ With these, agreement reads without any abstraction:
 {claim System.PaperSetting.agreement}
 
 The other results of this chapter and the timed results of the next are
-there under the same names. The one hypothesis that the statements gain
-is the instance `NeZero n`, which follows from `3f + 1 ≤ n`
+there under the same names. Every statement gains one hypothesis, the
+instance `NeZero n`, which follows from `3f + 1 ≤ n`
 ({decl}`System.PaperSetting.neZero`); Lean needs it to name a default
-validator.
+validator. The result for {cite}`lem:qv:acc-half` has, in place of its two
+abstract counting hypotheses, `n = 3 * f + 1` and a bound of `f / 2` on the
+number of Byzantine validators
+({decl}`System.PaperSetting.accountability_half`).
 
 # What these results do not assume
 

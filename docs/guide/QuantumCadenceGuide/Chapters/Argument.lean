@@ -43,8 +43,9 @@ model, and a timed statement about every run that meets named premises:
 
 {claim System.termination}
 
-Every word in such a statement is a definition that can be looked up, and
-the two chapters that follow quote each one. `Reachable c st` says that
+Every word in such a statement is a definition that can be looked up. The
+two chapters that follow quote the ones a statement rests on and link the
+others. `Reachable c st` says that
 `st` is a state of some execution of the model. `Correct i` says that `i`
 is not Byzantine. `FinalizedAs st i x` reads one row of the state. The
 premises `NDelivery`, `LEager`, `SClock`, `CodaAdmissible` and
@@ -95,7 +96,7 @@ invariants of the proofs. What supports the reading:
   guard that excludes one ({src}`docs/dev/AuditQChorus.md`,
   {src}`docs/dev/AuditCoda.md`); they found none;
 * two mutation tests remove a check from a model and show that a proven
-  property then fails ({src}`QuantumCadence/QChorus/NoCorroboration.lean`,
+  invariant then fails ({src}`QuantumCadence/QChorus/NoCorroboration.lean`,
   {src}`QuantumCadence/Coda/NoAcceptance.lean`).
 
 *2. The statements say what the paper's lemmas say.* Each end theorem
@@ -107,8 +108,9 @@ through them and say where a statement differs in form from the lemma.
 runs that meet its premises. Each premise is a definition of a few lines
 with the paper's sentence in its description
 ({chapter Timed}[chapter 3]). A set of premises that no run can meet would
-make a result empty, so four concrete runs are exhibited that meet all of
-them together.
+make a result empty, so four concrete runs are exhibited, which together
+meet every premise. The antecedents of the two accountability results are
+met by none of them.
 
 *4. The definitions mean what their names say.* `FinalizedAs`,
 `HoldsVote`, `HaltedBy` and the like. Each is one line that reads a row of
@@ -150,7 +152,10 @@ follows the same split:
 * Coda is proven to implement the contract;
 * {src}`QuantumCadence/System.lean` puts Coda's transition system in the
   place of the abstract state. Its theorems are the ones on the front
-  page, and no hypothesis about the fallback consensus is left in them.
+  page. None of them assumes that some fallback consensus meets the
+  contract. The three timed results that need Coda to make progress keep
+  one premise about Coda's part of the run, `CodaAdmissible`
+  ({chapter Timed}[chapter 3]).
 
 {chapter Modules}[Chapter 5] shows the contract and both sides of it. A
 reader who only wants the end results can skip it: the statements of

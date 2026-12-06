@@ -309,8 +309,8 @@ Open after S5 ([dev/CodaReport.md](dev/CodaReport.md)):
   content here is the two-view window and the echo count.
 * Section 6 (the Conductor), hiding, quiescence, the retrieval mechanism:
   Design §0.
-* Slot safety across slots (Section 4.2: it "holds trivially"): the model
-  has one slot, and `agreement` is its content.
+* Slot safety (Section 4.2: "a finalized block carries the slot's number",
+  which "holds trivially"): the model has one slot and no slot numbers.
 
 ## Findings about the paper
 
@@ -321,8 +321,10 @@ authors yet.
   instant against a rule that time reaching that instant triggers. The
   proofs of Lemma 3 (`lem:qv:censorship`) and Lemma 7 (`lem:qv:acc-half`)
   need the delivery first (a chunk delivered at exactly `D`; votes
-  delivered at exactly `D+Δ`). As written, each lemma has a counter-run in
-  the paper's model. The formalization adds the named premise (L-instant)
+  delivered at exactly `D+Δ`). As written, by our reading, each lemma has
+  a counter-run in the paper's model; the counter-runs are described in
+  prose ([dev/DesignReview1.md](dev/DesignReview1.md)) and are not
+  formalized. The formalization adds the named premise (L-instant)
   (Design §7.1). A fix in the paper: a convention that a validator handles
   the messages delivered at an instant before the rules that time reaching
   that instant triggers. The audit of the Quantum Chorus model

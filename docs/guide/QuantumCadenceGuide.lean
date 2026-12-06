@@ -62,8 +62,10 @@ the Byzantine validators:
 * *Data availability*, {cite}`sec:qv:availability`: a finalized root passes
   the encoding check and is backed by votes that include a correct
   validator's. {decl}`System.finalized_available`
-* *No correct validator is accused*: the evidence the accountability lemmas
-  produce never names a correct validator. {decl}`System.evidence_sound`
+* *Equivocation evidence never names a correct validator*: two different
+  votes attributed to one validator, or two chunks of one proposer under
+  different roots, held by correct validators, are never those of a correct
+  one. {decl}`System.evidence_sound`
 * *The halting gadget*, {cite}`clm:qv:gadget`, and the send counts of
   {cite}`lem:qv:complexity`. {decl}`System.gadget_run`,
   {decl}`System.one_vote`
@@ -82,9 +84,11 @@ premises named in each statement:
   {decl}`System.halting_by`, {decl}`System.finalize_after_halt`,
   {decl}`System.halting_bound`
 * *Accountability*, {cite}`lem:qv:acc-half` and {cite}`lem:qv:acc-f`: in a
-  timely slot, a correct validator that has not finalized by `D + 2Δ`
-  (with at most `⌊f/2⌋` faults) or by `D + 4Δ` implies evidence against a
-  proposer. {decl}`System.accountability_half`,
+  timely slot, if a correct validator has not finalized by `D + 2Δ` (at
+  `n = 3f + 1` with at most `⌊f/2⌋` faults), correct validators hold
+  evidence against a proposer; if one has not finalized by `D + 4Δ`, they
+  hold evidence against a proposer or two different votes of one
+  validator. {decl}`System.accountability_half`,
   {decl}`System.accountability_f`
 
 *The modules.* Quantum Chorus is proven for every fallback consensus that
@@ -92,8 +96,9 @@ meets a contract, and Coda is proven to meet it: agreement
 ({cite}`lem:coda:agreement`), strong unanimity
 ({cite}`lem:coda:strong_unanimity`), obligation
 ({cite}`lem:coda:obligation`), termination with the paper's bound
-({cite}`lem:coda:termination`), and the two-delay decision of the
-leaderless view. {decl}`Coda.fallbackConsensusFull`. The broadcast count of
+({cite}`lem:coda:termination`, {decl}`Coda.termination_gst`), and the
+two-delay decision of the leaderless view.
+{decl}`Coda.fallbackConsensusFull`. The broadcast count of
 a view, {cite}`lem:coda:message_complexity`, is proven too.
 {decl}`Coda.message_complexity`
 
@@ -107,10 +112,14 @@ a view, {cite}`lem:coda:message_complexity`, is proven too.
   {chapter Timed}[chapter 3]: message delivery within `Δ` after GST,
   rules that fire as soon as they are enabled, synchronized clocks, a
   timely slot, and for Coda no crash after GST, punctual view timers and a
-  leader schedule that keeps reaching a correct leader. One premise is not
-  in the paper: a message that arrives at an instant is handled before the
-  rules that time reaching that instant triggers. Two lemmas of the paper
-  need it and are false in the paper's model without it.
+  leader schedule that keeps reaching a correct leader. Coda's premises
+  are assumed of Coda's part of the run (`System.CodaAdmissible`); they
+  are not derived from premises on the run of the whole system. One
+  premise is not in the paper: a message that arrives at an instant is
+  handled before the rules that time reaching that instant triggers. The
+  proofs of two lemmas of the paper need it; by our reading each lemma
+  fails in the paper's model without it (the counter-runs are described in
+  prose and are not formalized).
 * *Cryptography, abstracted.* A message attributed to a correct validator
   was sent by it. The erasure code and the Merkle commitment appear as one
   verdict per root, "the decode and re-encode check passes", which

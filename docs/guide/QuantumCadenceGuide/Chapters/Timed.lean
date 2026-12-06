@@ -56,6 +56,8 @@ Three abbreviations say what has happened by a time:
 
 {defn QChorus.HaltedBy}
 
+{defn QChorus.AllParticipate}
+
 In these and in the premises below, `QRun th` is a timed run of the Quantum
 Chorus model, `Participating`, `HasFinalized` and `Halted` each read one row
 of a state, and `r.ref N` is the later of `r.clk N` and GST
@@ -84,10 +86,13 @@ are the ones the description above lists.
 This is the strongest of the premises and deserves a careful reading. It
 does not say which action is taken next. It says that time does not pass
 while a correct validator has a rule to apply, from GST on. Which labels
-are rules, as opposed to receptions and steps of the environment, is
-{decl}`QChorus.IsRule`. The premise could be unsatisfiable if a rule
-stayed enabled after firing; {decl}`QChorus.eager_fires_once` proves that
-no rule does.
+are rules is an explicit list. Receptions, `participate`, `propose` and
+the steps of the environment are not on it:
+
+{defn QChorus.IsRule}
+
+The premise could be unsatisfiable if a rule stayed enabled after firing;
+{decl}`QChorus.eager_fires_once` proves that no rule does.
 
 ## Clocks
 
@@ -109,8 +114,12 @@ The paper's model lets a message arrive at any time in a closed interval
 happen at the same instant, nothing in the paper says which comes first.
 The proofs of {cite}`lem:qv:censorship` and {cite}`lem:qv:acc-half` need
 the message first: a chunk that arrives exactly at `D` must count for the
-vote cast at `D`. Without that, each lemma has a counter-run in the
-paper's own model. The premise states the order, and only
+vote cast at `D`. Without that, by our reading, each lemma has a
+counter-run in the paper's own model. The counter-runs are described in
+prose ({src}`docs/dev/DesignReview1.md`; the one for
+{cite}`lem:qv:censorship` was reconstructed independently in
+{src}`docs/dev/AuditQChorus.md`) and are not formalized. The premise
+states the order, and only
 {decl}`System.proposal_inclusion` and {decl}`System.accountability_half`
 take it. It is a finding about the paper
 ({chapter Open}[chapter 7]); a reader should decide whether "a validator
@@ -119,8 +128,9 @@ assumption about an implementation.
 
 # The premise about Coda's part of the run
 
-Two results, termination and accountability under `f` faults, depend on
-Coda making progress. What they assume about Coda is one premise:
+Three results depend on Coda making progress: termination, the first
+part of halting, and accountability under `f` faults. What they assume
+about Coda is one premise:
 
 {defn System.CodaAdmissible}
 
@@ -144,6 +154,15 @@ that Coda, where it runs, runs under its own assumptions. Those are:
 
 {defn Coda.LeaderRotation}
 
+The words in these definitions are Coda's observables, each a one-line
+definition in {src}`QuantumCadence/Coda/Schedule.lean`: `Holds` and
+`Alive` say that a validator holds a message and that its sender has sent
+it and not abandoned it ({decl}`Coda.Holds`, {decl}`Coda.Alive`), `EntersAt`
+that a validator enters a view at a step ({decl}`Coda.EntersAt`),
+`ViewPlus V j W` that `W` is `j` views after `V`
+({decl}`Coda.ViewPlus`), and `CorrectLeader` that a view's leader is
+correct ({decl}`Coda.CorrectLeader`).
+
 Delivery and eagerness are the same two premises as above, over Coda's
 messages and rules. The other three are Coda's own: a correct validator
 may crash and lose its volatile state before GST and not after; a view
@@ -156,8 +175,9 @@ every window of some fixed length, as round-robin rotation does.
 Besides the premises on the run, a result may need:
 
 * `0 < Δ`;
-* finitely many validators, and for the two results that depend on Coda
-  finitely many proposers (`Fintype`);
+* finitely many validators (`Fintype node`);
+* for the three results that depend on Coda, finitely many proposers
+  (`Fintype proposer`);
 * that the correct validators contain a supermajority
   ({decl}`QuantumCadence.ByzNodeSetHonestQuorum`), which holds whenever at most `f` of
   `n ≥ 3f + 1` are Byzantine ({decl}`QuantumCadence.byzNodeSetFinGen_honest`);
@@ -170,9 +190,9 @@ Besides the premises on the run, a result may need:
   `n = 3f + 1` ({decl}`QuantumCadence.QuorumCounts`) and that at most
   `⌊f/2⌋` validators are Byzantine ({decl}`QChorus.FewFaults`).
 
-At the paper's quorum system the second, third and fourth are proven and
-disappear from the statements
-({src}`QuantumCadence/System/PaperSetting.lean`).
+At the paper's quorum system the finiteness of the validators, the correct
+supermajority and the next views are proven and disappear from the
+statements ({src}`QuantumCadence/System/PaperSetting.lean`).
 
 # The results
 
@@ -217,9 +237,11 @@ the paper's {cite}`lem:qv:eventualhalting` states the bound of
 
 {claim System.accountability_f}
 
-That the evidence in each conclusion cannot name a correct validator is
-{decl}`System.evidence_sound` of the previous chapter, for the two kinds
-of evidence that are equivocations.
+For the two kinds of evidence that are equivocations (two chunks, two
+votes), {decl}`System.evidence_sound` of the previous chapter says that
+they cannot be those of a correct validator. In the second result the
+equivocation is of a validator `w`, which need not be the proposer. For
+the other two kinds nothing of that sort is proven.
 
 # Can the premises hold together?
 
