@@ -13,6 +13,14 @@
 # Before the build, three checks on the checkout that need no Lean: the
 # paper citations against the label map, the relative links, and the
 # locality rules of the two models.
+#
+# After it, the guide (docs/guide/, a Verso document) is built against the
+# modules just verified. That is a check too: the guide resolves every
+# declaration it names, quotes every statement from the sources and computes
+# every axiom line, and fails on a name that is gone or an axiom beyond
+# Lean's standard three. On the default branch a second job publishes the
+# rendered guide to GitHub Pages, if Pages is enabled for the repository
+# (Settings → Pages → Source: GitHub Actions).
 name: verify
 
 on:
@@ -127,3 +135,68 @@ jobs:
           name: build-log-${{ github.run_id }}
           path: build.log
           retention-days: 14
+
+      # In the volume the build just filled, so the guide is elaborated
+      # against exactly the modules verified above. The first step of the
+      # script fetches Verso and builds it; nothing of it is in the image.
+      # GUIDE_REF: the commit the guide's source links name.
+      - name: Build the guide
+        env:
+          RUNTIME: docker
+          CPUS: '4'
+          MEMORY: 13g
+          JOBS: '4'
+          GUIDE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          scripts/container.sh guide > guide.log 2>&1 || { tail -n 80 guide.log; exit 1; }
+          tail -n 3 guide.log
+          if grep -nE '^warning:|: warning:' guide.log; then
+            echo "::error::the guide's build printed a warning"; exit 1
+          fi
+          # docker wrote the site as root
+          sudo chown -R "$(id -u):$(id -g)" site
+          test -s site/index.html
+
+      # The site, as the artifact the deploy job publishes; on a pull
+      # request it is what a reviewer downloads to read the guide.
+      - name: Upload the guide
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: site
+          retention-days: 14
+
+  # Publish the guide of the default branch. GitHub Pages is a setting of the
+  # repository that this workflow does not change: while it is off, the job
+  # says so in a notice and publishes nothing.
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Is GitHub Pages enabled?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" > /dev/null 2> pages.err; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' pages.err; then
+            echo "::notice::GitHub Pages is not enabled for this repository; the guide was built and uploaded as an artifact, and is not published."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            cat pages.err; exit 1
+          fi
+
+      - name: Publish the guide
+        if: steps.pages.outputs.enabled == 'true'
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

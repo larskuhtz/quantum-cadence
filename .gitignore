@@ -6,3 +6,6 @@
 # Editor / OS noise
 .vscode/
 .DS_Store
+
+# The rendered guide (scripts/guide.sh).
+site/

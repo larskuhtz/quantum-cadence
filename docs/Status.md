@@ -42,6 +42,15 @@ each result with its statement:
   configuration hypotheses are `System.Config.Valid`, and
   `System.witness_reachable` shows a configuration and a reachable state
   exist.
+* **The end theorems at the paper's quorum system**
+  ([System/PaperSetting.lean](../QuantumCadence/System/PaperSetting.lean)):
+  the twenty end theorems of the composed system, safety and timed,
+  restated by instantiation for validators `Fin n` with `3f+1 ≤ n`, at most
+  `f` of them Byzantine, and views `ℕ`. No quorum class, no honest-quorum
+  hypothesis and no hypothesis on the views is left in those statements;
+  `supermajority_iff`, `greater_than_third_iff`, `correct_iff` and
+  `byz_bound_iff` say what the abstract words mean there. The statements
+  take the instance `NeZero n`, which follows from `3f+1 ≤ n` (`neZero`).
 * **Quantum Chorus, safety** ([QChorus.lean](../QuantumCadence/QChorus.lean)
   and its family), for any fallback consensus meeting
   `FallbackConsensusSafety`: agreement (Lemma 1 (`lem:qv:agreement`)), at
@@ -265,10 +274,12 @@ Open after S6 ([dev/QChorusReport.md](dev/QChorusReport.md)):
   excludes; the violation of `inclusion_if_recorded` itself, and of
   `speculation`, is argued in the file's header, not pinned (the same
   fixed simplifier budget of Veil's trace tactic as for Coda, below).
-* **A CI risk.** Three solver cells (`entry_fb_root snap_root`,
-  `fast_finalize speculation`, `fix_clean adopted_fb_bot`) take about a
-  third of the solver budget on this machine; the report's §4 has the
-  times. They are the first to write by hand if CI is slower.
+* **The CI risk did not materialize.** Three solver cells
+  (`entry_fb_root snap_root`, `fast_finalize speculation`,
+  `fix_clean adopted_fb_bot`) take about a third of the solver budget on
+  this machine under load; on the CI runner, at two jobs, the slowest cell
+  of the repository takes under a quarter of it (each run's build log lists
+  the slowest cells).
 * **A tool item** (Veil fork): the action-tag class that `sat trace` needs
   is emitted only with the model-checking scaffolding; the model declares
   it by hand (Design §9).
@@ -283,10 +294,10 @@ Open after S5 ([dev/CodaReport.md](dev/CodaReport.md)):
   violated `obligation`. To close: the concrete run of the composed witness
   (S10) should decide in view 2, or the Veil fork gets a configurable
   budget.
-* **A CI risk.** The slowest cells (`vc_allsafe_echo_blocks`,
-  `decide_agreement`) take up to a third of the solver budget on this
-  machine under load. On a slow CI runner they may not fit; the first to
-  write by hand is `decide_agreement`.
+* **The CI risk did not materialize.** The slowest cells
+  (`vc_allsafe_echo_blocks`, `decide_agreement`) take up to a third of the
+  solver budget on this machine under load, and less on the CI runner at
+  two jobs.
 
 ## What will not be formalized (and why)
 
@@ -353,7 +364,7 @@ its model edits into one cold re-solve.
 | S6 | (**done**; the mutant's violation is of an invariant, see above) `QChorus.lean` and its family: Design §5.4 | `#veil_status QChorus` n/n real; witness that fast, fallback and gadget finalization are each reachable; one mutation test (acceptance of fast entries without corroboration) |
 | S7 | (**done**; the enabledness results and the composed timed claims are S8's) `System.lean`: Quantum Chorus at the Coda instance | every §5.4 property with no contract hypothesis, stated without auxiliary rows; axiom pins |
 | S8 | (**done**) Timed layer, Quantum Chorus claims (Design §5.5) against the contract, each with its witness. The fallback's enabledness is the named hypothesis `QChorus.FbAcceptsInputs` (Design §4.2), not a class field. `PartProjection.lean` (the stutter lift for a part that stops being stepped) is carried over | claims and premises reviewed as statements before proofs; `Premises.md` |
-| S9 | Guide; README; label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically |
+| S9 | (**done**, but for the label map) The guide ([docs/guide/](guide/QuantumCadenceGuide.lean)): a Verso document of seven chapters whose statements are quoted from the sources and whose axiom lines are computed at build time; built by CI and published from `master` once GitHub Pages is enabled for the repository. README. Open: the label map regenerated from a TeX build (the map and the citation check exist) | citations checked mechanically; the guide builds |
 | S10 | (**done**) Coda liveness: `Coda.unanimous_fast`, then `Coda.termination`; `FallbackConsensusTemporal` instance; composed witness | the temporal instance from named premises; Lemma 8 (`lem:qv:acc-f`) with no contract hypothesis |
 | S11 | (**done**) Counting results (Design §6.5) | pinned |
 | S12 | (**done**) Independent audit of statements, premises and model fidelity | findings resolved or recorded |
@@ -367,6 +378,10 @@ S4 is done; their re-solves are serialised.
    paper specifies no algorithm and states no lemma for it.
 2. The premise (L-instant) and finding P1: is the same-instant ordering the
    authors' intent, and should the paper say so?
+
+3. GitHub Pages: the workflow publishes the guide of `master` only once
+   Pages is enabled (Settings → Pages → Source: GitHub Actions). Until then
+   the rendered guide is an artifact of each run.
 
 Answered (2026-12-05): the containerized build stays; the upstream
 repository exists.
@@ -423,3 +438,13 @@ repository exists.
   models against the paper ([dev/AuditCoda.md](dev/AuditCoda.md),
   [dev/AuditQChorus.md](dev/AuditQChorus.md)); their findings are applied
   as documentation or listed above as open.
+* 2026-12-05, seventh — CI: the `verify` workflow (a cold build in the
+  pinned image, the three checks, the marker assertions). Its first run
+  took 26 minutes on a 4-core runner; the slowest solver cell took 40 s of
+  the 180 s budget, so the CI risks noted above for S5 and S6 did not
+  materialize. Merged with the owner's approval. The end theorems at the
+  paper's quorum system. The guide: infrastructure carried over from the
+  Cadence project without its literate rendering of the sources (code
+  links go to GitHub at the built revision; definitions of Veil that the
+  statements use are quoted from the pinned checkout), seven chapters, the
+  build in CI with a deploy job for GitHub Pages.

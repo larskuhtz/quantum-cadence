@@ -1,0 +1,166 @@
+/-
+The guide to the Quantum Cadence verification: the front page, and the
+chapters in reading order.
+
+A Verso document, and so a Lean program that imports the development: every
+declaration it names is resolved in the compiled environment, every statement
+and model command it shows is quoted from the source file, and every axiom
+line is computed while it builds
+([Elements.lean](QuantumCadenceGuide/Elements.lean) lists the elements). A
+renamed or removed declaration, a vanished model command, an unknown paper
+label or an axiom beyond Lean's standard three fails the build.
+
+Each chapter is a file of its own under
+[Chapters](QuantumCadenceGuide/Chapters) and a page of its own on the site.
+This file holds the front page and the order of the chapters; the chapter
+list ([ChapterList.lean](QuantumCadenceGuide/ChapterList.lean)) reads that
+order, and each chapter's title and opener, from the files.
+-/
+import QuantumCadenceGuide.Elements
+import QuantumCadenceGuide.Chapters.Argument
+import QuantumCadenceGuide.Chapters.Safety
+import QuantumCadenceGuide.Chapters.Timed
+import QuantumCadenceGuide.Chapters.Models
+import QuantumCadenceGuide.Chapters.Modules
+import QuantumCadenceGuide.Chapters.Checking
+import QuantumCadenceGuide.Chapters.Open
+
+open Verso.Genre Manual
+open QuantumCadenceGuide
+
+set_option pp.rawOnError true
+
+#doc (Manual) "Quantum Cadence Verification" =>
+
+%%%
+shortTitle := "Quantum Cadence Verification"
+%%%
+
+_What is proven about Quantum Cadence's slot consensus, from which premises, and what is left to the reader's judgement._
+
+:::claims (title := "What this project claims")
+
+*The paper.* The development corresponds to commit `4e799f2` of the paper
+repository of _Quantum Cadence: Post-Quantum Consensus with Multiple
+Concurrent Proposers_: the slot consensus *Quantum Chorus*
+({cite}`alg:qv1`) and the fallback consensus *Coda* ({cite}`alg:fallback`)
+that it runs, for one slot, with `n ≥ 3f + 1` validators of which at most
+`f` are Byzantine.
+
+*Safety.* For Quantum Chorus running Coda, in every reachable state, with
+no assumption about timing and for every behaviour of the network and of
+the Byzantine validators:
+
+* *Agreement*, {cite}`lem:qv:agreement`: no two correct validators finalize
+  different meta-blocks. {decl}`System.agreement`
+* *Speculation*, {cite}`lem:qv:speculation`: a speculatively finalized
+  meta-block is the finalized one unless correct validators hold two
+  different votes of one validator. {decl}`System.speculation`
+* *Proposal inclusion*, the part of {cite}`lem:qv:censorship` that needs
+  no timing: if all correct validators voted for a correct proposer's root,
+  every finalized meta-block has it. {decl}`System.inclusion_if_recorded`
+* *Data availability*, {cite}`sec:qv:availability`: a finalized root passes
+  the encoding check and is backed by votes that include a correct
+  validator's. {decl}`System.finalized_available`
+* *No correct validator is accused*: the evidence the accountability lemmas
+  produce never names a correct validator. {decl}`System.evidence_sound`
+* *The halting gadget*, {cite}`clm:qv:gadget`, and the send counts of
+  {cite}`lem:qv:complexity`. {decl}`System.gadget_run`,
+  {decl}`System.one_vote`
+
+*Liveness and timing.* For every run of the same system that meets the
+premises named in each statement:
+
+* *Proposal inclusion*, {cite}`lem:qv:censorship`: in a timely slot the
+  finalized meta-block has the root of every correct proposer.
+  {decl}`System.proposal_inclusion`
+* *Termination*, {cite}`lem:qv:termination`: if every correct validator
+  participates, every correct validator finalizes.
+  {decl}`System.termination`
+* *Halting*, {cite}`lem:qv:eventualhalting` and {cite}`clm:qv:halting`,
+  with their bounds. {decl}`System.eventual_halting`,
+  {decl}`System.halting_by`, {decl}`System.finalize_after_halt`,
+  {decl}`System.halting_bound`
+* *Accountability*, {cite}`lem:qv:acc-half` and {cite}`lem:qv:acc-f`: in a
+  timely slot, a correct validator that has not finalized by `D + 2Δ`
+  (with at most `⌊f/2⌋` faults) or by `D + 4Δ` implies evidence against a
+  proposer. {decl}`System.accountability_half`,
+  {decl}`System.accountability_f`
+
+*The modules.* Quantum Chorus is proven for every fallback consensus that
+meets a contract, and Coda is proven to meet it: agreement
+({cite}`lem:coda:agreement`), strong unanimity
+({cite}`lem:coda:strong_unanimity`), obligation
+({cite}`lem:coda:obligation`), termination with the paper's bound
+({cite}`lem:coda:termination`), and the two-delay decision of the
+leaderless view. {decl}`Coda.fallbackConsensusFull`. The broadcast count of
+a view, {cite}`lem:coda:message_complexity`, is proven too.
+{decl}`Coda.message_complexity`
+
+*What the claims rest on.*
+
+* *The models.* The two protocols are written as transition systems. That
+  they are the paper's protocols is a matter of reading them against the
+  pseudocode; {chapter Models}[chapter 4] says how, and lists every place
+  where a model allows more than the pseudocode.
+* *The premises of the timed results*, each a named definition quoted in
+  {chapter Timed}[chapter 3]: message delivery within `Δ` after GST,
+  rules that fire as soon as they are enabled, synchronized clocks, a
+  timely slot, and for Coda no crash after GST, punctual view timers and a
+  leader schedule that keeps reaching a correct leader. One premise is not
+  in the paper: a message that arrives at an instant is handled before the
+  rules that time reaching that instant triggers. Two lemmas of the paper
+  need it and are false in the paper's model without it.
+* *Cryptography, abstracted.* A message attributed to a correct validator
+  was sent by it. The erasure code and the Merkle commitment appear as one
+  verdict per root, "the decode and re-encode check passes", which
+  {src}`QuantumCadence/Encoding.lean` justifies.
+* *Trusted tools.* Lean's kernel, and Veil's translation of the text of a
+  model into the transition system that the theorems are about. No result
+  of an SMT solver is trusted: each is rebuilt as a Lean proof and checked
+  by the kernel.
+
+*What is not proven.* {cite}`lem:coda:memory_complexity`, which counts
+words of an implementation's memory, and the system-wide message total
+that the second sentence of {cite}`lem:coda:message_complexity` derives
+from the proven count. Of
+{cite}`lem:qv:complexity`, only that each message is sent at most once.
+Section 6 of the paper, the Conductor, is out of scope: the paper gives no
+algorithm and no lemma for it. {chapter Open}[Chapter 7] has the full list.
+
+Every theorem is checked by Lean's kernel from Lean's three standard
+axioms, and {src}`QuantumCadence.lean` pins the axioms of each.
+:::
+
+Quantum Cadence is a Byzantine fault-tolerant consensus protocol with
+several proposers per slot, designed for post-quantum signatures. This
+project
+verifies its slot consensus with machine-checked proofs. The two
+protocols of the paper are written as models in Veil, a language for
+describing distributed protocols as state machines, embedded in the Lean
+proof assistant. Every statement on these pages is the declaration as it
+is in the development, quoted when this guide is built, and the line
+under each statement that names its axioms is computed from the compiled
+proof at the same time. A declaration that is renamed, removed or made to
+depend on a further axiom fails the build of this guide.
+
+The guide is written for a reader who wants to be convinced, and who
+trusts Lean's kernel but not the authors. It is one argument, read front
+to back; each chapter opens with a line that says what it covers.
+
+{chapterList}
+
+{include 1 QuantumCadenceGuide.Chapters.Argument}
+
+{include 1 QuantumCadenceGuide.Chapters.Safety}
+
+{include 1 QuantumCadenceGuide.Chapters.Timed}
+
+{include 1 QuantumCadenceGuide.Chapters.Models}
+
+{include 1 QuantumCadenceGuide.Chapters.Modules}
+
+{include 1 QuantumCadenceGuide.Chapters.Checking}
+
+{include 1 QuantumCadenceGuide.Chapters.Open}
+

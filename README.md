@@ -21,9 +21,18 @@ Section 6 of the paper (the Conductor) is out of scope.
 
 ## What to read
 
+**Start with the guide** ([docs/guide/](docs/guide/QuantumCadenceGuide.lean)).
+It is written for an auditor who trusts Lean's kernel and nothing else: what
+is proven, as Lean states it, from which premises, how to read the models,
+and what is left to judge. `scripts/container.sh guide` renders it into
+`site/`; every statement on its pages is quoted from the sources and every
+axiom line is computed when it is built. The workflow below builds it on
+every commit and publishes the one of `master` to GitHub Pages.
+
 | If you want to know | Read |
 |---|---|
 | what is proven, in the paper's words, and from which axioms | [QuantumCadence.lean](QuantumCadence.lean), the index page |
+| the end theorems with no quorum abstraction left, for `n ≥ 3f+1` validators | [QuantumCadence/System/PaperSetting.lean](QuantumCadence/System/PaperSetting.lean) |
 | what the protocols are taken to be | the two models: [QuantumCadence/QChorus.lean](QuantumCadence/QChorus.lean) (Algorithm 1), [QuantumCadence/Coda.lean](QuantumCadence/Coda.lean) (Algorithm 2), and the contract between them, [QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean) |
 | what the timed results assume | [docs/Premises.md](docs/Premises.md) |
 | why the models are written as they are, and at which abstraction | [docs/Design.md](docs/Design.md) |
@@ -49,8 +58,8 @@ checks every citation of the paper against the label map, and
 
 Every pull request and every commit on `master` is checked by the
 [verify workflow](.github/workflows/verify.yml): the same build, from
-scratch and without a proof cache, in the same image, with both checks and
-the locality check of the two models.
+scratch and without a proof cache, in the same image, with both checks, the
+locality check of the two models, and the build of the guide.
 
 ## Method
 
