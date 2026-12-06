@@ -26,6 +26,25 @@ require veil from git "https://github.com/larskuhtz/veil" @ "port/integration"
 Veil requires, so both resolve to one tree and the Mathlib cache applies. -/
 require mathlib from git "https://github.com/leanprover-community/mathlib4" @ "v4.32.0"
 
+/- The guide's renderer, Verso, behind a config flag so it never enters the
+normal build: `lake build` neither resolves nor builds it. It is pinned to the
+tag matching the toolchain, at the revisions the Cadence project pins
+(`lake-manifest.json`); its two dependencies shared with this tree resolve to
+the revisions already pinned, so adding it moves no existing entry. -/
+meta if get_config? env = some "dev" then
+require verso from git "https://github.com/leanprover/verso" @ "v4.32.0"
+
+/- The guide: a Verso document under `docs/guide/`, built and rendered by
+[scripts/guide.sh](./scripts/guide.sh), behind `-Kenv=dev`. A library, not a
+`lean_exe`: the document imports the development, which is what makes its
+references checked, so an executable would push the whole import closure,
+Mathlib included, through native compilation. The renderer runs on the
+interpreter instead. -/
+meta if get_config? env = some "dev" then
+lean_lib QuantumCadenceGuide where
+  srcDir := "docs/guide"
+  roots := #[`QuantumCadenceGuide]
+
 /-- The whole development. -/
 @[default_target]
 lean_lib QuantumCadence where

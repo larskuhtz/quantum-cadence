@@ -29,6 +29,9 @@ An auditor reads, and has to believe, only:
    ([QuantumCadence.lean](QuantumCadence.lean)),
 4. the locality rules (Design §3.2), which a script checks.
 
+The guide ([docs/guide/](docs/guide/QuantumCadenceGuide.lean)) presents
+exactly this surface to an auditor, in reading order.
+
 Everything else (invariants, proof files, lemma libraries) is kernel-checked
 and is not read. Keep it that way: a change that makes an auditor read more,
 or remember a side condition, needs a reason.
@@ -84,7 +87,39 @@ or remember a side condition, needs a reason.
 ## Checks besides the build
 
 * `scripts/paper-cites.sh` — every paper citation against the label map.
+* `scripts/links.py` — every relative link names a file.
 * The locality check (Design §3.2) on every model file.
+* `scripts/container.sh guide` — the guide builds: every declaration it
+  names resolves, every quoted statement is found, every axiom line is
+  standard.
+* CI ([verify.yml](.github/workflows/verify.yml)) runs all of them with a
+  cold build on every pull request and every commit of `master`.
+
+## The guide
+
+A Verso document under [docs/guide/](docs/guide/QuantumCadenceGuide.lean),
+behind `-Kenv=dev` so that a normal build never sees Verso.
+`scripts/container.sh guide` builds and renders it into `site/`
+(`GUIDE_KEEP_CONFIG=1` for the editing loop, `GUIDE_REF` for the revision
+its links name). [Elements.lean](docs/guide/QuantumCadenceGuide/Elements.lean)
+lists the elements; the rules for writing a chapter:
+
+* **A statement is never typed into the guide.** `{claim X}` and `{defn X}`
+  quote the declaration from its source file, `{model "file" "header"}` a
+  Veil command; `{decl}` links a name. A name that does not resolve fails
+  the build, which is the point.
+* **The explanation of a declaration is its doc comment**, shown with it.
+  Prose in a chapter says what the doc comment cannot: why the declaration
+  is there, how it differs from the paper, what to be sceptical about. If a
+  chapter has to explain what a declaration means, improve the doc comment.
+* **Cite the paper with `{cite}`** and a file with `{src}`; a relative
+  Markdown link in chapter prose does not resolve on the site.
+* **A block element stands on its own line** with a blank line before it.
+* A chapter is a file under `Chapters/` with a title, a `file := "…"` and an
+  italic opener; the root file includes it. The chapter list reads all three.
+* **When a result, a premise or a finding changes, the guide changes with
+  it**: the front page's claims box, the chapter that quotes it, and the
+  chapter "What is not proven, and what was found".
 
 ## Hard rules
 

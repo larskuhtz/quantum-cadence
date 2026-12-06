@@ -35,6 +35,7 @@ import QuantumCadence.System
 import QuantumCadence.System.Inputs
 import QuantumCadence.System.Timed
 import QuantumCadence.System.Witness
+import QuantumCadence.System.PaperSetting
 
 /-! # Quantum Cadence — machine-checked verification: the index
 
@@ -138,6 +139,27 @@ lack of one (`QChorus.Witness.premises_satisfiable`), and one on the
 fallback path, with a Byzantine proposer, in which Coda receives inputs,
 decides, and its part of the run meets Coda's premises
 (`System.FallbackWitness.premises_satisfiable`).
+
+### The same results at the paper's quorum system
+
+The results of the two tables above are stated for any quorum system of
+the classes `ByzNodeSet` and `QuantumCadence.ByzNodeSetCounting`, and the
+timed ones take a supermajority of correct validators, finitely many
+validators and views with successors as hypotheses.
+[QuantumCadence/System/PaperSetting.lean](QuantumCadence/System/PaperSetting.lean)
+restates every one of them, under the same name in the namespace
+`System.PaperSetting`, for the system the paper has in mind: validators
+`Fin n` with `3f+1 ≤ n`, any predicate `is_byz` true of at most `f` of them,
+and Coda's views numbered by `ℕ`. None of those classes and hypotheses is
+left in a statement there. Nothing new is proven: each proof is one
+application of the general result.
+
+| Result | Statement |
+|---|---|
+| `System.PaperSetting.supermajority_iff`, `System.PaperSetting.greater_than_third_iff`, `System.PaperSetting.member_iff` | at this system, "`2f+1` validators" is a set of at least `n − f` validators, "`f+1` validators" a set of at least `f+1`, and membership is membership |
+| `System.PaperSetting.correct_iff`, `System.PaperSetting.byz_bound_iff` | a validator is correct exactly when `is_byz` does not hold of it, and the bound of the setting says exactly that `is_byz` holds of at most `f` validators |
+| `System.PaperSetting.agreement`, `finalize_once`, `speculation`, `inclusion_if_recorded`, `gadget_run`, `gadget_backed`, `finalized_available`, `evidence_sound`, `one_vote`, `one_pathvote`, `one_finalized_msg`, `one_chunk` | the safety results of the first table |
+| `System.PaperSetting.proposal_inclusion`, `termination`, `eventual_halting`, `halting_by`, `accountability_half`, `accountability_f`, `finalize_after_halt`, `halting_bound` | the timed results of the second table, with the same premises on the run; of the hypotheses on the configuration there remain `0 < Δ`, finitely many proposers, the deadlines, and for Lemma 7 (`lem:qv:acc-half`) `n = 3f+1` with at most `⌊f/2⌋` Byzantine validators |
 
 The sections that follow give the same properties module by module:
 Quantum Chorus over any fallback consensus that meets the contract, and
@@ -871,3 +893,153 @@ info: 'QuantumCadence.IdealFallback.idealFull' depends on axioms: [propext, Clas
 -/
 #guard_msgs in
 #print axioms QuantumCadence.IdealFallback.idealFull
+
+/--
+info: 'System.PaperSetting.supermajority_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.supermajority_iff
+
+/--
+info: 'System.PaperSetting.greater_than_third_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.greater_than_third_iff
+
+/--
+info: 'System.PaperSetting.member_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.member_iff
+
+/--
+info: 'System.PaperSetting.correct_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.correct_iff
+
+/--
+info: 'System.PaperSetting.byz_bound_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.byz_bound_iff
+
+/--
+info: 'System.PaperSetting.agreement' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.agreement
+
+/--
+info: 'System.PaperSetting.finalize_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.finalize_once
+
+/--
+info: 'System.PaperSetting.speculation' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.speculation
+
+/--
+info: 'System.PaperSetting.inclusion_if_recorded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.inclusion_if_recorded
+
+/--
+info: 'System.PaperSetting.gadget_run' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.gadget_run
+
+/--
+info: 'System.PaperSetting.gadget_backed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.gadget_backed
+
+/--
+info: 'System.PaperSetting.finalized_available' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.finalized_available
+
+/--
+info: 'System.PaperSetting.evidence_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.evidence_sound
+
+/--
+info: 'System.PaperSetting.one_vote' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.one_vote
+
+/--
+info: 'System.PaperSetting.one_pathvote' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.one_pathvote
+
+/--
+info: 'System.PaperSetting.one_finalized_msg' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.one_finalized_msg
+
+/--
+info: 'System.PaperSetting.one_chunk' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.one_chunk
+
+/--
+info: 'System.PaperSetting.proposal_inclusion' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.proposal_inclusion
+
+/--
+info: 'System.PaperSetting.termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.termination
+
+/--
+info: 'System.PaperSetting.eventual_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.eventual_halting
+
+/--
+info: 'System.PaperSetting.halting_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.halting_by
+
+/--
+info: 'System.PaperSetting.accountability_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.accountability_half
+
+/--
+info: 'System.PaperSetting.accountability_f' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.accountability_f
+
+/--
+info: 'System.PaperSetting.finalize_after_halt' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.finalize_after_halt
+
+/--
+info: 'System.PaperSetting.halting_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms System.PaperSetting.halting_bound

@@ -660,9 +660,9 @@ info: 'System.inclusion_if_recorded' depends on axioms: [propext, Classical.choi
 #print axioms System.inclusion_if_recorded
 
 /-- **Data availability** (Section 4.1 (`sec:qv:availability`)): if a correct
-validator finalized a meta-block whose entry for `p` is the root `r`, then
-`r` passes the decode/re-encode check, and some correct validator holds votes
-naming `r` for `p` from more than a third of the validators. -/
+validator finalized a meta-block whose entry for `p` is the root `v`, then
+`v` passes the decode/re-encode check, and some correct validator holds votes
+naming `v` for `p` from more than a third of the validators. -/
 theorem finalized_available (hr : Reachable c st) {i : node} {x : Block proposer root}
     {p : proposer} {v : root} (hi : Correct i) (hx : FinalizedAs st i x) (hxp : x p = some v) :
     c.goodRoot v = true ∧
@@ -784,7 +784,7 @@ end Theorems
 /-! ## Non-vacuity of the configuration
 
 One configuration meets `Config.Valid` and has a reachable state, so the end
-theorems are not vacuous for lack of a configuration: four validators, at
+theorems are not vacuous for lack of a configuration: four validators,
 one of them Byzantine, four proposers (each validator is
 one), a single root that passes the check, `D = 0`, `D + Δ = 1`,
 `D + 2Δ = 2`, views `ℕ` with view 1 the number `0`, and validator `0` the

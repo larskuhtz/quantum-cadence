@@ -1,0 +1,161 @@
+/-
+A chapter of the guide. What the development leaves out, what is trusted, and the findings about the paper.
+-/
+import QuantumCadenceGuide.Elements
+
+open Verso.Genre Manual
+open QuantumCadenceGuide
+
+set_option pp.rawOnError true
+
+#doc (Manual) "What is not proven, and what was found" =>
+%%%
+file := "open"
+%%%
+
+_What the development leaves out, where a statement or a premise differs from the paper, what is trusted besides the kernel, and what was found about the paper along the way._
+
+An audit is easier when the gaps are listed by the people who know them.
+This chapter is that list. The working record behind it, with dates and
+detail, is {src}`docs/Status.md`.
+
+# Not formalized
+
+* *The Conductor* ({cite}`sec:conductor`): out of scope. The development
+  is about one slot: Quantum Chorus and Coda.
+* *The memory bound of Coda* ({cite}`lem:coda:memory_complexity`). It
+  counts words of an implementation's persistent memory, and the model has
+  no representation of memory to count. The model does follow the rule the
+  bound comes from, in this form: a validator receives only messages of
+  its previous view and later ones, and no handler reads a row of an older
+  view. The rows themselves are never deleted.
+* *The signature and bit counts.* Of {cite}`lem:qv:complexity`, the proven
+  part is that a correct validator sends each kind of message at most
+  once. That each message carries one signature is a statement about a
+  message format, which the model does not have. Of
+  {cite}`lem:coda:message_complexity`, the proven part is the number of
+  broadcasts of one view.
+* *Slot safety.* The paper defines it as "a finalized block carries the
+  slot's number" and says that it holds trivially. The model has one slot
+  and no slot numbers.
+* *Cryptography.* Signatures, Merkle commitments and erasure codes are
+  not modelled as algorithms. What the model takes from them: a message
+  attributed to a correct validator was sent by it; a chunk is valid or
+  not under a root, as an uninterpreted predicate. Hiding and quiescence,
+  which the paper sets aside too, and the retrieval of a proposal from its
+  chunks are outside the model.
+
+# Where a statement differs in form from the paper
+
+* *Speculation* ({cite}`lem:qv:speculation`) is stated as the
+  contrapositive, with the proof of misbehaviour made concrete as two
+  different votes of one validator held by correct validators.
+* *Proposal inclusion* ({cite}`lem:qv:censorship`) takes the premise on
+  same-instant order, which the paper does not state (finding P1 below).
+* *The halting gadget* ({cite}`clm:qv:gadget`) is stated over executions
+  and, separately, over what a reachable state holds.
+* *Coda's contract properties* are stated over reachable states and the
+  inputs made so far, not over complete executions. This is the stronger
+  form.
+* *Thresholds.* The models speak of sets that a threshold predicate
+  accepts. Where the paper says "`2f + 1` messages", the model has "the
+  messages of a set of at least `2f + 1` validators"
+  ({chapter Models}[chapter 4]). For the counting form of Coda's
+  view-change rule ({cite}`app:coda:count`), that both readings produce the
+  same echoes is argued in prose and not formalized
+  ({chapter Modules}[chapter 5]).
+
+# Premises that are stronger than a proof needs
+
+Each premise is stated once and taken whole by every result that needs
+part of it. So some results assume more than their proofs use. Known
+cases:
+
+* the part of the same-instant premise about votes has a time bound, and
+  only the order is used;
+* {cite}`lem:qv:acc-half` uses one of the two equations on the deadlines
+  and no delivery of chunks;
+* the generic forms of {cite}`lem:qv:termination` and
+  {cite}`lem:qv:eventualhalting` take both properties of the contract's
+  timed level and use only termination. The composed results are not
+  affected, since Coda has both;
+* Coda's timer premise asks the expiry also of a validator that has
+  stopped ({chapter Timed}[chapter 3]).
+
+A surplus in a premise makes a result weaker than it could be. It does not
+make it wrong.
+
+# The seam between the two protocols
+
+The timed results that depend on Coda assume that Coda's part of the run
+is admissible in Coda's own sense (`System.CodaAdmissible`,
+{chapter Timed}[chapter 3]). That is an assumption about the run. A
+statement of Coda's five premises directly over the composed run, with a
+proof that they imply it, would be easier to judge and does not exist yet.
+What exists is evidence that the assumption can be met: the witness run in
+which Coda runs inside Quantum Chorus and decides.
+
+# Not witnessed
+
+* The antecedents of the two accountability results: no exhibited run has
+  a correct validator that has not finalized by `D + 2Δ`.
+* A decision of Coda in a view above view 1, and a decision with an
+  `ALLSAFE` entry. Every exhibited run decides in view 1. One run of Coda
+  goes on to change views for ever, so the view-change rules are
+  exercised, but after the decision.
+* The two mutation tests stop before the violation of the safety property
+  itself ({chapter Models}[chapter 4]).
+
+# What is trusted besides the kernel
+
+* *Lean's kernel* and the three standard axioms.
+* *Veil's translation* of a model's text into a transition system
+  ({chapter Argument}[chapter 1], item 5). The solver, and the machinery
+  that turns its answers into proofs, are not trusted: what they produce
+  is checked.
+* *The locality script* is a syntactic check and trusts the naming of the
+  rows: that a row called `local_x i` is state of `i`.
+* *The label map of the paper*, {src}`docs/paper-labels.tsv`, was read
+  from the PDF. A wrong entry would make a citation in the documentation
+  point to the wrong place. It would not affect a theorem.
+
+# Findings about the paper
+
+None of these has been reported to the authors yet.
+
+*P1. Same-instant order.* Nothing in the paper orders a message delivered
+at an instant against a rule that time reaching that instant triggers. The
+proofs of {cite}`lem:qv:censorship` and {cite}`lem:qv:acc-half` need the
+delivery first: a chunk delivered at exactly `D`, votes delivered at
+exactly `D + Δ`. As written, by our reading, each lemma has a counter-run
+in the paper's model. The counter-runs are described in prose
+({src}`docs/dev/DesignReview1.md`; the one for {cite}`lem:qv:censorship`
+also in {src}`docs/dev/AuditQChorus.md`) and are not formalized. The
+development adds the premise `QChorus.LInstant`. A fix in the
+paper would be a convention: a validator handles the messages delivered at
+an instant before the rules that time reaching that instant triggers.
+
+*P2. "The first set `S` obtained"* ({cite}`ln:qv:clean`) does not say
+first in which order, and the choice is not in the list of persistent
+variables. No proof depends on which clean set is chosen.
+
+*P3. The halting bound.* The prose under "On halting" gives
+`max(T, H, GST) + 2Δ` and cites {cite}`lem:qv:eventualhalting`, which
+states `max(T, GST) + Δ`. The prose bound follows from the lemma with
+{cite}`clm:qv:halting`; both are proven
+({decl}`System.halting_by`, {decl}`System.halting_bound`).
+
+*P4. The two-delay decision* of the leaderless view needs that no correct
+validator stops before it sends its `Vote2`. The proof of
+{cite}`lem:qv:acc-f` covers this by a case split; the prose statement in
+{cite}`sec:fallback-implementation`, "The leaderless view", does not
+mention it.
+
+*P5. Clocks.* {cite}`sec:model` assumes synchronized clocks;
+{cite}`sec:coda:description` says that Coda's proofs allow arbitrary drift
+before GST. The Quantum Chorus model follows the first, Coda's timer
+premise the second. The two differ only before GST, and no result about a
+timely slot is affected.
+
+The open question to the authors is P1: is the same-instant order what
+they intend?

@@ -1,0 +1,44 @@
+/* Guide theme: a small override of Verso's custom properties, appended to
+ * Verso's variables file by scripts/guide.sh.
+ *
+ * Verso's defaults render everything in black, including Lean code. This adds
+ * enough colour to make the lexical highlighting of quoted source do its job,
+ * and nothing else: three hues plus grey, on code, links and headings. */
+
+:root {
+    --verso-text-color: #1c1e21;
+    --verso-structure-color: #10131a;
+
+    --verso-code-color: #24292f;
+    --verso-code-keyword-color: #6f42c1;
+    --verso-code-keyword-weight: 600;
+    --verso-code-const-color: #0550ae;
+    --verso-code-var-color: #57606a;
+
+    --verso-selected-color: #dbeafe;
+}
+
+a { color: #0b57d0; }
+a:hover { text-decoration: underline; }
+
+/* Long statements are the main readability risk: let code blocks scroll
+ * rather than wrap mid-binder. */
+pre, code { font-size: 0.93em; }
+pre { overflow-x: auto; }
+
+/* Comments in quoted source, set back from the code. */
+.hl.lean .comment { color: #57606a; }
+.hl.lean .doc-comment { color: #3a6d99; }
+
+/* Plain (non-elaborated) code blocks: visibly not Lean. */
+pre:not([class*="hl"]) {
+    background: #f6f8fa;
+    border-left: 3px solid #d0d7de;
+    padding: 0.7rem 0.9rem;
+    border-radius: 3px;
+}
+
+/* A paper citation: the label is the tooltip. */
+.qg-cite { border-bottom: 1px dotted #8c959f; }
+
+/* No dark palette: Verso v4.32 does not switch the page background. */
