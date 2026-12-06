@@ -282,7 +282,7 @@ different roots, or (2) a `Chunk` message signed by `p_j` together with at
 least `⌊f/2⌋ + 1` `Vote` messages, from different validators, whose entry for
 `p_j` is negative."
 
-At `n = 3f+1` validators with the quorum predicates counts, at most `⌊f/2⌋`
+At `n = 3f+1` validators with the quorum predicates as counts, at most `⌊f/2⌋`
 of them Byzantine, and the deadlines `D + Δ`, `D + 2Δ`: in every timed run
 of the composed system in which the slot is timely, if some correct
 validator has not finalized by `D + 2Δ`, then for some proposer `p` correct

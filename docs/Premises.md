@@ -90,6 +90,14 @@ need it, so it shows in the statement.
 | the fallback consensus accepts its inputs | `QChorus.FbAcceptsInputs` | Quantum Chorus gives its input and its stop through the fallback's own transitions | proven for Coda: `Coda.input_enabled`, `Coda.stop_enabled'` |
 | for Lemma 7 (`lem:qv:acc-half`) only: thresholds are counts at `n = 3f+1`, and at most `⌊f/2⌋` validators are Byzantine | `QuantumCadence.QuorumCounts nset f` ([QuorumCounts.lean](../QuantumCadence/QuorumCounts.lean)), `QChorus.FewFaults f` | the lemma counts votes | the lemma's own hypothesis, at the paper's `n = 3f+1`; both hold together at the concrete quorum system with `⌊f/2⌋` Byzantine validators ([QChorus/ConcreteQuorum.lean](../QuantumCadence/QChorus/ConcreteQuorum.lean)) |
 
+At the paper's own quorum system (validators `Fin n` with `3f+1 ≤ n`, at
+most `f` of them Byzantine, views numbered by `ℕ`) the first, second and
+fifth rows are proven and the quorum classes are instantiated:
+[System/PaperSetting.lean](../QuantumCadence/System/PaperSetting.lean)
+restates every end theorem of the composed system there, and of this table
+only `0 < Δ`, finitely many proposers, the deadlines and the counts of
+Lemma 7 (`lem:qv:acc-half`) remain in those statements.
+
 ## 3. The seam between Quantum Chorus and its fallback consensus
 
 Quantum Chorus's timed results that involve the fallback consensus (Lemma 4
