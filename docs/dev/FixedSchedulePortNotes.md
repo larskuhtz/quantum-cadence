@@ -3,9 +3,15 @@
 Working notes of the session that started the port (2026-12-07). Not part of
 the audit surface. They record what was read, what was found and the design
 decisions proposed, so that a later session does not repeat the survey.
-Nothing here is implemented or proven yet; the specification
-(`docs/FixedSchedule.md` of this repository) is still to be written from §3
-to §6 below.
+Nothing here is implemented or proven yet.
+
+**Superseded by [../FixedSchedule.md](../FixedSchedule.md)**, the
+specification of the change and the authority for every stage. §3 to §6
+below are the proposals it started from; where the two differ, the
+specification holds. It differs in: the delivery premise (its §5.1), the
+totality constant and `Λ` (its §3 and §4.2), the fallback-latency constant,
+which needs a premise these notes do not name (its §6), and the stage
+contents (its §9). §1, §2 and §7 below are not repeated there.
 
 ## 1. Sources
 
