@@ -6,12 +6,9 @@ of §2.2 and the state properties of §3.1 in
 [QChorus.lean](../../QuantumCadence/QChorus.lean), and the files that
 follow the model.
 
-**The stage is not finished.** Lemma 3 (`lem:qv:censorship`),
-`QChorus.proposal_inclusion`, does not keep its statement over the model
-with `decline` (§3 below). By the rule of the specification the stage
-stopped there; the build is green except for
-[QChorus/Inclusion.lean](../../QuantumCadence/QChorus/Inclusion.lean) and
-the files that import it.
+Lemma 3 (`lem:qv:censorship`), `QChorus.proposal_inclusion`, does not keep
+its statement over the model with `decline` (§3 below); it gains `0 < Δ`
+(finding F-C2-1, §3a).
 
 ## 1. The model
 
@@ -95,6 +92,17 @@ It would add `0 < Δ` to `ProposalInclusionClaim`,
 `QChorus.proposal_inclusion`, `System.proposal_inclusion` and
 `System.PaperSetting.proposal_inclusion`, as every sibling claim has it.
 That is a change of statement, so it was not made.
+
+## 3a. Findings
+
+* **F-C2-1: Lemma 3 needs `0 < Δ`** (§3 above). Decided by the
+  orchestrator: the hypothesis is added, as every sibling claim has it and
+  the paper's `Δ` is a positive delay bound; a strict guard `t_dead < now`
+  on `decline` was the alternative and is not taken. Recorded in
+  [FixedSchedule.md](../FixedSchedule.md) §2.2 and §3. The four statements
+  that change: `QChorus.ProposalInclusionClaim` (and so
+  `QChorus.proposal_inclusion`), `System.proposal_inclusion` and
+  `System.PaperSetting.proposal_inclusion`, each gaining `0 < Δ`.
 
 ## 4. Other changes of statement, all internal or forced by the guard table
 
