@@ -131,6 +131,16 @@ sense: `runG` is its labelling. -/
 theorem runG_contract_boundedAdmissible : TimedBoundedAdmissible 1 2 trG :=
   ⟨runG, fun _ => rfl, fun _ => rfl, rfl, runG_boundedAdmissible⟩
 
+/-- **The unlabelled run is admissible for the bound of Coda's instance of
+the contract**, `Coda.fallbackConsensusTemporal` at this configuration and
+the rotation window `2`, whose latency constant is `23`. -/
+theorem runG_instance_boundedAdmissible :
+    (Coda.fallbackConsensusTemporal theory delta_pos entryVectorsAreMetaBlocks
+      viewsHaveSuccessors 2).BoundedAdmissible trG ∧
+    (Coda.fallbackConsensusTemporal theory delta_pos entryVectorsAreMetaBlocks
+      viewsHaveSuccessors 2).ℓ = 23 :=
+  ⟨runG_contract_boundedAdmissible, rfl⟩
+
 end Coda.LatencyWitness
 
 /-! ## The pinned trust base -/
@@ -158,3 +168,9 @@ info: 'Coda.LatencyWitness.runG_contract_boundedAdmissible' depends on axioms: [
 -/
 #guard_msgs in
 #print axioms Coda.LatencyWitness.runG_contract_boundedAdmissible
+
+/--
+info: 'Coda.LatencyWitness.runG_instance_boundedAdmissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.LatencyWitness.runG_instance_boundedAdmissible

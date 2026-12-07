@@ -561,6 +561,19 @@ theorem run_slot_halting (i : Fin 4) : HaltedBy run i 29 :=
     run_delivery run_eager run_clock (run_fbBoundedAdmissible _) (run_sync 0) 0
     (fun j _ => (participates_by j).activeBy) i (correct i)
 
+/-- **Bounded halting over the contract, applied** with Coda's instance of the
+contract's temporal level at the rotation window `k = 2`, whose latency
+constant is `23` and whose field `bounded_decision` stands in for the
+hypothesis: every validator has halted by `27`. -/
+theorem run_bounded_halting_temporal (i : Fin 4) : HaltedBy run i 27 := by
+  obtain ⟨hq⟩ := (correctQuorumExists_iff_honestQuorum Witness.nsetW).mp Witness.cqe
+  exact QChorus.bounded_halting_temporal thD 1
+    (Coda.fallbackConsensusTemporal (codaTheory cfgD) one_pos (entryVectorsAreMetaBlocks cfgD)
+      (Coda.viewsHaveSuccessors_of_enum (e := natViewOrderEnum)) 2)
+    one_pos (Nat.zero_le _) inferInstance Witness.cqe (System.vectorsExist cfgD)
+    (System.fbAcceptsInputs cfgD) sconfigD run run_delivery run_eager run_clock
+    (run_fbBoundedAdmissible _) 0 (fun j _ => participates_by j) i (correct i)
+
 end DeclineParticipate
 
 end QChorus.WitnessBounded
@@ -602,3 +615,11 @@ info: 'QChorus.WitnessBounded.DeclineParticipate.run_slot_halting' depends on ax
 -/
 #guard_msgs in
 #print axioms QChorus.WitnessBounded.DeclineParticipate.run_slot_halting
+
+/--
+info: 'QChorus.WitnessBounded.DeclineParticipate.run_bounded_halting_temporal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessBounded.DeclineParticipate.run_bounded_halting_temporal

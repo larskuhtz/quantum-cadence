@@ -854,12 +854,13 @@ theorem run_timedAdmissible : TimedAdmissible 1 trW :=
   ⟨run, fun _ => rfl, fun _ => rfl, rfl, run_admissible⟩
 
 /-- **The unlabelled run is admissible for the contract**
-`Coda.fallbackConsensusTemporal` at this configuration. -/
-theorem run_contract_admissible :
+`Coda.fallbackConsensusTemporal` at this configuration, at every rotation
+window `k`. -/
+theorem run_contract_admissible (k : Nat) :
     (Coda.fallbackConsensusTemporal theory delta_pos entryVectorsAreMetaBlocks
-      viewsHaveSuccessors).Admissible trW :=
+      viewsHaveSuccessors k).Admissible trW :=
   (Coda.fallbackConsensusTemporal_admissible_iff theory delta_pos entryVectorsAreMetaBlocks
-    viewsHaveSuccessors trW).mpr run_timedAdmissible
+    viewsHaveSuccessors k trW).mpr run_timedAdmissible
 
 /-- **`Coda.eventual_termination_timed` applies to the unlabelled run.** -/
 theorem run_eventual_termination_timed :

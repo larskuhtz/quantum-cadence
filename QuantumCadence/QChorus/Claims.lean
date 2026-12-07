@@ -22,6 +22,7 @@ when a theorem proves it.
 | `SlotTotalityClaim` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.2 |
 | `BoundedHaltingClaim` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.3 |
 | `SlotHaltingClaim` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.3 |
+| `BoundedHaltingTemporalClaim`, `SlotHaltingTemporalClaim` | the same, over the contract's latency constant |
 | `AccountabilityHalfClaim` | Lemma 7 (`lem:qv:acc-half`) |
 | `AccountabilityFClaim` | Lemma 8 (`lem:qv:acc-f`) |
 | `EagerFiresOnceClaim` | none: what (L-eager) needs of the model |
@@ -407,6 +408,39 @@ def SlotHaltingClaim (th : QTheory) (Δ : time)
     ∀ t, (∀ i, Correct i → ActiveBy r i t) →
       ∀ i, Correct i →
         HaltedBy r i (max (max t r.gst) th.t_dead + 2 • Δ + d + (4 • Δ + ℓ))
+
+/-- **Bounded halting, over the contract** — `BoundedHaltingClaim` for a
+fallback consensus that meets the temporal level of the contract `T`
+([Interfaces.lean](../Interfaces.lean)): its latency constant `T.ℓ`, its
+runs admissible for the bound `T.BoundedAdmissible`, and its bounded
+decision, a field of `T`, in place of the hypothesis. If every correct
+validator participates by `t`, every correct validator has halted by
+`max(t, GST, D) + 4Δ + ℓ_fb`. Premises: those of `BoundedHaltingClaim`,
+with `0 ≤ ℓ_fb`. -/
+def BoundedHaltingTemporalClaim (th : QTheory) (Δ : time)
+    (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
+    Prop :=
+  0 < Δ → 0 ≤ T.ℓ → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
+  FbAcceptsInputs (fb := fb) → SConfig th Δ →
+  ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbBoundedAdmissible T.BoundedAdmissible r →
+    ∀ t, (∀ i, Correct i → ParticipatesBy r i t) →
+      ∀ i, Correct i → HaltedBy r i (max (max t r.gst) th.t_dead + (4 • Δ + T.ℓ))
+
+/-- **Slot halting, over the contract** — `SlotHaltingClaim` for a fallback
+consensus that meets the temporal level of the contract `T`, as
+`BoundedHaltingTemporalClaim`: under synchronized participation at
+tolerance `d`, if every correct validator is active by `t`, every correct
+validator has halted by `max(t, GST, D) + 2Δ + d + 4Δ + ℓ_fb`. -/
+def SlotHaltingTemporalClaim (th : QTheory) (Δ : time)
+    (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ)
+    (d : time) : Prop :=
+  0 < Δ → 0 ≤ T.ℓ → 0 ≤ d → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
+  FbAcceptsInputs (fb := fb) → SConfig th Δ →
+  ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbBoundedAdmissible T.BoundedAdmissible r →
+    SyncParticipationWithin d r →
+    ∀ t, (∀ i, Correct i → ActiveBy r i t) →
+      ∀ i, Correct i →
+        HaltedBy r i (max (max t r.gst) th.t_dead + 2 • Δ + d + (4 • Δ + T.ℓ))
 
 /-! ## Accountability -/
 

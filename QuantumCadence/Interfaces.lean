@@ -20,10 +20,11 @@ which implements it. The design of the classes is
   obligation) for reachable states. Every field is first-order, because a
   Veil model consumes this class as a constraint (`instantiate`), and Veil
   hands every field to the solver.
-* **`FallbackConsensusTemporal`** — the two timed properties (termination,
-  and the two-delay decision of the leaderless view), stated over timed
-  runs ([Run.lean](Run.lean)) of exactly the transition system the fragment
-  fixes. This level is consumed in plain Lean only.
+* **`FallbackConsensusTemporal`** — the timed properties (termination,
+  the two-delay decision of the leaderless view, and the decision within the
+  latency constant `ℓ` in the runs admissible for the bound), stated over
+  timed runs ([Run.lean](Run.lean)) of exactly the transition system the
+  fragment fixes. This level is consumed in plain Lean only.
 * **`FallbackConsensus`** — both together. An instance is built only by
   `fallbackConsensus_of_temporal`, as `{ safetyInstance, temporalInstance
   with }`, and `fallbackConsensus_of_temporal_toSafety` says that it hands
@@ -228,6 +229,22 @@ class FallbackConsensusTemporal (party proposer entry mb state time : Type)
     (∀ p, ¬ byz p → ∀ n, TotalOrder.le (r.clk n) (t + Δ) → ¬ S.stopped (r.at' n) p) →
     ∀ p, ¬ byz p →
       r.byTime (t + Δ + Δ) (fun st => (∃ y, S.decided st p y) ∨ S.stopped st p)
+
+  /-- **The latency constant** `ℓ_fb` ([FixedSchedule.md](../docs/FixedSchedule.md)
+      §6): the bound on the decision after the last input. -/
+  ℓ : time
+  /-- The runs under which the bound is promised: admissible runs with what
+      the bound needs beyond `Admissible` (for Coda: a named rotation window
+      and (T-bounded)). A predicate of its own, so that `termination` and
+      `unanimous_fast` keep `Admissible`. -/
+  BoundedAdmissible : TimedRun state time S.init S.trans → Prop
+  /-- A run admissible for the bound is admissible. -/
+  boundedAdmissible_admissible : ∀ r, BoundedAdmissible r → Admissible r
+  /-- **Bounded decision** — in a run admissible for the bound, if every
+      correct party has input by `t ≥ GST` and none has stopped by `t + ℓ`,
+      every correct party has decided by `t + ℓ`
+      (`FallbackConsensusSafety.BoundedDecision`). -/
+  bounded_decision : S.BoundedDecision BoundedAdmissible ℓ
 
 /-- **The fallback consensus in full**: a safety fragment together with a
 temporal level about it. -/

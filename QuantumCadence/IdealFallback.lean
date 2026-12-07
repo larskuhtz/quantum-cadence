@@ -27,9 +27,11 @@ which the primitive gives up on a proposer.
 **The temporal level** is ideal in the same sense: its admissible runs are,
 by definition,
 those in which the two timed properties hold whenever their antecedents do,
-so the two fields are immediate. That the definition is not vacuous is
-`IdealFallback.admissible_exists`: every initial state starts an admissible
-run (the idle run). It shows that the temporal fields are consistent with
+and its runs admissible for the bound, at any latency constant `ℓ`, those
+admissible runs in which the bounded decision holds whenever its antecedents
+do, so the fields are immediate. That the definitions are not vacuous is
+`IdealFallback.admissible_exists` and `IdealFallback.boundedAdmissible_exists`:
+every initial state starts such a run (the idle run). It shows that the temporal fields are consistent with
 the fragment, and nothing more. -/
 
 namespace QuantumCadence.IdealFallback
@@ -245,21 +247,41 @@ def Admissible (r : TimedRun (State P M) time Init (Trans byz)) : Prop :=
     ∀ p, ¬ byz p →
       r.byTime (t + Δ + Δ) (fun st => (∃ y, Decided st p y) ∨ Stopped st p))
 
+/-- **The witness's runs admissible for the bound** at a latency `ℓ`: the
+admissible runs in which the bounded decision holds whenever its
+antecedents do. -/
+def BoundedAdmissible (ℓ : time) (r : TimedRun (State P M) time Init (Trans byz)) : Prop :=
+  Admissible byz Δ r ∧
+  (∀ t : time, TotalOrder.le r.gst t →
+    (∀ p, ¬ byz p → r.byTime t (fun st => ∃ x, HasInput st p x)) →
+    (∀ p, ¬ byz p → ∀ n, TotalOrder.le (r.clk n) (t + ℓ) → ¬ Stopped (r.at' n) p) →
+    ∀ p, ¬ byz p → r.byTime (t + ℓ) (fun st => ∃ y, Decided st p y))
+
 /-- **The ideal fallback consensus ⊨ `FallbackConsensusTemporal`**, at any
-delay bound `Δ`. -/
+delay bound `Δ` and any latency constant `ℓ`. -/
 @[implicit_reducible]
-def idealTemporal :
+def idealTemporal (ℓ : time) :
     @FallbackConsensusTemporal P J E M (State P M) time _ _ byz Δ
       (idealSafety byz ent allsafe) :=
   letI : FallbackConsensusSafety P J E M (State P M) byz := idealSafety byz ent allsafe
   { Admissible := Admissible byz Δ,
     termination := fun _ hadm hin hstop => hadm.1 hin hstop,
-    unanimous_fast := fun _ hadm x t hgst hin hnot hstop => hadm.2 x t hgst hin hnot hstop }
+    unanimous_fast := fun _ hadm x t hgst hin hnot hstop => hadm.2 x t hgst hin hnot hstop,
+    ℓ := ℓ,
+    BoundedAdmissible := BoundedAdmissible byz Δ ℓ,
+    boundedAdmissible_admissible := fun _ h => h.1,
+    bounded_decision := fun _ hadm t hgst hin hstop => hadm.2 t hgst hin hstop }
 
 /-- The full contract at the witness, by the join. -/
 @[implicit_reducible]
-def idealFull : FallbackConsensus P J E M (State P M) time byz Δ :=
-  fallbackConsensus_of_temporal (idealSafety byz ent allsafe) (idealTemporal byz ent allsafe Δ)
+def idealFull (ℓ : time) : FallbackConsensus P J E M (State P M) time byz Δ :=
+  fallbackConsensus_of_temporal (idealSafety byz ent allsafe) (idealTemporal byz ent allsafe Δ ℓ)
+
+/-- The full contract at the witness hands back exactly its safety
+fragment. -/
+theorem idealFull_toSafety (ℓ : time) :
+    (idealFull byz ent allsafe Δ ℓ).toFallbackConsensusSafety = idealSafety byz ent allsafe :=
+  rfl
 
 variable [IsOrderedAddMonoid time] [Archimedean time]
 
@@ -282,6 +304,29 @@ theorem admissible_exists (hΔ : 0 < Δ) (st : State P M) (hi : Init st) :
     exact absurd hx (by simp [HasInput, hi.1])
   · intro x t _ hin _ _ p hp
     obtain ⟨n, -, hx⟩ := hin p hp
+    exact absurd hx (by simp [HasInput, hi.1])
+
+/-- **The runs admissible for the bound are not vacuous**: likewise, at every
+latency `ℓ`, every initial state starts one, the idle run, in which nobody
+inputs. -/
+theorem boundedAdmissible_exists (hΔ : 0 < Δ) (ℓ : time) (st : State P M) (hi : Init st) :
+    ∃ r : TimedRun (State P M) time Init (Trans byz),
+      BoundedAdmissible byz Δ ℓ r ∧ r.at' 0 = st := by
+  refine ⟨{ at' := fun _ => st
+            starts := hi
+            steps := fun _ => trans_refl st
+            clk := fun n => n • Δ
+            clock_mono := fun n => nsmul_le_nsmul_left hΔ.le (Nat.le_succ n)
+            clock_unbounded := fun t => Archimedean.arch t hΔ
+            gst := 0 }, ⟨⟨?_, ?_⟩, ?_⟩, rfl⟩
+  · intro hin _ p hp
+    obtain ⟨n, x, hx⟩ := hin p hp
+    exact absurd hx (by simp [HasInput, hi.1])
+  · intro x t _ hin _ _ p hp
+    obtain ⟨n, -, hx⟩ := hin p hp
+    exact absurd hx (by simp [HasInput, hi.1])
+  · intro t _ hin _ p hp
+    obtain ⟨n, -, x, hx⟩ := hin p hp
     exact absurd hx (by simp [HasInput, hi.1])
 
 end Temporal
@@ -307,3 +352,9 @@ info: 'QuantumCadence.IdealFallback.admissible_exists' depends on axioms: [prope
 -/
 #guard_msgs in
 #print axioms QuantumCadence.IdealFallback.admissible_exists
+
+/--
+info: 'QuantumCadence.IdealFallback.boundedAdmissible_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QuantumCadence.IdealFallback.boundedAdmissible_exists

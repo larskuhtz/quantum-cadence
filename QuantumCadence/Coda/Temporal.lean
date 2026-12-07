@@ -1,6 +1,7 @@
 import QuantumCadence.Coda.Compose
 import QuantumCadence.Coda.Termination
 import QuantumCadence.Coda.UnanimousFast
+import QuantumCadence.Coda.Latency
 
 /-! # Coda.Temporal — Coda meets the whole fallback-consensus contract
 
@@ -31,10 +32,17 @@ Coda.
   supplies. That theorem is stated over labelled runs; here it is read on
   the contract's runs through the labelling `TimedAdmissible` provides,
   which has the same states, clock and GST.
+* **`ℓ`** is `(9k + 5)Δ`, **`BoundedAdmissible`** is
+  `TimedBoundedAdmissible Δ k` ([Schedule.lean](Schedule.lean)):
+  admissible, with the rotation window `k` named and (T-bounded); the law
+  `boundedAdmissible_admissible` is `Coda.timedBoundedAdmissible_admissible`,
+  and **`bounded_decision`** is `Coda.bounded_decision_timed`
+  ([Latency.lean](Latency.lean)). The window `k` is a parameter of the
+  instance: the constant contains it.
 
 ## What the instance rests on
 
-Exactly the hypotheses of those two theorems, and nothing else:
+Exactly the hypotheses of those theorems, and nothing else:
 
 * finitely many validators (`Fintype node`) and proposers
   (`Fintype proposer`);
@@ -121,8 +129,13 @@ fragment `Coda.fallbackConsensusSafety th`.
 * **The two-delay decision** — unanimous inputs at one time `t ≥ GST`, no
   stop by `t + Δ`: every correct validator decided or stopped by `t + 2Δ` —
   is `unanimous_fast_timed`.
+* **The latency constant** is `ℓ = (9k + 5)Δ` at the rotation window `k`;
+  the runs admissible for the bound are `TimedBoundedAdmissible Δ k`, which
+  are admissible (`timedBoundedAdmissible_admissible`); **bounded
+  decision** — inputs by `t ≥ GST`, no stop by `t + ℓ`: every correct
+  validator decided by `t + ℓ` — is `bounded_decision_timed`.
 
-The hypotheses are those two theorems' and no others: finitely many
+The hypotheses are those theorems' and no others: finitely many
 validators and proposers, the honest-quorum class, an ordered cancellative
 time with `0 < Δ`, every entry vector a meta-block (`hmb`), and every view
 with an immediate successor (`hsucc`). -/
@@ -130,7 +143,7 @@ with an immediate successor (`hsucc`). -/
 noncomputable def fallbackConsensusTemporal [Fintype node] [Fintype proposer]
     [ByzNodeSetHonestQuorum node nodeset nset] [IsOrderedCancelAddMonoid time]
     (th : Coda.Theory node nodeset proposer entry mb view) {Δ : time} (hΔ : 0 < Δ)
-    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) :
+    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) (k : Nat) :
     @FallbackConsensusTemporal node proposer entry mb
       (ModelState node nodeset proposer entry mb view) time _ _ (fun n => nset.is_byz n) Δ
       (fallbackConsensusSafety th) :=
@@ -141,7 +154,12 @@ noncomputable def fallbackConsensusTemporal [Fintype node] [Fintype proposer]
     termination := fun tr adm hin hnostop =>
       eventual_termination_timed hΔ hmb hsucc tr adm hin hnostop
     unanimous_fast := fun tr adm x t hgst hin hnoearly hnostop =>
-      unanimous_fast_timed hΔ th tr adm x t hgst hin hnoearly hnostop }
+      unanimous_fast_timed hΔ th tr adm x t hgst hin hnoearly hnostop
+    ℓ := (9 * k + 5) • Δ
+    BoundedAdmissible := TimedBoundedAdmissible Δ k
+    boundedAdmissible_admissible := timedBoundedAdmissible_admissible
+    bounded_decision := fun tr adm t hgst hin hnostop =>
+      bounded_decision_timed hΔ hmb hsucc k tr adm t hgst hin hnostop }
 
 /-- **What the admissible runs of Coda's timed level are**: exactly the
 runs with a labelling that meets Coda's timing premises,
@@ -149,10 +167,25 @@ runs with a labelling that meets Coda's timing premises,
 theorem fallbackConsensusTemporal_admissible_iff [Fintype node] [Fintype proposer]
     [ByzNodeSetHonestQuorum node nodeset nset] [IsOrderedCancelAddMonoid time]
     (th : Coda.Theory node nodeset proposer entry mb view) {Δ : time} (hΔ : 0 < Δ)
-    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view)
+    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) (k : Nat)
     (tr : TimedCodaRun th time) :
-    (fallbackConsensusTemporal th hΔ hmb hsucc).Admissible tr ↔ TimedAdmissible Δ tr :=
+    (fallbackConsensusTemporal th hΔ hmb hsucc k).Admissible tr ↔ TimedAdmissible Δ tr :=
   Iff.rfl
+
+/-- **Coda's latency constant, and the runs it is promised in**: at the
+rotation window `k`, `ℓ = (9k + 5)Δ`, and the runs admissible for the bound
+are exactly the runs with a labelling that meets Coda's timing premises,
+(L-rotation) at `k` and (T-bounded), `TimedBoundedAdmissible Δ k`
+([Schedule.lean](Schedule.lean)). -/
+theorem fallbackConsensusTemporal_bound [Fintype node] [Fintype proposer]
+    [ByzNodeSetHonestQuorum node nodeset nset] [IsOrderedCancelAddMonoid time]
+    (th : Coda.Theory node nodeset proposer entry mb view) {Δ : time} (hΔ : 0 < Δ)
+    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) (k : Nat) :
+    (fallbackConsensusTemporal th hΔ hmb hsucc k).ℓ = (9 * k + 5) • Δ ∧
+      ∀ tr : TimedCodaRun th time,
+        (fallbackConsensusTemporal th hΔ hmb hsucc k).BoundedAdmissible tr ↔
+          TimedBoundedAdmissible Δ k tr :=
+  ⟨rfl, fun _ => Iff.rfl⟩
 
 /-- **`Coda ⊨ FallbackConsensus`** — Coda meets the full fallback-consensus
 contract, at the delay bound `Δ`, under the hypotheses of
@@ -163,19 +196,19 @@ level, `{ safetyInstance, temporalInstance with }`. -/
 noncomputable def fallbackConsensusFull [Fintype node] [Fintype proposer]
     [ByzNodeSetHonestQuorum node nodeset nset] [IsOrderedCancelAddMonoid time]
     (th : Coda.Theory node nodeset proposer entry mb view) {Δ : time} (hΔ : 0 < Δ)
-    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) :
+    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) (k : Nat) :
     FallbackConsensus node proposer entry mb
       (ModelState node nodeset proposer entry mb view) time (fun n => nset.is_byz n) Δ :=
   fallbackConsensus_of_temporal (fallbackConsensusSafety th)
-    (fallbackConsensusTemporal th hΔ hmb hsucc)
+    (fallbackConsensusTemporal th hΔ hmb hsucc k)
 
 /-- **The full instance hands back exactly the proven safety fragment**:
 its state-level part is `Coda.fallbackConsensusSafety th`, by definition. -/
 theorem fallbackConsensusFull_toSafety [Fintype node] [Fintype proposer]
     [ByzNodeSetHonestQuorum node nodeset nset] [IsOrderedCancelAddMonoid time]
     (th : Coda.Theory node nodeset proposer entry mb view) {Δ : time} (hΔ : 0 < Δ)
-    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) :
-    (fallbackConsensusFull th hΔ hmb hsucc).toFallbackConsensusSafety =
+    (hmb : EntryVectorsAreMetaBlocks th) (hsucc : ViewsHaveSuccessors view) (k : Nat) :
+    (fallbackConsensusFull th hΔ hmb hsucc k).toFallbackConsensusSafety =
       fallbackConsensusSafety th :=
   rfl
 
@@ -199,3 +232,9 @@ info: 'Coda.fallbackConsensusFull' depends on axioms: [propext, Classical.choice
 -/
 #guard_msgs in
 #print axioms Coda.fallbackConsensusFull
+
+/--
+info: 'Coda.fallbackConsensusTemporal_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.fallbackConsensusTemporal_bound

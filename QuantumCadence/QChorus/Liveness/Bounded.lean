@@ -269,6 +269,26 @@ theorem slot_halting
     SlotHaltingClaim th Δ Adm ℓ d :=
   Liveness.slot_halting_of
 
+/-- **Bounded halting, over the contract**: `bounded_halting` at the
+temporal level `T` of the contract, its field `bounded_decision` for the
+hypothesis. -/
+theorem bounded_halting_temporal
+    (th : QChorus.Theory node nodeset proposer val vvec pvec fmb entry mb time fbstate) (Δ : time)
+    (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
+    BoundedHaltingTemporalClaim th Δ T :=
+  fun hpos hℓ hfin hcq hv hacc hcfg =>
+    bounded_halting th Δ T.BoundedAdmissible T.ℓ hpos hℓ hfin hcq hv hacc hcfg T.bounded_decision
+
+/-- **Slot halting, over the contract**: `slot_halting` at the temporal
+level `T` of the contract, its field `bounded_decision` for the
+hypothesis. -/
+theorem slot_halting_temporal
+    (th : QChorus.Theory node nodeset proposer val vvec pvec fmb entry mb time fbstate) (Δ : time)
+    (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ)
+    (d : time) : SlotHaltingTemporalClaim th Δ T d :=
+  fun hpos hℓ hd hfin hcq hv hacc hcfg =>
+    slot_halting th Δ T.BoundedAdmissible T.ℓ d hpos hℓ hd hfin hcq hv hacc hcfg T.bounded_decision
+
 end Results
 
 end QChorus
@@ -292,3 +312,15 @@ info: 'QChorus.slot_halting' depends on axioms: [propext, Classical.choice, Quot
 -/
 #guard_msgs in
 #print axioms QChorus.slot_halting
+
+/--
+info: 'QChorus.bounded_halting_temporal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.bounded_halting_temporal
+
+/--
+info: 'QChorus.slot_halting_temporal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slot_halting_temporal
