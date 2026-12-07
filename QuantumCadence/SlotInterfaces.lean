@@ -40,7 +40,53 @@ is skipped: a correct validator opens every slot, in slot order.
   (`init_opened`, `init_completed`).
 
 `Gate.orchestratorSafety` ([Gate/Compose.lean](Gate/Compose.lean)) proves
-every field for the gate. -/
+every field for the gate.
+
+## Obligations of `OrchestratorTemporal`
+
+Over timed runs ([Run.lean](Run.lean)) of the transition system the fragment
+fixes; consumed in plain Lean only.
+
+* **`totality`** — if a correct validator opens `s`, every correct validator
+  eventually opens `s`; in rely form (below);
+* **`boundedness`, `bound`** — `B`-Boundedness: an opened slot of a correct
+  validator that is not completed has fewer than `B` opened slots above it;
+* **`recovery`, `recovery_time`** — every slot whose starting time is at
+  least `R` after GST is opened by every correct validator by its starting
+  time; in rely form;
+* **`OrchestratorWithTotality`** — the bounded form of totality: an opening
+  at `t` reaches every correct validator by `max(t, GST) + d_tot`. A
+  strengthening, one level up.
+
+`Gate.gateTemporal` and `Gate.gateWithTotality`
+([Gate/Temporal.lean](Gate/Temporal.lean)) prove them for the gate, and
+`Gate.gateFull` is the full contract, built only by
+`orchestrator_of_temporal`.
+
+## The caller's two conditions
+
+Totality and Recovery do not hold of an orchestrator alone: under a caller
+that never completes a slot, the gate opens the first `B` slots and no
+other. They hold under two conditions on the caller, each stated over the
+fragment's own observables and each conditional on the openings:
+
+* **(R-tot)** `CallerTotality` — for every slot whose openings are
+  synchronized within `d`, the completions are synchronized within `d` too.
+  Within Quantum Cadence a validator completes a slot when it halts in it
+  (Section 6 (`sec:conductor`), "Completion at halting"), and halting is
+  total: "if every correct validator starts participating by time `T`,
+  every correct validator halts by time `max(T, H, GST) + 2Δ`, where `H` is
+  the time at which the first correct validator halts" (ibid., from
+  Claim 2 (`clm:qv:halting`) and Lemma 5 (`lem:qv:eventualhalting`)).
+* **(R-fin)** `CallerFinalization` — for every slot `s` whose openings are
+  synchronized within `d`, a correct validator that has opened `s` at clock
+  `c` has completed it by `max(c, T_s + Λ)`, where
+  `T_s = max(GST, start(s) + Δ)`: the caller brings every slot to its end
+  by `T_s + Λ` whether or not the validator has opened it, and completes it
+  once it is opened. `Λ` is a parameter of the condition.
+
+They are the antecedents of `totality` and `recovery`. `Admissible` stays
+the implementation's own timing model and says nothing about the caller. -/
 
 /-- **The state-level fragment of the orchestrator.** `open(s)` is an output
 (`opened`), `complete(s)` an input (`complete`, with its record
@@ -118,4 +164,172 @@ theorem open_prefix_agreement (S : @OrchestratorSafety validator slot state time
 
 end
 
+section
+variable {time : Type} [TotalOrder time]
+
+/-- `u` is the later of `a` and `b`: the least time at or after both. Over a
+linear order it is `max a b` (`OrchestratorSafety.isLater_iff`,
+[Gate/Schedule.lean](Gate/Schedule.lean)). -/
+def IsLater (a b u : time) : Prop :=
+  TotalOrder.le a u ∧ TotalOrder.le b u ∧
+    ∀ u', TotalOrder.le a u' → TotalOrder.le b u' → TotalOrder.le u u'
+
+end
+
+section
+variable {validator slot state time : Type} {ord : TotalOrder slot} [tord : TotalOrder time]
+  [Add time] {byz : validator → Prop}
+
+/-- **Openings of `s` synchronized within `d`**: once a correct validator
+has opened `s`, at index `n`, every correct validator opens `s` by
+`max(clk n, GST) + d`. -/
+def OpeningsSyncWithin (S : @OrchestratorSafety validator slot state time ord tord byz)
+    (r : TimedRun state time S.init S.trans) (s : slot) (d : time) : Prop :=
+  ∀ n i, ¬ byz i → S.opened (r.at' n) i s →
+    ∀ j, ¬ byz j → r.byGstBound (r.clk n) d (fun st => S.opened st j s)
+
+/-- **Completions of `s` synchronized within `d`**: once a correct
+validator has completed `s`, at index `n`, every correct validator completes
+`s` by `max(clk n, GST) + d`. -/
+def CompletionsSyncWithin (S : @OrchestratorSafety validator slot state time ord tord byz)
+    (r : TimedRun state time S.init S.trans) (s : slot) (d : time) : Prop :=
+  ∀ n i, ¬ byz i → S.completed (r.at' n) i s →
+    ∀ j, ¬ byz j → r.byGstBound (r.clk n) d (fun st => S.completed st j s)
+
+/-- **(R-tot), the caller's totality at tolerance `d`**: for every slot
+whose openings are synchronized within `d`, the completions are
+synchronized within `d` too. One tolerance serves both sides because the
+induction on the slot number closes on it. -/
+def CallerTotality (S : @OrchestratorSafety validator slot state time ord tord byz)
+    (r : TimedRun state time S.init S.trans) (d : time) : Prop :=
+  ∀ s, S.OpeningsSyncWithin r s d → S.CompletionsSyncWithin r s d
+
+/-- **(R-fin), the caller's completion on the schedule, at tolerance `d` and
+constants `Δ` and `Λ`**: for every slot `s` whose openings are synchronized
+within `d`, a correct validator that has opened `s`, at index `n`, has
+completed `s` by `max(clk n, T_s + Λ)`, where
+`T_s = max(GST, start_time s + Δ)`.
+
+`start_time s + Δ` is the slot's deadline `D_s`, and `T_s` the time from
+which the network is synchronous for the slot. The caller brings the slot to
+its end by `T_s + Λ` whether or not the validator has opened it, and
+completes it once it is opened; so the completion is at the later of the
+two. The orchestrator needs only that `Λ` is one constant for every slot. -/
+def CallerFinalization (S : @OrchestratorSafety validator slot state time ord tord byz)
+    (r : TimedRun state time S.init S.trans) (d Δ Λ : time) : Prop :=
+  ∀ s, S.OpeningsSyncWithin r s d →
+    ∀ n i, ¬ byz i → S.opened (r.at' n) i s →
+      ∃ T u, IsLater r.gst (S.start_time s + Δ) T ∧ IsLater (r.clk n) (T + Λ) u ∧
+        r.byTime u (fun st => S.completed st i s)
+
+end
+
 end OrchestratorSafety
+
+/-- **The temporal level of the orchestrator**, over a safety instance `S`. -/
+class OrchestratorTemporal (validator slot state time : Type) [ord : TotalOrder slot]
+    [TotalOrder time] [Add time] (byz : validator → Prop)
+    [S : OrchestratorSafety validator slot state time byz] where
+  /-- The executions under which the temporal guarantees hold, defined by the
+      implementation: its timing model. -/
+  Admissible : TimedRun state time S.init S.trans → Prop
+  /-- Admissibility is not vacuous: every initial state starts some admissible
+      run. -/
+  admissible_exists : ∀ st, S.init st →
+    ∃ r : TimedRun state time S.init S.trans, Admissible r ∧ r.at' 0 = st
+  /-- In an admissible run the run's clock is the module's own (`S.clock`),
+      so the timed properties below and the fragment's `integrity_timing`
+      speak about one clock. -/
+  clock_agrees : ∀ (r : TimedRun state time S.init S.trans), Admissible r →
+    ∀ n, r.clk n = S.clock (r.at' n)
+
+  /-- The tolerance at which (R-tot) and (R-fin) are assumed. -/
+  caller_d_tot : time
+  /-- The offset of a slot's deadline from its starting time, at which (R-fin)
+      is assumed: the deadline of `s` is `start_time s + caller_Δ`. Within
+      Quantum Cadence, the delay bound `Δ`. -/
+  caller_Δ : time
+  /-- The caller's latency, at which (R-fin) is assumed: every slot is
+      brought to its end by `T_s + caller_Λ`. -/
+  caller_Λ : time
+
+  /-- **Totality**, in rely form — if the caller's completions are total
+      ((R-tot), `CallerTotality`) and some correct validator opens `s`,
+      every correct validator eventually opens `s`. -/
+  totality : ∀ (r : TimedRun state time S.init S.trans), Admissible r →
+    S.CallerTotality r caller_d_tot →
+    ∀ i j s, ¬ byz i → ¬ byz j →
+      r.eventually (fun st => S.opened st i s) → r.eventually (fun st => S.opened st j s)
+  /-- The bound `B` (the gate's width). -/
+  bound : Nat
+  /-- **`B`-Boundedness** — an opened-but-uncompleted slot of a correct
+      validator has fewer than `B` opened slots above it; equivalently, if
+      `i` has opened `k` slots `s_1 < … < s_k`, every `s_j` with `j ≤ k − B`
+      is completed. -/
+  boundedness : ∀ st, S.reachable st → ∀ i s, ¬ byz i → S.opened st i s →
+    ¬ S.completed st i s →
+    ¬ ∃ f : Fin bound → slot, Function.Injective f ∧
+      ∀ k, S.opened st i (f k) ∧ ord.le s (f k) ∧ s ≠ f k
+  /-- The recovery time `R`. -/
+  recovery_time : time
+  /-- **`R`-Recovery**, in rely form — if the caller's completions are total
+      ((R-tot)) and on the schedule ((R-fin)), every slot whose starting
+      time is at least `R` after GST is opened by every correct validator,
+      and no later than its starting time (with `integrity_timing`: exactly
+      then). The guarantee Section 6 (`sec:conductor`) expects of the
+      Conductor: every slot whose starting time is at least `GST + 𝒢` is
+      timely. -/
+  recovery : ∀ (r : TimedRun state time S.init S.trans), Admissible r →
+    S.CallerTotality r caller_d_tot →
+    S.CallerFinalization r caller_d_tot caller_Δ caller_Λ →
+    ∀ s, TotalOrder.le (r.gst + recovery_time) (S.start_time s) →
+    ∀ i, ¬ byz i → r.byTime (S.start_time s) (fun st => S.opened st i s)
+
+/-- **The orchestrator in full**: a safety fragment together with a temporal
+level about it. -/
+class Orchestrator (validator slot state time : Type) [ord : TotalOrder slot]
+    [TotalOrder time] [Add time] (byz : validator → Prop) extends
+    OrchestratorSafety validator slot state time byz,
+    OrchestratorTemporal validator slot state time byz
+
+/-- **The join**: a proven safety fragment and a temporal level about it
+give the full contract. Nothing is restated: the instance is
+`{ safetyInstance, temporalInstance with }`. -/
+@[implicit_reducible]
+def orchestrator_of_temporal {validator slot state time : Type} [TotalOrder slot]
+    [TotalOrder time] [Add time] {byz : validator → Prop}
+    (S : OrchestratorSafety validator slot state time byz)
+    (T : @OrchestratorTemporal validator slot state time _ _ _ byz S) :
+    Orchestrator validator slot state time byz :=
+  { S, T with }
+
+/-- The join hands back exactly the safety fragment it was given. -/
+theorem orchestrator_of_temporal_toSafety {validator slot state time : Type} [TotalOrder slot]
+    [TotalOrder time] [Add time] {byz : validator → Prop}
+    (S : OrchestratorSafety validator slot state time byz)
+    (T : @OrchestratorTemporal validator slot state time _ _ _ byz S) :
+    (orchestrator_of_temporal S T).toOrchestratorSafety = S := rfl
+
+/-! ### The orchestrator with bounded totality
+
+`OrchestratorTemporal.totality` is eventual. The gate proves more: an
+opening at `t` reaches every correct validator by `max(t, GST) + d_tot`, in
+the same rely form. That bound is what the slot consensus consumes as
+synchronized participation, so it sits one level up, over the temporal
+instance. -/
+
+/-- The bounded strengthening of the orchestrator's Totality, over a safety
+instance `S` and a temporal instance `T`. -/
+class OrchestratorWithTotality (validator slot state time : Type) [ord : TotalOrder slot]
+    [TotalOrder time] [Add time] (byz : validator → Prop)
+    [S : OrchestratorSafety validator slot state time byz]
+    [T : OrchestratorTemporal validator slot state time byz] where
+  /-- The orchestrator's totality latency. -/
+  d_tot : time
+  /-- **`d_tot`-Totality**, in rely form — if the caller's completions are
+      total ((R-tot)), then for every slot, an opening by a correct validator
+      at `t` is followed by every correct validator's by
+      `max(t, GST) + d_tot`. -/
+  totality : ∀ (r : TimedRun state time S.init S.trans), T.Admissible r →
+    S.CallerTotality r T.caller_d_tot →
+    ∀ s, S.OpeningsSyncWithin r s d_tot
