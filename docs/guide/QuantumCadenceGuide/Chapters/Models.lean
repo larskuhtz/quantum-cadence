@@ -28,18 +28,34 @@ state, the actions, and the `safety` properties. The `invariant`
 declarations that follow are lemmas of the proofs. They are checked like
 everything else and can be skipped.
 
+# The model explorer
+
 The same three parts can be read in the {explorer "index"}[model explorer],
 a set of pages that a script generates from the two model files when this
-guide is built. For each property it lists the rows the property speaks of.
-For each row it lists the actions that set it, with their conditions, and
-the actions that read it. Each action is shown with its code, in which every
-name leads to its declaration, and with the lines of the pseudocode that its
-description cites. The runs that the build finds for the models'
-reachability queries are shown step by step, each step with the code of its
-action and the change it makes to the state. Everything there is either
-quoted from the model files or derived from their text by the script, and
-marked as one or the other. Under each quotation of a model command in this
-guide, the link "Explorer" leads to the command's card.
+guide is built: one page for {explorer "qchorus"}[Quantum Chorus] and one
+for {explorer "coda"}[Coda]. On the page of Quantum Chorus:
+
+* {explorer "qchorus" "props"}[Properties]: each property with the rows it
+  speaks of;
+* {explorer "qchorus" "vocab"}[Vocabulary]: each row with the actions that
+  set it, their conditions, and the actions that read it;
+* {explorer "qchorus" "actions"}[Actions]: each action with its code, in
+  which every name leads to its declaration, and with the lines of the
+  pseudocode that its description cites;
+* {explorer "qchorus" "map"}[Map]: which action can enable which, and
+  through which row;
+* {explorer "qchorus" "paper"}[Paper lines]: each labelled line of the
+  pseudocode with the actions that cite it;
+* {explorer "qchorus" "impl"}[Messages and storage]: what a validator
+  sends, holds and stores;
+* {explorer "qchorus" "runs"}[Runs]: the runs that the build finds for the
+  model's reachability queries, step by step, each step with the code of
+  its action and the change it makes to the state.
+
+Everything there is either quoted from the model files or derived from
+their text by the script, and marked as one or the other. Under each
+quotation of a model command in this guide, the link "Explorer" leads to
+the command's card.
 
 # The state
 
@@ -182,7 +198,10 @@ pseudocode. Every proof holds for all of them.
 
 Each action's description cites its lines. A line-by-line comparison of
 {cite}`alg:qv1` with the model, by an independent reviewer, is {src}`docs/dev/AuditQChorus.md` §1; the one for
-{cite}`alg:fallback` is {src}`docs/dev/AuditCoda.md`.
+{cite}`alg:fallback` is {src}`docs/dev/AuditCoda.md`. The explorer has
+the table in the other direction, from each labelled line of the pseudocode
+to the actions that cite it: {explorer "qchorus" "paper"}[Quantum Chorus],
+{explorer "coda" "paper"}[Coda].
 
 # The fallback consensus inside Quantum Chorus
 
@@ -209,7 +228,9 @@ The properties are declared in the model, in its own vocabulary:
 The end theorems of {chapter Safety}[chapter 2] are these properties at
 the composed system, restated over the observables.
 {decl}`QChorus.invariants_of_reachable` says that every declared property
-holds in every reachable state.
+holds in every reachable state. The explorer lists all of them, each with
+the rows it speaks of: {explorer "qchorus" "props"}[Quantum Chorus],
+{explorer "coda" "props"}[Coda].
 
 # The Coda model
 
