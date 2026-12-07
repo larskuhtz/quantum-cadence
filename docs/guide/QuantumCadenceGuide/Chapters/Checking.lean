@@ -108,6 +108,9 @@ fails, or the model was stronger than the paper says.
 described state. The model files contain such queries (`sat trace`), which
 show that the interesting states are reachable: a fast-path finalization,
 a fallback finalization, a view change in Coda. Adding one is a few lines.
+The runs found for the existing queries are shown step by step in the
+model explorer ({explorer "qchorus" "runs"}[Quantum Chorus],
+{explorer "coda" "runs"}[Coda]).
 
 *Look a statement up.* In an editor with Lean support, every name in a
 statement leads to its definition. `#print axioms` on any theorem gives

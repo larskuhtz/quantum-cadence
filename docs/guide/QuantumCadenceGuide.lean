@@ -107,7 +107,8 @@ a view, {cite}`lem:coda:message_complexity`, is proven too.
 * *The models.* The two protocols are written as transition systems. That
   they are the paper's protocols is a matter of reading them against the
   pseudocode; {chapter Models}[chapter 4] says how, and lists every place
-  where a model allows more than the pseudocode.
+  where a model allows more than the pseudocode. The
+  {explorer "index"}[model explorer] presents them for reading.
 * *The premises of the timed results*, each a named definition quoted in
   {chapter Timed}[chapter 3]: message delivery within `Δ` after GST,
   rules that fire as soon as they are enabled, synchronized clocks, a
@@ -158,6 +159,14 @@ trusts Lean's kernel but not the authors. It is one argument, read front
 to back; each chapter opens with a line that says what it covers.
 
 {chapterList}
+
+*The model explorer.* Beside the chapters, the
+{explorer "index"}[model explorer] presents the two models for reading,
+{explorer "qchorus"}[Quantum Chorus] and {explorer "coda"}[Coda]: for each
+property the state it speaks of, for each part of the state the actions
+that change it and the actions that read it, each action's code with every
+name linked to its declaration, and runs of the models step by step. Its
+pages are generated from the model files when this guide is built.
 
 {include 1 QuantumCadenceGuide.Chapters.Argument}
 

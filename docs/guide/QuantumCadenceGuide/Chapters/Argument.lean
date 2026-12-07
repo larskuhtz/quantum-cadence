@@ -83,7 +83,8 @@ Five things, the first three being where a mistake would matter most.
 leaves out a behaviour of the real protocol says nothing about that
 behaviour. The part to read is each model's state, its actions and its
 `safety` declarations; what comes after them in the files are the
-invariants of the proofs. What supports the reading:
+invariants of the proofs. The {explorer "index"}[model explorer] presents
+these parts for reading. What supports the reading:
 
 * every action cites the lines of the pseudocode it models;
 * for every rule and every reception, a kernel-checked theorem states its
