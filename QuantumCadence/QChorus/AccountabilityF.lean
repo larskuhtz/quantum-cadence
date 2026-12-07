@@ -122,7 +122,7 @@ theorem accountability_f (th : QTheory) (Δ : time)
   by_cases hh : ∃ h, Correct h ∧ HaltedBy r h (th.t_dead + 3 • Δ)
   · obtain ⟨h, hhc, hhb⟩ := hh
     refine FinalizedBy.mono r
-      (finalize_after_halt th Δ hpos hfin r hN hE h _ hhc hhb i s hi (hpartS i hi)) (le_of_eq ?_)
+      (finalize_after_halt th Δ hpos hfin r hN hE h _ hhc hhb i s hi (hpartS i hi).activeBy) (le_of_eq ?_)
     rw [max_eq_right (le_trans hsD' (hD0 3)), max_eq_left (hgD 3)]
     abel
   have hnh : ∀ t, t ≤ th.t_dead + 3 • Δ → NoHaltBy r t :=

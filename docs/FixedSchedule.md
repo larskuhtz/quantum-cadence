@@ -428,10 +428,22 @@ configuration):
   validator participates at `u`, every correct validator participates by
   `max(u, GST) + d`): if every correct validator is active by `t`, every
   correct validator has halted by `max(t, GST, D) + 2Δ + d + ℓ_Q`.
-* `slot_totality`, the form the gate's rely needs — under the caller
-  conditions *no start before `D − Δ`* and *punctual activity* (every correct
-  validator is active by `max(GST, D)`): if a correct validator has halted at
-  time `t`, every correct validator has halted by `max(t, GST) + 3Δ`.
+* Both bounded claims take `0 ≤ ℓ_fb`, and `slot_halting` also `0 ≤ d`:
+  sign conditions on constants, like `0 < Δ`, not premises about runs. The
+  claims are generic in the time domain, which may have negative elements
+  (`ℤ`), and without them they are false: a fallback consensus whose
+  bounded-admissible runs are none meets `BoundedDecision` at every `ℓ`, a
+  run that ends on the fast path halts no earlier than `D`, and for
+  `ℓ < −4Δ` the bound lies before `D`; a very negative `d` puts the bound of
+  slot halting before GST. Both hold where the claims are used: Coda's
+  `ℓ_fb = (9k + 5)Δ`, and `d = d_tot = 3Δ` (stage C4,
+  [dev/DeclineReport.md](dev/DeclineReport.md), finding F-C4-1).
+* `slot_totality`, the form the gate's rely needs — in addition (S-clock),
+  and under the caller conditions *no start before `D − Δ`* and *punctual
+  activity* (every correct validator is active by `max(GST, D)`): if a
+  correct validator has halted at time `t`, every correct validator has
+  halted by `max(t, GST) + 3Δ`. (S-clock) is what lets "a decline happens
+  at `D` or later", the guard of `decline`, be read on the run's clock.
 
 The termination, halting and accountability claims of Design §5.5 keep
 their statements over the changed model.
@@ -452,6 +464,15 @@ condition holds, from GST):
   opened and completed `s` by `T_s + Λ`;
 * Recovery — under (R-tot), (R-fin) and `Δ + Λ ≤ B·τ`, every slot with
   `start(s) ≥ GST + Λ` is opened by every correct validator at `start(s)`.
+
+The gate's runs meet (O-eager) and the gate's (S-clock): the run's clock is
+the gate's `now`, and it stops at every slot's starting time. The claims
+that need it take, as conditions on the configuration and the constants,
+`1 ≤ B`, `0 ≤ d`, `0 ≤ Λ` (Completion also `0 ≤ Δ`, Recovery also `0 ≤ τ`),
+starting times that do not decrease, a run that begins no later than
+`start(1)`, and a time domain without a last instant (`NoMaxOrder`): without
+a later time (O-eager) forces nothing ([dev/GateReport.md](dev/GateReport.md)
+§2).
 
 **Composed claims** (the gate, the glue, one Quantum Chorus instance per
 slot over Coda; premises: §5, all of them; (R-tot) and (R-fin) are

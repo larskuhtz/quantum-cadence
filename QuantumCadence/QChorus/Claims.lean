@@ -13,10 +13,16 @@ when a theorem proves it.
 | Claim | Paper |
 |---|---|
 | `ProposalInclusionClaim` | Lemma 3 (`lem:qv:censorship`) |
-| `FinalizeAfterHaltClaim` | Claim 2 (`clm:qv:halting`) |
+| `FinalizeAfterHaltClaim` | Claim 2 (`clm:qv:halting`), with "active" for "participating" |
 | `TerminationClaim` | Lemma 4 (`lem:qv:termination`) |
 | `HaltingClaim` (`EventualHaltingClaim`, `HaltingByClaim`) | Lemma 5 (`lem:qv:eventualhalting`) |
 | `HaltingBoundClaim` | Section 4.1 (`sec:qv:description`), "On halting" |
+| `HaltingTotalityClaim` | the same, with "active" for "participating" |
+| `EmptyTerminationClaim` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.3 |
+| `SlotTotalityClaim` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.2 |
+| `BoundedHaltingClaim` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.3 |
+| `SlotHaltingClaim` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.3 |
+| `BoundedHaltingTemporalClaim`, `SlotHaltingTemporalClaim` | the same, over the contract's latency constant |
 | `AccountabilityHalfClaim` | Lemma 7 (`lem:qv:acc-half`) |
 | `AccountabilityFClaim` | Lemma 8 (`lem:qv:acc-f`) |
 | `EagerFiresOnceClaim` | none: what (L-eager) needs of the model |
@@ -28,7 +34,9 @@ order: **conditions on the configuration** (`0 < Δ`; finitely many validators;
 `CorrectQuorumExists`, `VectorsExist`, `FbAcceptsInputs`,
 `SConfig`, and for Lemma 7 `QuorumCounts` and `FewFaults`), then **for every
 timed run**, the **premises on the run** (`NDelivery`, `LEager`, `LInstant`,
-`SClock`, `STimely`, `FbAdmissible`), then the lemma's own antecedent. The
+`SClock`, `STimely`, `FbAdmissible`, `FbBoundedAdmissible`) and, for a claim
+in rely form, the **caller conditions** (`NoEarlyStart`, `PunctualActivity`,
+`SyncParticipationWithin`), then the lemma's own antecedent. The
 conclusion is the lemma's. Each named condition is stated in [Schedule.lean](Schedule.lean),
 except `QuorumCounts`, which is stated in
 [QuorumCounts.lean](../QuorumCounts.lean). (L-finite) is in no list: every run satisfies it
@@ -43,7 +51,9 @@ there forever with a rule enabled.
 
 The claims are generic over the fallback consensus: any implementation of
 `FallbackConsensusSafety`, and, where a claim uses its timed properties, any
-`FallbackConsensusTemporal` instance `T` over it, at the same `Δ`. Lemma 8
+`FallbackConsensusTemporal` instance `T` over it, at the same `Δ`. The
+bounded claims take instead the hypothesis that the fallback consensus
+decides within a constant (`FallbackConsensusSafety.BoundedDecision`). Lemma 8
 (`lem:qv:acc-f`) speaks of Coda; its claim here uses only the contract's
 `unanimous_fast`, which Coda is to meet. -/
 
@@ -143,19 +153,22 @@ correct validator halts at time `H`, then every correct validator that
 starts participating at time `S` finalizes by time `max(S, H, GST) + Δ`."
 
 With finitely many validators: if a correct validator has halted by `H`,
-then every correct validator that participates by `S` has finalized by
-`max(S, H, GST) + Δ`.
+then every correct validator that is active (participates or has declined)
+by `S` has finalized by `max(S, H, GST) + Δ`. "Active" for the paper's
+"participating" ([FixedSchedule.md](../../docs/FixedSchedule.md) §4.2): a
+weaker antecedent, so a stronger claim; the paper's reading is the case of
+a validator that participates (`ActiveBy` holds of it).
 
 Premises: (N-delivery), for the `Finalized` messages of the at least `f+1`
 correct validators among the `2f+1` the halting validator held; (L-eager),
 for the echo rule (Algorithm 1, line 74 (`ln:qv:echo`)) once `f+1` of them
-are held. Finitely many validators, so that the `f+1` receptions are
-assembled at one step. -/
+are held, which a validator that has declined takes too. Finitely many
+validators, so that the `f+1` receptions are assembled at one step. -/
 def FinalizeAfterHaltClaim (th : QTheory) (Δ : time) : Prop :=
   0 < Δ → Finite node →
   ∀ r : QRun th, NDelivery Δ r → LEager r →
     ∀ h H, Correct h → HaltedBy r h H →
-      ∀ i S, Correct i → ParticipatesBy r i S → FinalizedBy r i (max (max S H) r.gst + Δ)
+      ∀ i S, Correct i → ActiveBy r i S → FinalizedBy r i (max (max S H) r.gst + Δ)
 
 /-- **Termination** (Lemma 4 (`lem:qv:termination`)) — "Quantum Chorus
 satisfies termination: if every correct validator starts participating in
@@ -233,6 +246,201 @@ def HaltingBoundClaim (th : QTheory) (Δ : time) : Prop :=
     ∀ h H, Correct h → HaltedBy r h H →
       ∀ T₀, (∀ i, Correct i → ParticipatesBy r i T₀) →
         ∀ i, Correct i → HaltedBy r i (max (max T₀ H) r.gst + 2 • Δ)
+
+/-- **Halting totality** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§3.1, `halting_totality`) — the halting bound with "active" for
+"participating": if a correct validator has halted by `H` and every correct
+validator is active (participates or has declined) by `T`, every correct
+validator has halted by `max(T, H, GST) + 2Δ`. A weaker antecedent than
+`HaltingBoundClaim`'s, which is its case of validators that participate.
+
+The argument is the paper's (§4.2 of the specification): Claim 2
+(`clm:qv:halting`) in its reading with "active" (`FinalizeAfterHaltClaim`),
+then the second part of Lemma 5 (`lem:qv:eventualhalting`). Neither uses a
+vote, a path vote or the fallback consensus. Premises: those two claims'. -/
+def HaltingTotalityClaim (th : QTheory) (Δ : time) : Prop :=
+  0 < Δ → Finite node → CorrectQuorumExists (node := node) → FbAcceptsInputs (fb := fb) →
+  ∀ r : QRun th, NDelivery Δ r → LEager r →
+    ∀ h H, Correct h → HaltedBy r h H →
+      ∀ T₀, (∀ i, Correct i → ActiveBy r i T₀) →
+        ∀ i, Correct i → HaltedBy r i (max (max T₀ H) r.gst + 2 • Δ)
+
+/-- **Empty termination** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§3.1, `empty_termination`) — a slot that every correct validator declines,
+and in which none participates for a while, ends empty on the fast path.
+
+If every correct validator has declined by `t`, and no correct validator
+participates before `max(t, GST) + 2Δ`, then every correct validator has
+finalized the empty meta-block (`⊥` at every proposer) by
+`max(t, GST) + 2Δ` and has halted by `max(t, GST) + 3Δ`.
+
+The argument (§4.3 of the specification, case B): the decline votes of the
+at least `2f+1` correct validators, `⊥` at every proposer, reach every
+correct validator by `max(t, GST) + Δ`; each forms the fast entry for `⊥`
+at every proposer and sends its path vote, fast for `⊥` everywhere; those
+reach every correct validator by `max(t, GST) + 2Δ`, which sees the fast
+path threshold for `⊥` and finalizes the empty meta-block; the `Finalized`
+messages make every one halt within `Δ` more. A correct validator that halts
+earlier brings the others along through the halting gadget. That the
+meta-block is the empty one needs no timing: no correct vote names a root
+(the model's `exclusion_if_unvoted` and `declined_vote_empty`).
+
+Premises: (N-delivery), only for the messages a validator that has only
+declined is owed (votes with every entry `⊥`, path votes fast for `⊥`
+everywhere, `Finalized`); (L-eager), for the steps of the empty outcome and
+of the gadget, which a validator that has declined takes. Finitely many
+validators, a supermajority of correct ones (whose votes alone form the fast
+entries), the vectors the handlers build, and a fallback consensus that
+accepts the stop that halting gives it. -/
+def EmptyTerminationClaim (th : QTheory) (Δ : time) : Prop :=
+  0 < Δ → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
+  FbAcceptsInputs (fb := fb) →
+  ∀ r : QRun th, NDelivery Δ r → LEager r →
+    ∀ t, (∀ i, Correct i → DeclinedBy r i t) →
+      NoneParticipatesBefore r (max t r.gst + 2 • Δ) →
+        ∀ i, Correct i →
+          FinalizedEmptyBy r i (max t r.gst + 2 • Δ) ∧ HaltedBy r i (max t r.gst + 3 • Δ)
+
+/-- **Slot totality** ([FixedSchedule.md](../../docs/FixedSchedule.md) §3.1,
+`slot_totality`) — the form of halting totality that the protocol running
+the slots relies on: counted from any halt.
+
+Under the caller conditions that no correct validator participates before
+the slot's starting time `D − Δ` (`NoEarlyStart`) and that every correct
+validator is active by `max(GST, D)` (`PunctualActivity`): if a correct
+validator has halted by `t`, every correct validator has halted by
+`max(t, GST) + 3Δ`.
+
+The argument (§4.2 of the specification): the validator that halted was
+active by `t`; if it participated, then `D ≤ t + Δ` (`NoEarlyStart`); if it
+only declined, then `D ≤ t`, since a decline happens at `D` or later. So
+every correct validator is active by `max(GST, D) ≤ max(t, GST) + Δ`, and
+`HaltingTotalityClaim` gives the bound. The third `Δ` is needed: a slot can
+finalize and a correct validator halt before `D`, when the validators that
+have not opened it cannot yet decline.
+
+Premises: those of `HaltingTotalityClaim`, and (S-clock), whose clock is the
+model's `now`, for "a decline happens at `D` or later" (the guard of
+`decline` reads `now`). -/
+def SlotTotalityClaim (th : QTheory) (Δ : time) : Prop :=
+  0 < Δ → Finite node → CorrectQuorumExists (node := node) → FbAcceptsInputs (fb := fb) →
+  ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → NoEarlyStart Δ r → PunctualActivity r →
+    ∀ h t, Correct h → HaltedBy r h t →
+      ∀ i, Correct i → HaltedBy r i (max t r.gst + 3 • Δ)
+
+/-! ## Bounded halting
+
+Over any fallback consensus that decides within a constant `ℓ` (its `ℓ_fb`)
+in the runs `Adm`: the claims take that as a hypothesis,
+`fb.BoundedDecision Adm ℓ` ([Interfaces.lean](../Interfaces.lean)), and the
+run's fallback part as admissible for it (`FbBoundedAdmissible Adm`). -/
+
+/-- **Bounded halting** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§3.1, `bounded_halting`) — once every correct validator participates, the
+slot is halted in within a constant: `ℓ_Q = 4Δ + ℓ_fb`. The paper has none:
+"finalizing has no such constant bound" (Section 4.1
+(`sec:qv:description`), "On halting").
+
+If every correct validator participates by `t`, every correct validator has
+halted by `max(t, GST, D) + 4Δ + ℓ`.
+
+The argument (§4.3 of the specification, "Bounded halting once all
+participate"), with `P = max(t, GST, D)`: if a correct validator halts by
+`P + 2Δ + ℓ`, halting totality brings every correct validator along within
+`2Δ`. Otherwise none stops its part in the fallback consensus by then, and
+the timeline of Lemma 4 (`lem:qv:termination`) runs from `P`: the votes by
+`P`, held by `P + Δ`; the path votes by `P + Δ`, held by `P + 2Δ`; the
+entries accepted, a clean set, the adoption (`D + 2Δ ≤ P + 2Δ`) and the input
+by `P + 2Δ`. The fallback consensus decides by `P + 2Δ + ℓ`; every correct
+validator finalizes then and halts within `Δ` more.
+
+Premises: (N-delivery), (L-eager), (S-clock), and that the fallback part of
+the run is admissible for the bound (`FbBoundedAdmissible Adm`); the
+configuration of `TerminationClaim`, (S-config) (the deadlines `D + Δ` and
+`D + 2Δ` are timed from `D`), and the fallback consensus's bounded decision
+at `Adm` and `ℓ`, with `0 ≤ ℓ`: `ℓ` is a latency. Without `0 ≤ ℓ` the
+statement is false at a time domain with negative elements: a fallback
+consensus with no run in `Adm` meets the hypothesis at every `ℓ`, no correct
+validator inputs to it in a run that ends on the fast path, and such a run
+halts no earlier than `D`, which a negative enough `ℓ` puts the bound
+before. -/
+def BoundedHaltingClaim (th : QTheory) (Δ : time)
+    (Adm : TimedRun fbstate time fb.init fb.trans → Prop) (ℓ : time) : Prop :=
+  0 < Δ → 0 ≤ ℓ → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
+  FbAcceptsInputs (fb := fb) → SConfig th Δ → fb.BoundedDecision Adm ℓ →
+  ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbBoundedAdmissible Adm r →
+    ∀ t, (∀ i, Correct i → ParticipatesBy r i t) →
+      ∀ i, Correct i → HaltedBy r i (max (max t r.gst) th.t_dead + (4 • Δ + ℓ))
+
+/-- **Slot halting** ([FixedSchedule.md](../../docs/FixedSchedule.md) §3.1,
+`slot_halting`) — the form of bounded halting that the protocol running the
+slots relies on: counted from the time every correct validator is active,
+whoever participates.
+
+Under the caller condition that participation is synchronized at tolerance
+`d` (`SyncParticipationWithin d`: once a correct validator participates at
+`u`, every correct validator participates by `max(u, GST) + d`): if every
+correct validator is active (participates or has declined) by `t`, every
+correct validator has halted by `max(t, GST, D) + 2Δ + d + ℓ_Q`, with
+`ℓ_Q = 4Δ + ℓ`.
+
+The argument (§4.3 of the specification, cases A and B), with
+`T = max(t, GST)`: if no correct validator participates before `T + 2Δ`,
+every correct validator has only declined by `t`, and Empty termination
+halts every one by `T + 3Δ`. Otherwise one participates at some `u < T + 2Δ`,
+every correct validator participates by `max(u, GST) + d ≤ T + 2Δ + d`, and
+bounded halting does the rest. The mixed case, in which some correct
+validators have declined and one participates, is the second: it waits for
+the caller to bring everybody in.
+
+Premises: those of `BoundedHaltingClaim` and of `EmptyTerminationClaim`, and
+`0 ≤ d`: `d` is a tolerance. Without it the statement is false at a time
+domain with negative elements: when every correct validator participates
+long before GST, synchronized participation holds at a very negative `d`,
+which puts the bound before GST, and a run may deliver no message before
+GST. -/
+def SlotHaltingClaim (th : QTheory) (Δ : time)
+    (Adm : TimedRun fbstate time fb.init fb.trans → Prop) (ℓ d : time) : Prop :=
+  0 < Δ → 0 ≤ ℓ → 0 ≤ d → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
+  FbAcceptsInputs (fb := fb) → SConfig th Δ → fb.BoundedDecision Adm ℓ →
+  ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbBoundedAdmissible Adm r →
+    SyncParticipationWithin d r →
+    ∀ t, (∀ i, Correct i → ActiveBy r i t) →
+      ∀ i, Correct i →
+        HaltedBy r i (max (max t r.gst) th.t_dead + 2 • Δ + d + (4 • Δ + ℓ))
+
+/-- **Bounded halting, over the contract** — `BoundedHaltingClaim` for a
+fallback consensus that meets the temporal level of the contract `T`
+([Interfaces.lean](../Interfaces.lean)): its latency constant `T.ℓ`, its
+runs admissible for the bound `T.BoundedAdmissible`, and its bounded
+decision, a field of `T`, in place of the hypothesis. If every correct
+validator participates by `t`, every correct validator has halted by
+`max(t, GST, D) + 4Δ + ℓ_fb`. Premises: those of `BoundedHaltingClaim`,
+with `0 ≤ ℓ_fb`. -/
+def BoundedHaltingTemporalClaim (th : QTheory) (Δ : time)
+    (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ) :
+    Prop :=
+  0 < Δ → 0 ≤ T.ℓ → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
+  FbAcceptsInputs (fb := fb) → SConfig th Δ →
+  ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbBoundedAdmissible T.BoundedAdmissible r →
+    ∀ t, (∀ i, Correct i → ParticipatesBy r i t) →
+      ∀ i, Correct i → HaltedBy r i (max (max t r.gst) th.t_dead + (4 • Δ + T.ℓ))
+
+/-- **Slot halting, over the contract** — `SlotHaltingClaim` for a fallback
+consensus that meets the temporal level of the contract `T`, as
+`BoundedHaltingTemporalClaim`: under synchronized participation at
+tolerance `d`, if every correct validator is active by `t`, every correct
+validator has halted by `max(t, GST, D) + 2Δ + d + 4Δ + ℓ_fb`. -/
+def SlotHaltingTemporalClaim (th : QTheory) (Δ : time)
+    (T : FallbackConsensusTemporal node proposer entry mb fbstate time (fun n => nset.is_byz n) Δ)
+    (d : time) : Prop :=
+  0 < Δ → 0 ≤ T.ℓ → 0 ≤ d → Finite node → CorrectQuorumExists (node := node) → VectorsExist th →
+  FbAcceptsInputs (fb := fb) → SConfig th Δ →
+  ∀ r : QRun th, NDelivery Δ r → LEager r → SClock r → FbBoundedAdmissible T.BoundedAdmissible r →
+    SyncParticipationWithin d r →
+    ∀ t, (∀ i, Correct i → ActiveBy r i t) →
+      ∀ i, Correct i →
+        HaltedBy r i (max (max t r.gst) th.t_dead + 2 • Δ + d + (4 • Δ + T.ℓ))
 
 /-! ## Accountability -/
 
