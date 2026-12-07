@@ -450,3 +450,11 @@ repository exists.
   links go to GitHub at the built revision; definitions of Veil that the
   statements use are quoted from the pinned checkout), seven chapters, the
   build in CI with a deploy job for GitHub Pages.
+* 2026-12-06, eighth — the model explorer, a prototype: pages generated
+  from the two model files by [scripts/explorer.py](../scripts/explorer.py)
+  when the guide is built (properties with their vocabulary, rows with
+  their writers and readers, actions with linked code, maps, cited
+  pseudocode lines, the runs of the trace queries step by step). It is
+  static HTML, fails closed and reuses the locality check's parser. Not yet
+  looked at in a browser by the session that built it: the maps were
+  checked as rendered pictures, the pages as text.

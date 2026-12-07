@@ -158,6 +158,17 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" site
           test -s site/index.html
 
+      # The model explorer's pages are in the site already (scripts/guide.sh
+      # runs the generator and its link check). This is the generator's own
+      # test: each fail-closed condition, on a mutated copy of its inputs,
+      # against the models' build output that the site publishes.
+      - name: Test the model explorer's generator
+        run: |
+          set -euo pipefail
+          test -s site/explorer/qchorus.html
+          test -s site/explorer/coda.html
+          scripts/explorer-test.sh site/explorer/models-build.txt
+
       # The site, as the artifact the deploy job publishes; on a pull
       # request it is what a reviewer downloads to read the guide.
       - name: Upload the guide

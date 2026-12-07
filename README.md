@@ -29,6 +29,13 @@ and what is left to judge. `scripts/container.sh guide` renders it into
 axiom line is computed when it is built. The workflow below builds it on
 every commit and publishes the one of `master` to GitHub Pages.
 
+Beside the guide, the same build generates the **model explorer**
+([scripts/explorer.py](scripts/explorer.py)): pages for reading the two
+models, with each property's vocabulary, each state row's writers and
+readers, each action's code with linked names, and the runs of the models'
+reachability queries step by step. They are generated from the model files
+and the build output; nothing on them is written by hand.
+
 | If you want to know | Read |
 |---|---|
 | what is proven, in the paper's words, and from which axioms | [QuantumCadence.lean](QuantumCadence.lean), the index page |

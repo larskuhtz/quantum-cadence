@@ -7,7 +7,8 @@ environment, so the development is imported here, once. The elements, by
 module:
 
 * [Decl.lean](Decl.lean) — `{decl}`, `{claim}`, `{defn}`, `{src}`;
-* [Model.lean](Model.lean) — `{model}`, Veil commands quoted by header;
+* [Model.lean](Model.lean) — `{model}`, Veil commands quoted by header, and
+  `{explorer}`, a link into the model explorer;
 * [Cite.lean](Cite.lean) — `{cite}`, a paper citation from the label map;
 * [ClaimsBox.lean](ClaimsBox.lean) — `:::claims`, a set-off box;
 * [ChapterList.lean](ChapterList.lean) — `{chapterList}` and `{chapter X}`.
