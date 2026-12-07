@@ -92,6 +92,9 @@ or remember a side condition, needs a reason.
 * `scripts/container.sh guide` — the guide builds: every declaration it
   names resolves, every quoted statement is found, every axiom line is
   standard.
+* [scripts/explorer.py](scripts/explorer.py), run by the guide's build — the
+  model explorer's pages are generated and every link into them resolves;
+  `scripts/explorer-test.sh` tests the generator's own failure conditions.
 * CI ([verify.yml](.github/workflows/verify.yml)) runs all of them with a
   cold build on every pull request and every commit of `master`.
 
@@ -120,6 +123,30 @@ lists the elements; the rules for writing a chapter:
 * **When a result, a premise or a finding changes, the guide changes with
   it**: the front page's claims box, the chapter that quotes it, and the
   chapter "What is not proven, and what was found".
+
+## The model explorer
+
+Pages generated from the two model files by
+[scripts/explorer.py](scripts/explorer.py) into `site/explorer/` when the
+guide is built: per property the rows it uses, per row the actions that
+write and read it, per action its code with linked names, maps of which
+action can enable which, the pseudocode lines cited, and the runs of the
+`sat trace` queries step by step. Nothing on them is written by hand:
+
+* **Quoted or derived, and marked.** Text comes verbatim from the model
+  files, the build output or the label map; everything else is computed
+  from the model text with the locality check's parser. Do not add
+  explanatory prose to the script: what a declaration means belongs in its
+  doc comment, where the explorer and the guide both show it.
+* **It fails closed.** A construct the script does not read, a configured
+  name that is gone, a run that changes a row its action does not write, a
+  broken link: each stops the guide's build. The script's header has the
+  list. A new model construct therefore needs the script extended, like the
+  locality check.
+* **A doc comment or a comment in front of a `sat trace` is audit surface**:
+  it is shown on the pages as written.
+* A new model file gets an entry in the script's `MODELS` table and in
+  `explorerPage` ([Model.lean](docs/guide/QuantumCadenceGuide/Model.lean)).
 
 ## Hard rules
 

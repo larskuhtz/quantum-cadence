@@ -28,6 +28,19 @@ state, the actions, and the `safety` properties. The `invariant`
 declarations that follow are lemmas of the proofs. They are checked like
 everything else and can be skipped.
 
+The same three parts can be read in the {explorer "index"}[model explorer],
+a set of pages that a script generates from the two model files when this
+guide is built. For each property it lists the rows the property speaks of.
+For each row it lists the actions that set it, with their conditions, and
+the actions that read it. Each action is shown with its code, in which every
+name leads to its declaration, and with the lines of the pseudocode that its
+description cites. The runs that the build finds for the models'
+reachability queries are shown step by step, each step with the code of its
+action and the change it makes to the state. Everything there is either
+quoted from the model files or derived from their text by the script, and
+marked as one or the other. Under each quotation of a model command in this
+guide, the link "Explorer" leads to the command's card.
+
 # The state
 
 The state is a collection of rows, each a relation that is true or false
