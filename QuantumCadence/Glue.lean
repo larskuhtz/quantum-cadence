@@ -41,7 +41,10 @@ one slot-consensus state per slot (`sc_state s`), and reads them only
 through the contracts' observables. Every property below therefore holds
 for every orchestrator and every slot consensus that meet the contracts;
 the contracts' properties are the classes' fields, which Veil hands to the
-solver, and no guard or invariant here restates one.
+solver, and no guard restates one. One invariant has the form of a field:
+`finalized_agreement` is the slot consensus's agreement at the states the
+glue holds, proven from the field like every other invariant here, not
+assumed.
 
 ## How the sub-protocols appear
 

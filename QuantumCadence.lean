@@ -36,6 +36,31 @@ import QuantumCadence.System.Inputs
 import QuantumCadence.System.Timed
 import QuantumCadence.System.Witness
 import QuantumCadence.System.PaperSetting
+import QuantumCadence.Coda.Latency
+import QuantumCadence.Coda.Witness.Latency
+import QuantumCadence.QChorus.Liveness.Empty
+import QuantumCadence.QChorus.Liveness.Bounded
+import QuantumCadence.QChorus.WitnessDecline
+import QuantumCadence.QChorus.WitnessBounded
+import QuantumCadence.QChorus.Certificate
+import QuantumCadence.QChorus.SlotTemporal
+import QuantumCadence.Gate.Certify
+import QuantumCadence.Gate.Compose
+import QuantumCadence.Gate.Boundedness
+import QuantumCadence.Gate.Induction
+import QuantumCadence.Gate.Temporal
+import QuantumCadence.Gate.Witness
+import QuantumCadence.Glue.Certify
+import QuantumCadence.Glue.Log
+import QuantumCadence.Composed.System
+import QuantumCadence.Composed.Relies
+import QuantumCadence.Composed.Liveness
+import QuantumCadence.Composed.Concurrency
+import QuantumCadence.Composed.Censorship
+import QuantumCadence.Composed.Batching
+import QuantumCadence.Composed.Blocks
+import QuantumCadence.Batching
+import QuantumCadence.Blocks
 
 /-! # Quantum Cadence — machine-checked verification: the index
 
@@ -43,26 +68,47 @@ This page lists every end result of the development with the paper's
 statement it formalizes, and repeats its axiom pin. It imports every module
 that holds a result, so building it checks all of them.
 
+This branch carries the protocol on a **fixed schedule**: one instance of
+Quantum Chorus over Coda per slot, opened by a gate on a schedule fixed from
+genesis, with a validator that is behind *declining* a slot whose deadline
+passes before it opens it. The paper specifies one slot; for the protocol
+that schedules the slots, Section 6 (`sec:conductor`) gives an outline,
+which the gate replaces. The rules and the claims are those of
+[docs/FixedSchedule.md](docs/FixedSchedule.md), which says where they
+depart from the paper.
+
 ## What an auditor reads
 
 1. **The models**: [QuantumCadence/QChorus.lean](QuantumCadence/QChorus.lean)
-   (Algorithm 1 (`alg:qv1`)) and
+   (Algorithm 1 (`alg:qv1`), with the input `decline`) and
    [QuantumCadence/Coda.lean](QuantumCadence/Coda.lean)
-   (Algorithm 2 (`alg:fallback`)). Each is a transition system of correct
-   validators and the network; the actions are the paper's handlers, and the
-   `safety` declarations after them are the paper's safety claims. The
-   first part of [QuantumCadence/System.lean](QuantumCadence/System.lean)
-   (the sorts, `Config`, `Config.Valid`, the observables) says how the two
-   are put together.
-2. **The contract** between the slot consensus and its fallback consensus:
-   [QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean).
+   (Algorithm 2 (`alg:fallback`)); the gate
+   [QuantumCadence/Gate.lean](QuantumCadence/Gate.lean) and the glue
+   [QuantumCadence/Glue.lean](QuantumCadence/Glue.lean), for which the
+   paper has no algorithm (their rules are those of
+   [docs/FixedSchedule.md](docs/FixedSchedule.md) §2). Each is a transition
+   system of correct validators and the network; the actions are the
+   handlers, and the `safety` declarations after them are the safety
+   claims. The first part of
+   [QuantumCadence/System.lean](QuantumCadence/System.lean) (the sorts,
+   `Config`, `Config.Valid`, the observables) says how Quantum Chorus and
+   Coda are put together for one slot, and the first part of
+   [QuantumCadence/Composed/System.lean](QuantumCadence/Composed/System.lean)
+   how the gate, the glue and one such slot per slot are.
+2. **The contracts**: between the slot consensus and its fallback consensus,
+   [QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean); between
+   the glue and the orchestrator and the glue and one slot's consensus,
+   [QuantumCadence/SlotInterfaces.lean](QuantumCadence/SlotInterfaces.lean).
 3. **The premises of the timed results**:
-   [QuantumCadence/Coda/Schedule.lean](QuantumCadence/Coda/Schedule.lean)
-   and
+   [QuantumCadence/Coda/Schedule.lean](QuantumCadence/Coda/Schedule.lean),
    [QuantumCadence/QChorus/Schedule.lean](QuantumCadence/QChorus/Schedule.lean),
+   [QuantumCadence/Gate/Schedule.lean](QuantumCadence/Gate/Schedule.lean)
+   and
+   [QuantumCadence/Composed/Schedule.lean](QuantumCadence/Composed/Schedule.lean),
    one named definition per sentence of the paper's model (Section 3
-   (`sec:model`)). [docs/Premises.md](docs/Premises.md) lists them on one
-   page, with the hypotheses on the configuration.
+   (`sec:model`)) or rule of the fixed schedule.
+   [docs/Premises.md](docs/Premises.md) lists them on one page, with the
+   hypotheses on the configuration.
 4. **This page**: which statements are proven, and from what.
 
 Everything else is proof, checked by Lean's kernel, and is not read. No
@@ -79,10 +125,107 @@ some run of the model; a safety result holds in every reachable state, for
 every behaviour of the Byzantine validators and every schedule of the
 network, with no assumption on timing.
 
-### The composed system: Quantum Chorus running Coda — safety
+### Quantum Cadence on a fixed schedule — safety
+
+[QuantumCadence/Composed/System.lean](QuantumCadence/Composed/System.lean)
+puts the glue at the gate and at one instance of Quantum Chorus over Coda
+per slot. Each result holds in every reachable state of that system
+(`Composed.Reachable c th st`), and that is its only hypothesis: no
+contract, no timing. A validator's *log* is the list of the meta-blocks it
+has appended, in slot order (`Glue.IsLog`); a *block* is a log entry with
+an entry that is not `⊥` (`Composed.IsBlock`).
+
+| Property | Result | Statement |
+|---|---|---|
+| Safety of logs | `Composed.system_positional_log_safety`, `Composed.system_log_gapless`, `Composed.system_exists_log` | the logs of two correct validators agree at every position both have; a correct validator's log has an entry for a slot only if it has one for every smaller slot; and a log exists at every reachable state |
+| Safety of logs, over two times | `Composed.system_run_positional_log_safety` | in every execution, the log of one correct validator at one time and that of another at another time agree at every position both have |
+| Blocks | `Composed.system_positional_block_safety`, `Composed.block_number_agree`, `Composed.system_run_positional_block_safety`, `Composed.run_block_number_agree`, `Composed.isBlock_iff_fent` | the block lists of two correct validators agree position by position, and a block has the same number at both, at one state and across two times of an execution; a block is a meta-block with an entry that is not `⊥` |
+| Bounded concurrency, the gate's part | `Composed.bounded_concurrency_state`, `Composed.bounded_concurrency_state_nat` | a correct validator has opened no slot `s` unless it has halted in every slot up to `s − B` |
+| Bounded concurrency | `Composed.boundedConcurrency` | with a gate `B` slots wide, a correct validator participates in at most `B` instances it has not halted in, and has given the fallback consensus an input in an instance it has not halted in only if it participates in it (`Composed.BoundedConcurrencyClaim`) |
+| — | `Composed.exists_reachable`, `Composed.witness_reachable` | a reachable state exists at every configuration whose slots are valid configurations of Quantum Chorus over Coda |
+| — | `Glue.invariants_of_reachable`, `Gate.invariants_of_reachable` | every reachable state of the glue model, and of the gate model, satisfies every declared property of the model. `#veil_status Glue` in [Glue/Certify.lean](QuantumCadence/Glue/Certify.lean) and `#veil_status Gate` in [Gate/Certify.lean](QuantumCadence/Gate/Certify.lean) pin that every verification condition has a kernel-checked proof |
+
+The glue's properties hold over any orchestrator and any slot consensus
+that meet the contracts of
+[SlotInterfaces.lean](QuantumCadence/SlotInterfaces.lean)
+(`Glue.positional_log_safety`); the gate meets its contract
+(`Gate.orchestratorSafety`), and Quantum Chorus over any fallback consensus
+meets its own (`QChorus.slotConsensusSafety`).
+
+### Quantum Cadence on a fixed schedule — timed results
+
+Over every timed run of the same system that meets the premises of the
+composed system (`Composed.Premises`: (G-eager), (G-decline), the gate's
+(O-eager) and (S-clock), and per slot a validator is active in, (N-delivery),
+(L-eager), (S-clock) for its instance and (T-bounded) with Coda's premises
+for its fallback part; [docs/Premises.md](docs/Premises.md) says what each
+is), at a configuration that meets `Composed.Configured` (a gate `B ≥ 1`
+slots wide, starting times `τ ≥ 0` apart, a run that begins no later than
+slot 1's start, `D_s = start(s) + Δ`, the glue's proposers the instances',
+a root that passes the check, (L-rotation) at the window `k`), with
+`0 < Δ`, finitely many validators and proposers, a supermajority of correct
+validators, and every view of Coda with a successor. `T_s = max(GST, D_s)`;
+`Λ = 9Δ + (9k + 5)Δ` (`Composed.Lam`).
+
+| Property | Result | Statement | Further premises |
+|---|---|---|---|
+| Liveness | `Composed.liveness` | every slot `s` has its meta-block in every correct log, and every correct validator has halted in it, by `T_s + Λ` (`Composed.LivenessClaim`) | none |
+| Recovery; Section 6 (`sec:conductor`) expects a grace period | `Composed.recovery` | every slot whose starting time is at least `GST + Λ` is opened, and participated in, by every correct validator by its starting time: it is timely in the sense of Section 3 (`sec:model`) (`Composed.RecoveryClaim`) | `Δ + Λ ≤ B·τ` |
+| Censorship resistance | `Composed.censorship`, `Composed.block_censorship` | for every slot starting at or after `GST + Λ` and every correct proposer `p` of it, `p` has sent its chunks under a root `v ≠ ⊥`, every correct log has `v` at `p` in the entry of `s` by `T_s + Λ`, and so the slot is a block in every correct log (`Composed.CensorshipClaim`, `Composed.BlockCensorshipClaim`) | `Δ + Λ ≤ B·τ`; (L-instant) on timely slots (`Composed.LInstantTimely`) |
+| The gate's relies | `Composed.caller_totality`, `Composed.caller_finalization` | the gate's caller conditions (R-tot) at `d_tot = 3Δ` and (R-fin) at `Λ` hold of the gate's part of every such run, from the slot consensus's slot totality and slot halting | none |
+| Declining | `Composed.decline_window`, `Composed.run_declined_step` | a correct validator's decline of slot `s` is sent at a time in `[D_s, max(GST, D_s)]`, by its own `on_deadline` for `s` while it had not opened `s` | none |
+| Range messages | `Composed.decline_votes_delivered` | over a network that delivers every wire message alive throughout a window `[τ, max(τ, GST) + Δ]` within it, and an encoding of the decline votes by wire messages (`Batching.Encodes`, ranges among them), a correct validator's decline vote for `s` arrives by `max(GST, D_s) + Δ` | the network and the encoding, as hypotheses |
+
+(T-bounded) is the one premise here that a proof was found to need: a view
+timer of Coda that is running at GST expires by `GST + 5Δ`. Without it Coda
+has no latency constant, and the constants of Liveness, Recovery and
+Censorship resistance rest on it ([docs/Status.md](docs/Status.md),
+"Findings about the paper").
+
+### The gate (the orchestrator on a fixed schedule)
+
+[QuantumCadence/Gate.lean](QuantumCadence/Gate.lean): a correct validator
+opens slot `s` once its starting time has come, every smaller slot is
+opened, and every slot up to `s − B` is completed (halted in). The timed
+claims are over runs of the gate model that meet (O-eager) (the gate's
+(L-eager): it opens a slot as soon as it may, from GST) and the gate's
+(S-clock), at slots `ℕ`, in rely form: (R-tot) and (R-fin) are conditions
+on the caller, which the composed system discharges (above). Each timed
+claim takes `1 ≤ B`, tolerances and latencies not negative, and a time
+without a last instant. Statements in
+[Gate/Schedule.lean](QuantumCadence/Gate/Schedule.lean).
+
+| Property | Result | Statement | Premises |
+|---|---|---|---|
+| — | `Gate.orchestratorSafety` | the gate meets the orchestrator's contract (`OrchestratorSafety`) | none |
+| Boundedness | `Gate.boundedness` | an opened, uncompleted slot of a correct validator has fewer than `B` opened slots above it (`Gate.BoundednessClaim`) | none |
+| Totality | `Gate.totality`, `Gate.totality_eventual` | once a correct validator has opened a slot at `c`, every correct validator opens it by `max(c, GST) + d` (`Gate.TotalityClaim`) | (O-eager), (S-clock), (R-tot) at `d` |
+| Completion | `Gate.completion` | every correct validator has opened and completed every slot `s` by `max(GST, start(s) + Δ) + Λ` (`Gate.CompletionClaim`) | (O-eager), (S-clock), (R-tot), (R-fin); starting times that do not decrease |
+| Recovery | `Gate.opened_by`, `Gate.recovery` | every slot whose starting time is at least `GST + Λ` is opened by every correct validator by its starting time (`Gate.RecoveryClaim`) | (O-eager), (S-clock), (R-tot), (R-fin); starting times `τ` apart; `Δ + Λ ≤ B·τ` |
+| — | `Gate.eager_fires_once` | `open_slot` opens a slot at most once (what makes (O-eager) satisfiable) | none |
+| — | `Gate.gateFull`, `Gate.gateFull_toSafety` | the gate meets the orchestrator's whole contract, built as the join of the safety and the timed level, and hands back exactly the safety instance | those of Completion and Recovery |
+
+### Quantum Chorus with declining, and the slot consensus contract
+
+The safety properties of the model with the input `decline`
+([QChorus.lean](QuantumCadence/QChorus.lean)): every result of the tables
+below for Quantum Chorus holds over it, and in addition, for any fallback
+consensus that meets the safety level of its contract:
+
+| Property | Result | Statement |
+|---|---|---|
+| Quiescence | `QChorus.reachable_silent_unless_active` | a correct validator that neither participates nor has declined has sent nothing, holds no message of the slot and has finalized nothing |
+| No fallback step without participating | `QChorus.reachable_nonpart_no_fallback` | a correct validator that does not participate holds no chunk, has no fallback entry, has accepted no entry, has no clean set, has adopted nothing, has not speculated and has given the fallback consensus no input |
+| A decline is the empty vote | `QChorus.reachable_declined_vote_empty` | the vote of a correct validator that has declined is `⊥` for every proposer |
+| Only the empty outcome without participating | `QChorus.reachable_nonpart_empty_only`, `QChorus.reachable_nonpart_finalized` | every fast entry, fast-path threshold and path vote of a correct validator that does not participate is for `⊥`, and what it finalizes is the empty meta-block or backed by `Finalized` messages from `f+1` validators |
+| Exclusion | `QChorus.reachable_exclusion_if_unvoted` | if no vote sent by a correct validator names a root for proposer `p`, every meta-block finalized by a correct validator has `⊥` at `p` |
+| The halted validator's collection | `QChorus.reachable_halted_holds_quorum`, `QChorus.finalized_quorum_sound`, `QChorus.held_quorum_sound`, `QChorus.halted_certificate` | a correct validator that has halted holds `Finalized` messages for its meta-block from `2f+1` validators; and `Finalized x` from every correct member of a set of `f+1` validators determines the slot's outcome: every meta-block a correct validator finalizes is `x` |
+| The slot consensus contract | `QChorus.slotConsensusSafety`, `QChorus.slotConsensusTemporal`, `QChorus.slotConsensusFull_toSafety` | Quantum Chorus meets the contract the glue consumes (`SlotConsensusSafety`), and, over a fallback consensus with a latency constant, its timed level with `d_tot = 3Δ` and slot halting; the full instance is the join and hands back exactly the safety instance |
+
+### One slot: Quantum Chorus running Coda — safety
 
 [QuantumCadence/System.lean](QuantumCadence/System.lean) plugs Coda into
-Quantum Chorus. Each result holds in every reachable state of the composed
+Quantum Chorus, for one slot. Each result holds in every reachable state of the composed
 system (`System.Reachable c st`), and that is its only hypothesis: no
 contract, no timing, no auxiliary record. A reachable state exists only at
 a configuration `c` meeting `System.Config.Valid`
@@ -103,10 +246,10 @@ meta-block is a function on proposers.
 | Section 4.1 (`sec:qv:description`), "transferable proof of its misbehavior" | `System.evidence_sound` | two votes held by correct validators and attributed to one correct validator are equal, and two chunks held by correct validators for one correct proposer carry one root |
 | Lemma 6 (`lem:qv:complexity`), the counts | `System.one_vote`, `System.one_pathvote`, `System.one_finalized_msg`, `System.one_chunk` | a correct validator sends at most one `Vote`, one `PathVote` and one `Finalized`; a correct proposer sends each validator at most one chunk |
 | — | `System.witness_reachable` | the hypotheses can be met: a valid configuration with 4 validators, one of them Byzantine, has a reachable state |
-| Algorithm 1, line 70 (`ln:qv:input`); Algorithm 1, line 76 (`ln:qv:halt`) | `System.fb_input_enabled`, `System.halt_enabled` | the model is not narrower than the paper where Quantum Chorus hands over to Coda: the input of the adopted meta-block and the halt are enabled exactly where the paper's own conditions hold, Coda never refuses them |
+| Algorithm 1, line 70 (`ln:qv:input`); Algorithm 1, line 76 (`ln:qv:halt`) | `System.fb_input_enabled`, `System.halt_enabled` | the model is not narrower than the paper where Quantum Chorus hands over to Coda: the input of the adopted meta-block and the halt are enabled exactly where the paper's own conditions hold, Coda never refuses them. The halt is enabled for a correct validator that participates or has declined and has not halted (`QChorus.Liveness.Listening`), the input for one that participates (`QChorus.Liveness.Running`) |
 | — | `System.vectorsExist`, `System.fbAcceptsInputs` | two hypotheses of the timed results hold at this instance: the vectors the handlers build exist, and Coda accepts its inputs |
 
-### The composed system: Quantum Chorus running Coda — timed results
+### One slot: Quantum Chorus running Coda — timed results
 
 [QuantumCadence/System/Timed.lean](QuantumCadence/System/Timed.lean): the
 timed claims of the paper about the slot consensus, for Quantum Chorus
@@ -119,7 +262,7 @@ what is assumed about Coda's part of the run is the one premise
 
 | Paper | Result | Statement | Premises on the run | Hypotheses on the configuration |
 |---|---|---|---|---|
-| Lemma 3 (`lem:qv:censorship`) | `System.proposal_inclusion` | in a timely slot, every correct proposer has sent its chunks to all validators under one root `v ≠ ⊥`, and every meta-block finalized by a correct validator has `v` for it | (S-timely), (S-clock), (L-instant) | none |
+| Lemma 3 (`lem:qv:censorship`) | `System.proposal_inclusion` | in a timely slot, every correct proposer has sent its chunks to all validators under one root `v ≠ ⊥`, and every meta-block finalized by a correct validator has `v` for it | (S-timely), (S-clock), (L-instant) | `0 < Δ` |
 | Lemma 4 (`lem:qv:termination`) | `System.termination` | if every correct validator participates, every correct validator finalizes | (N-delivery), (L-eager), (S-clock), `CodaAdmissible` | `0 < Δ`; finitely many validators and proposers; a supermajority of correct validators; every view of Coda has a successor |
 | Lemma 5 (`lem:qv:eventualhalting`), first part | `System.eventual_halting` | if every correct validator participates, every correct validator halts | as Lemma 4 | as Lemma 4 |
 | Lemma 5 (`lem:qv:eventualhalting`), second part | `System.halting_by` | if every correct validator has finalized by `T`, every correct validator has halted by `max(T, GST) + Δ` | (N-delivery), (L-eager) | `0 < Δ`; finitely many validators; a supermajority of correct validators |
@@ -131,8 +274,10 @@ what is assumed about Coda's part of the run is the one premise
 `System.CodaAdmissible` (the seam, [docs/Premises.md](docs/Premises.md) §3)
 says: once a correct validator has input to Coda, Coda's part of the run
 meets Coda's own premises (the first paragraph of "Coda — timed results"
-below). It is a premise about the run and is not derived from premises
-stated on the composed run. Two runs of the composed system, under
+below), for some leader-rotation window; `System.codaAdmissible_iff` says
+it is the contract's admissibility at Coda's instance, whatever the window
+`k` the instance is built with. It is a premise about the run and is not
+derived from premises stated on the composed run. Two runs of the composed system, under
 "Supporting results", show that the premises can hold together: one on the
 fast path, in which Coda receives no input and the seam premise holds for
 lack of one (`QChorus.Witness.premises_satisfiable`), and one on the
@@ -201,18 +346,29 @@ definition named in the last column, in
 
 | Paper | Result | Statement | Premises and hypotheses | Claim |
 |---|---|---|---|---|
-| Lemma 3 (`lem:qv:censorship`) | `QChorus.proposal_inclusion` | in a timely slot, every correct proposer has sent its chunks to all validators under one root `v ≠ ⊥`, and every meta-block finalized by a correct validator has `v` for it | (S-timely), (S-clock), (L-instant); no hypothesis on the configuration | `ProposalInclusionClaim` |
+| Lemma 3 (`lem:qv:censorship`) | `QChorus.proposal_inclusion` | in a timely slot, every correct proposer has sent its chunks to all validators under one root `v ≠ ⊥`, and every meta-block finalized by a correct validator has `v` for it | (S-timely), (S-clock), (L-instant); `0 < Δ`, without which a correct validator of a timely slot can decline at `D` and vote `⊥` | `ProposalInclusionClaim` |
 | Lemma 4 (`lem:qv:termination`) | `QChorus.termination` | if every correct validator participates, every correct validator finalizes | (N-delivery), (L-eager), (S-clock), `FbAdmissible`; finitely many validators; a supermajority of correct validators; the vectors exist; the fallback consensus accepts its inputs; `0 < Δ` | `TerminationClaim` |
 | Lemma 5 (`lem:qv:eventualhalting`) | `QChorus.halting` (`QChorus.eventual_halting`, `QChorus.halting_by`) | if every correct validator participates, every correct validator halts; and if every correct validator has finalized by `T`, every correct validator has halted by `max(T, GST) + Δ` | first part: those of Lemma 4; second part: (N-delivery), (L-eager); finitely many validators; a supermajority of correct validators; the fallback consensus accepts a stop; `0 < Δ` | `HaltingClaim` |
 | Lemma 7 (`lem:qv:acc-half`) | `QChorus.accountability_half` | in a timely slot with `n = 3f+1` validators of which at most `⌊f/2⌋` are Byzantine, if some correct validator has not finalized by `D + 2Δ`, there is a proposer for which correct validators hold two of its chunks under different roots, or hold one of its chunks and votes negative for it from at least `⌊f/2⌋ + 1` validators | (S-timely), (N-delivery), (L-eager), (L-instant), (S-clock); thresholds are counts at `n = 3f+1` (`QuorumCounts f`); at most `⌊f/2⌋` Byzantine (`FewFaults f`); the deadlines are `D`, `D+Δ`, `D+2Δ`; the vectors exist; `0 < Δ` | `AccountabilityHalfClaim` |
 | Lemma 8 (`lem:qv:acc-f`) | `QChorus.accountability_f` | in a timely slot, if some correct validator has not finalized by `D + 4Δ`, there is a proposer for which some correct validator holds path votes with a fallback entry from a supermajority, or for which two correct validators hold two votes of one validator that differ | (S-timely), (N-delivery), (L-eager), (S-clock), `FbAdmissible`; the deadlines are `D`, `D+Δ`, `D+2Δ`; finitely many validators; a supermajority of correct validators; the vectors exist; the fallback consensus accepts its inputs; `0 < Δ` | `AccountabilityFClaim` |
-| Claim 2 (`clm:qv:halting`) | `QChorus.finalize_after_halt` | if a correct validator has halted by `H`, every correct validator that participates by `S` has finalized by `max(S, H, GST) + Δ` | (N-delivery), (L-eager); finitely many validators; `0 < Δ` | `FinalizeAfterHaltClaim` |
+| Claim 2 (`clm:qv:halting`), with "active" for "participating" | `QChorus.finalize_after_halt` | if a correct validator has halted by `H`, every correct validator that is active (participates or has declined) by `S` has finalized by `max(S, H, GST) + Δ` | (N-delivery), (L-eager); finitely many validators; `0 < Δ` | `FinalizeAfterHaltClaim` |
 | Section 4.1 (`sec:qv:description`), "On halting" | `QChorus.halting_bound` | if a correct validator has halted by `H` and every correct validator participates by `T`, every correct validator has halted by `max(T, H, GST) + 2Δ` | those of Claim 2 and of the second part of Lemma 5 | `HaltingBoundClaim` |
-| — | `QChorus.eager_fires_once` | a rule action that has fired is not enabled again with the same parameters (what makes "rules fire at once" satisfiable) | none | `EagerFiresOnceClaim` |
+| the same, with "active" | `QChorus.halting_totality` | if a correct validator has halted by `H` and every correct validator is active by `T`, every correct validator has halted by `max(T, H, GST) + 2Δ` | as `halting_bound` | `HaltingTotalityClaim` |
+| Empty termination ([docs/FixedSchedule.md](docs/FixedSchedule.md) §3.1) | `QChorus.empty_termination` | if every correct validator has declined by `t` and none participates before `max(t, GST) + 2Δ`, every correct validator has finalized the empty meta-block by `max(t, GST) + 2Δ` and halted by `max(t, GST) + 3Δ` | (N-delivery), only for what a validator that has only declined is owed; (L-eager); finitely many validators; a supermajority of correct validators; the vectors exist; the fallback consensus accepts a stop; `0 < Δ` | `EmptyTerminationClaim` |
+| Slot totality (the gate's (R-tot)) | `QChorus.slot_totality` | with no start before `D − Δ` and every correct validator active by `max(GST, D)` (caller conditions): if a correct validator has halted by `t`, every correct validator has halted by `max(t, GST) + 3Δ` | those of `halting_totality`, and (S-clock) | `SlotTotalityClaim` |
+| Bounded halting | `QChorus.bounded_halting`, `QChorus.bounded_halting_temporal` | if every correct validator participates by `t`, every correct validator has halted by `max(t, GST, D) + 4Δ + ℓ`, for a fallback consensus that decides within `ℓ` of the last input (`BoundedDecision`) | (N-delivery), (L-eager), (S-clock), the fallback part admissible for the bound (`FbBoundedAdmissible`); those of Lemma 4 on the configuration; the deadlines are `D`, `D+Δ`, `D+2Δ`; `0 ≤ ℓ` | `BoundedHaltingClaim` |
+| Slot halting (the gate's (R-fin)) | `QChorus.slot_halting`, `QChorus.slot_halting_temporal` | with synchronized participation at tolerance `d` (caller condition): if every correct validator is active by `t`, every correct validator has halted by `max(t, GST, D) + 2Δ + d + 4Δ + ℓ` | those of bounded halting and of empty termination; `0 ≤ d` | `SlotHaltingClaim` |
+| — | `QChorus.eager_fires_once` | a rule action that has fired is not enabled again with the same parameters (what makes "rules fire at once" satisfiable); `decline` is not a rule action | none | `EagerFiresOnceClaim` |
 
 Lemma 8 is stated in the paper for Coda; it is proven here for any fallback
 consensus whose contract gives the two-delay decision of the leaderless
 view (`unanimous_fast`), which is all the paper's proof uses of Coda.
+
+The `…_temporal` forms take the bounded decision from the contract's
+temporal level (`FallbackConsensusTemporal.bounded_decision`) instead of as
+a hypothesis. The constants `0 ≤ ℓ` and `0 ≤ d` are conditions on the
+configuration, like `0 < Δ`: the claims are generic in the time domain,
+which may have negative elements, and are false without them.
 
 Every claim stated in that file is proven. Lemma 3 and Lemma 7 are the two
 that use (L-instant), the one premise that formalizes no sentence of the
@@ -257,7 +413,10 @@ persistent memory. The statements, with what each count is of:
 
 Each holds for every *admissible* run (`Coda.Admissible`: message delivery
 within `Δ` after GST, rules fire at once, no crash after GST, punctual view
-timers, leader rotation) and under the configuration hypotheses named.
+timers, leader rotation) and under the configuration hypotheses named. The
+latency constant takes one premise more, (T-bounded), which the paper does
+not state: without it Coda has no latency constant
+([docs/Status.md](docs/Status.md), "Findings about the paper").
 
 | Paper | Result | Statement | Configuration hypotheses |
 |---|---|---|---|
@@ -265,7 +424,8 @@ timers, leader rotation) and under the configuration hypotheses named.
 | Lemma 12 (`lem:coda:termination`), in the form of the remark after it (late starts) | `Coda.termination` | the same with any time `T₀ ≥ GST` in place of GST: this is the form Quantum Chorus needs, where a validator starts Coda when it adopts | as above |
 | Section 5.1 (`sec:coda:description`), "If every correct validator inputs, every correct validator eventually outputs" | `Coda.eventual_termination` | if every correct validator eventually starts and none stops, every correct validator eventually decides | as above |
 | Section 5 (`sec:fallback-implementation`), "The leaderless view"; used by Lemma 8 (`lem:qv:acc-f`) | `Coda.unanimous_fast` | if every correct validator starts at one time `t ≥ GST` with the same meta-block and none stops by `t+Δ`, every correct validator has decided or stopped by `t+2Δ` | finitely many validators; a supermajority of correct validators; `0 < Δ` |
-| Section 5.2 (`sec:coda:model`): Coda is a fallback consensus | `Coda.fallbackConsensusTemporal`, `Coda.fallbackConsensusFull` | Coda meets the timed level of the fallback-consensus contract ([QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean)), with the contract's termination and two-delay decision being the two rows above and its admissible runs those that some labelling of their steps by Coda's actions makes admissible in the sense above (`Coda.TimedAdmissible`); the full instance is the join with `Coda.fallbackConsensusSafety` and hands back exactly that fragment (`Coda.fallbackConsensusFull_toSafety`) | those of `Coda.termination` |
+| The fallback-latency constant ([docs/FixedSchedule.md](docs/FixedSchedule.md) §6); not in the paper | `Coda.bounded_decision`, `Coda.bounded_decision_timed` | in a run admissible for the bound at the rotation window `k` (`Coda.BoundedAdmissible`: admissible, (L-rotation) at `k`, and (T-bounded): a view timer running at GST expires by `GST + 5Δ`), if every correct validator has started by `t ≥ GST` and none stops by `t + (9k + 5)Δ`, every correct validator has decided by `t + (9k + 5)Δ` (`Coda.BoundedDecisionClaim`) | those of `Coda.termination` |
+| Section 5.2 (`sec:coda:model`): Coda is a fallback consensus | `Coda.fallbackConsensusTemporal`, `Coda.fallbackConsensusFull`, `Coda.fallbackConsensusTemporal_bound`, `Coda.timedBoundedAdmissible_admissible` | Coda meets the timed level of the fallback-consensus contract ([QuantumCadence/Interfaces.lean](QuantumCadence/Interfaces.lean)), at every rotation window `k`: the contract's termination and two-delay decision are the rows above, its admissible runs those that some labelling of their steps by Coda's actions makes admissible in the sense above (`Coda.TimedAdmissible`), and its latency constant is `ℓ = (9k + 5)Δ` over the runs admissible for the bound (`Coda.TimedBoundedAdmissible`), which are admissible; the full instance is the join with `Coda.fallbackConsensusSafety` and hands back exactly that fragment (`Coda.fallbackConsensusFull_toSafety`) | those of `Coda.termination` |
 | — | `Coda.eager_fires_once` | a rule action that has fired is not enabled again with the same parameters (what makes "rules fire at once" satisfiable) | none |
 | — | `Coda.input_enabled`, `Coda.stop_enabled'` | Coda accepts an input from a correct validator that has none and has not stopped, and a stop from one that has not stopped | none |
 
@@ -279,6 +439,13 @@ timers, leader rotation) and under the configuration hypotheses named.
 | `QChorus.Witness.premises_satisfiable`, `QChorus.Witness.run_finalizes`, `QChorus.Witness.run_halts` | the premises on Quantum Chorus's runs can hold together: one configuration of the composed system (4 validators, all correct, one proposer) and one run meet (N-delivery), (L-eager), (L-instant), (S-clock), (S-timely) and every hypothesis on the configuration at once, and in that run every validator finalizes on the fast path and halts. Coda receives no input in it, so the seam premise holds in it for lack of an input ([QuantumCadence/QChorus/Witness.lean](QuantumCadence/QChorus/Witness.lean)) |
 | `System.FallbackWitness.premises_satisfiable`, `run_terminates`, `run_eventually_halts`, `run_inputs_at`, `run_decides`, `run_finalizes`, `run_halts` | the premises of the composed system's timed results can hold together while Coda runs: one configuration (4 validators, one Byzantine, which is the one proposer) and one run meet (N-delivery), (L-eager), (L-instant), (S-clock), (S-timely), `System.CodaAdmissible` and every hypothesis on the configuration at once, and a correct validator inputs to Coda in it. The proposer's chunk reaches one validator only; the correct validators vote differently, take the fallback path, input `⊥` for the proposer to Coda at `D + 2Δ`, Coda decides it in its first view, and every correct validator finalizes the meta-block that excludes the proposer and halts. `System.termination` and `System.eventual_halting` are applied to it ([QuantumCadence/System/Witness.lean](QuantumCadence/System/Witness.lean)) |
 | `Coda.Witness.unanimous_fast_premises_satisfiable`, `Coda.Witness.run_decides` | the premises of Coda's two-delay decision can hold together: one configuration (4 validators, one Byzantine) and one run of the Coda model meet every hypothesis and antecedent of `Coda.unanimous_fast` at once, and in that run every correct validator decides ([QuantumCadence/Coda/Witness.lean](QuantumCadence/Coda/Witness.lean)) |
+| `QChorus.WitnessDecline.Empty.premises_satisfiable`, `run_empty_termination`, `run_ends_empty`, `run_slot_totality` | the premises of empty termination can hold together: a run (4 validators, all correct) in which every validator declines at the deadline, the slot ends empty on the fast path and every validator halts ([QuantumCadence/QChorus/WitnessDecline.lean](QuantumCadence/QChorus/WitnessDecline.lean)) |
+| `QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable`, `run_declined_halts`, `run_finalize_after_halt`, `run_halting_totality`, `run_slot_totality` | the premises of halting totality and slot totality, the caller conditions included, can hold together: a run in which three validators finalize a non-empty meta-block on the fast path and the fourth, which only declined, finalizes it and halts through the halting gadget |
+| `QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable`, `run_decline_participate`, `run_bounded_halting`, `run_slot_halting`, `run_bounded_halting_temporal`; `QChorus.WitnessBounded.codaBoundedDecision` | the premises of bounded halting and slot halting can hold together, with Coda's bounded decision: a run in which a validator declines and then participates, and all four finalize on the fast path and halt. Nobody inputs to Coda in it, so the fallback part is admissible for the bound for lack of an input ([QuantumCadence/QChorus/WitnessBounded.lean](QuantumCadence/QChorus/WitnessBounded.lean)) |
+| `Coda.LatencyWitness.bounded_decision_premises_satisfiable`, `runG_boundedAdmissible`, `runG_bounded_decision`, `runG_contract_boundedAdmissible`, `runG_instance_boundedAdmissible` | the premises of Coda's latency constant, (T-bounded) included, can hold together in a run in which view 1 is entered before GST and its timers expire within `GST + 5Δ`; the run is admissible for the bound of Coda's contract instance at `k = 2`. Every correct validator decides at clock 0 in it, so it shows the premises consistent, not the bound tight ([QuantumCadence/Coda/Witness/Latency.lean](QuantumCadence/Coda/Witness/Latency.lean)) |
+| `Gate.Witness.premises_satisfiable`, `Gate.Witness.recovery_applies`; `Gate.run_premises_satisfiable`, `Gate.admissible_exists` | the premises of the gate's timed claims, (R-tot) and (R-fin) included, can hold together: the eager run of the gate (every opening as soon as its condition holds) meets them from every initial state, and one configuration (4 validators, one Byzantine, `B = 2`) has such a run to which Recovery applies ([QuantumCadence/Gate/Witness.lean](QuantumCadence/Gate/Witness.lean)) |
+| `Batching.batching`, `Batching.encodes_of_extending`, `Batching.premises_satisfiable` | range messages are an encoding: over a network that delivers a wire message alive throughout `[τ, max(τ, GST) + Δ]` within that window, a per-slot message encoded by wire messages (`Batching.Encodes`; a wire message stands only for messages already sent, and from a message's send on some one wire message covering it is alive throughout every window, `Encodes.covered`) arrives no earlier than it is sent and in every such window from its send on; ranges extended as deadlines pass, and kept alive, are such an encoding ([QuantumCadence/Batching.lean](QuantumCadence/Batching.lean)) |
+| `QuantumCadence.IdealFallback.boundedAdmissible_exists` | the contract's runs admissible for the bound exist at the ideal fallback consensus |
 | `QChorus.Concrete.quorumCounts_halfFaulty`, `QChorus.Concrete.fewFaults_halfFaulty`, `QChorus.Concrete.correctQuorumExists_gen` | the hypotheses on the quorum system that the timed results take hold at the concrete quorum system: with `3f+1` validators, `⌊f/2⌋` of them Byzantine, thresholds are counts (`2f+1`, `f+1`); and for every `n ≥ 3f+1` with at most `f` Byzantine, the correct validators contain a supermajority |
 
 ## The trust base, re-derived
@@ -1043,3 +1210,539 @@ info: 'System.PaperSetting.halting_bound' depends on axioms: [propext, Classical
 -/
 #guard_msgs in
 #print axioms System.PaperSetting.halting_bound
+
+/--
+info: 'Composed.system_positional_log_safety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.system_positional_log_safety
+
+/--
+info: 'Composed.system_log_gapless' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.system_log_gapless
+
+/--
+info: 'Composed.system_exists_log' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.system_exists_log
+
+/--
+info: 'Composed.system_run_positional_log_safety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.system_run_positional_log_safety
+
+/--
+info: 'Composed.system_positional_block_safety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.system_positional_block_safety
+
+/--
+info: 'Composed.block_number_agree' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.block_number_agree
+
+/--
+info: 'Composed.system_run_positional_block_safety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.system_run_positional_block_safety
+
+/--
+info: 'Composed.run_block_number_agree' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.run_block_number_agree
+
+/--
+info: 'Composed.isBlock_iff_fent' does not depend on any axioms
+-/
+#guard_msgs in
+#print axioms Composed.isBlock_iff_fent
+
+/--
+info: 'Composed.bounded_concurrency_state' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.bounded_concurrency_state
+
+/--
+info: 'Composed.bounded_concurrency_state_nat' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.bounded_concurrency_state_nat
+
+/--
+info: 'Composed.boundedConcurrency' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.boundedConcurrency
+
+/--
+info: 'Composed.exists_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.exists_reachable
+
+/--
+info: 'Composed.witness_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.witness_reachable
+
+/--
+info: 'Glue.invariants_of_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Glue.invariants_of_reachable
+
+/--
+info: 'Gate.invariants_of_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.invariants_of_reachable
+
+/--
+info: 'Glue.positional_log_safety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Glue.positional_log_safety
+
+/--
+info: 'Gate.orchestratorSafety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.orchestratorSafety
+
+/--
+info: 'QChorus.slotConsensusSafety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slotConsensusSafety
+
+/--
+info: 'Composed.liveness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.liveness
+
+/--
+info: 'Composed.recovery' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.recovery
+
+/--
+info: 'Composed.censorship' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.censorship
+
+/--
+info: 'Composed.block_censorship' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.block_censorship
+
+/--
+info: 'Composed.caller_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.caller_totality
+
+/--
+info: 'Composed.caller_finalization' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.caller_finalization
+
+/--
+info: 'Composed.decline_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.decline_window
+
+/--
+info: 'Composed.run_declined_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.run_declined_step
+
+/--
+info: 'Composed.decline_votes_delivered' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.decline_votes_delivered
+
+/--
+info: 'Gate.boundedness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.boundedness
+
+/--
+info: 'Gate.totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.totality
+
+/--
+info: 'Gate.totality_eventual' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.totality_eventual
+
+/--
+info: 'Gate.completion' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.completion
+
+/--
+info: 'Gate.opened_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.opened_by
+
+/--
+info: 'Gate.recovery' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.recovery
+
+/--
+info: 'Gate.eager_fires_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.eager_fires_once
+
+/--
+info: 'Gate.gateFull' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.gateFull
+
+/--
+info: 'Gate.gateFull_toSafety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.gateFull_toSafety
+
+/--
+info: 'QChorus.reachable_silent_unless_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_silent_unless_active
+
+/--
+info: 'QChorus.reachable_nonpart_no_fallback' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_nonpart_no_fallback
+
+/--
+info: 'QChorus.reachable_declined_vote_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_declined_vote_empty
+
+/--
+info: 'QChorus.reachable_nonpart_empty_only' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_nonpart_empty_only
+
+/--
+info: 'QChorus.reachable_nonpart_finalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_nonpart_finalized
+
+/--
+info: 'QChorus.reachable_exclusion_if_unvoted' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_exclusion_if_unvoted
+
+/--
+info: 'QChorus.reachable_halted_holds_quorum' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.reachable_halted_holds_quorum
+
+/--
+info: 'QChorus.finalized_quorum_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.finalized_quorum_sound
+
+/--
+info: 'QChorus.held_quorum_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.held_quorum_sound
+
+/--
+info: 'QChorus.halted_certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.halted_certificate
+
+/--
+info: 'QChorus.slotConsensusTemporal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slotConsensusTemporal
+
+/--
+info: 'QChorus.slotConsensusFull_toSafety' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slotConsensusFull_toSafety
+
+/--
+info: 'QChorus.halting_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.halting_totality
+
+/--
+info: 'QChorus.empty_termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.empty_termination
+
+/--
+info: 'QChorus.slot_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slot_totality
+
+/--
+info: 'QChorus.bounded_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.bounded_halting
+
+/--
+info: 'QChorus.bounded_halting_temporal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.bounded_halting_temporal
+
+/--
+info: 'QChorus.slot_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slot_halting
+
+/--
+info: 'QChorus.slot_halting_temporal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slot_halting_temporal
+
+/--
+info: 'Coda.bounded_decision' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.bounded_decision
+
+/--
+info: 'Coda.bounded_decision_timed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.bounded_decision_timed
+
+/--
+info: 'Coda.fallbackConsensusTemporal_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.fallbackConsensusTemporal_bound
+
+/--
+info: 'Coda.timedBoundedAdmissible_admissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.timedBoundedAdmissible_admissible
+
+/--
+info: 'QChorus.WitnessDecline.Empty.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.Empty.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessDecline.Empty.run_empty_termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.Empty.run_empty_termination
+
+/--
+info: 'QChorus.WitnessDecline.Empty.run_ends_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.Empty.run_ends_empty
+
+/--
+info: 'QChorus.WitnessDecline.Empty.run_slot_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.Empty.run_slot_totality
+
+/--
+info: 'QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessDecline.DeclinedHalt.run_declined_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.DeclinedHalt.run_declined_halts
+
+/--
+info: 'QChorus.WitnessDecline.DeclinedHalt.run_finalize_after_halt' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.DeclinedHalt.run_finalize_after_halt
+
+/--
+info: 'QChorus.WitnessDecline.DeclinedHalt.run_halting_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.DeclinedHalt.run_halting_totality
+
+/--
+info: 'QChorus.WitnessDecline.DeclinedHalt.run_slot_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessDecline.DeclinedHalt.run_slot_totality
+
+/--
+info: 'QChorus.WitnessBounded.codaBoundedDecision' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessBounded.codaBoundedDecision
+
+/--
+info: 'QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessBounded.DeclineParticipate.run_decline_participate' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessBounded.DeclineParticipate.run_decline_participate
+
+/--
+info: 'QChorus.WitnessBounded.DeclineParticipate.run_bounded_halting' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessBounded.DeclineParticipate.run_bounded_halting
+
+/--
+info: 'QChorus.WitnessBounded.DeclineParticipate.run_slot_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessBounded.DeclineParticipate.run_slot_halting
+
+/--
+info: 'QChorus.WitnessBounded.DeclineParticipate.run_bounded_halting_temporal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessBounded.DeclineParticipate.run_bounded_halting_temporal
+
+/--
+info: 'Coda.LatencyWitness.bounded_decision_premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.LatencyWitness.bounded_decision_premises_satisfiable
+
+/--
+info: 'Coda.LatencyWitness.runG_boundedAdmissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.LatencyWitness.runG_boundedAdmissible
+
+/--
+info: 'Coda.LatencyWitness.runG_bounded_decision' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.LatencyWitness.runG_bounded_decision
+
+/--
+info: 'Coda.LatencyWitness.runG_contract_boundedAdmissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.LatencyWitness.runG_contract_boundedAdmissible
+
+/--
+info: 'Coda.LatencyWitness.runG_instance_boundedAdmissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.LatencyWitness.runG_instance_boundedAdmissible
+
+/--
+info: 'Gate.Witness.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.Witness.premises_satisfiable
+
+/--
+info: 'Gate.Witness.recovery_applies' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.Witness.recovery_applies
+
+/--
+info: 'Gate.run_premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.run_premises_satisfiable
+
+/--
+info: 'Gate.admissible_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.admissible_exists
+
+/--
+info: 'Batching.batching' depends on axioms: [propext]
+-/
+#guard_msgs in
+#print axioms Batching.batching
+
+/--
+info: 'Batching.encodes_of_extending' depends on axioms: [propext]
+-/
+#guard_msgs in
+#print axioms Batching.encodes_of_extending
+
+/--
+info: 'Batching.premises_satisfiable' depends on axioms: [propext]
+-/
+#guard_msgs in
+#print axioms Batching.premises_satisfiable
+
+/--
+info: 'QuantumCadence.IdealFallback.boundedAdmissible_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QuantumCadence.IdealFallback.boundedAdmissible_exists
