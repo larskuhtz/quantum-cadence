@@ -20,8 +20,8 @@ satisfy every premise of the composed claims
 the parameter assumption `Δ + Λ ≤ B·τ`, at `n = 3f + 1 = 4` with the
 concrete quorum system passed explicitly.
 
-The proven composed claims are then applied to the run (`run_liveness`,
-`run_recovery`, `run_censorship`, `run_block_censorship`,
+The proven composed claims are then applied to the run (`run_totality`,
+`run_liveness`, `run_recovery`, `run_censorship`, `run_block_censorship`,
 `run_boundedConcurrency`, and the gate's caller conditions
 `run_callerTotality`, `run_callerFinalization`): the check that the
 premise set shown here is the one the claims take. `recovery_applies` shows
@@ -133,8 +133,8 @@ composed system, meet at once, at `Δ = 1` and `τ = 1 > 0`: `0 < Δ`, the
 configuration (`Configured`, with (L-rotation) at `k = 2`), the parameter
 assumption `Δ + Λ ≤ B·τ`, every premise on the run (`Premises`), and
 (L-instant) on every timely slot (`LInstantTimely`) — everything
-`Composed.liveness`, `Composed.recovery`, `Composed.censorship` and
-`Composed.block_censorship` take besides the configuration facts of the
+`Composed.totality`, `Composed.liveness`, `Composed.recovery`,
+`Composed.censorship` and `Composed.block_censorship` take besides the configuration facts of the
 types (finitely many validators and proposers, a correct supermajority,
 every view with a successor: `succW`). -/
 theorem premises_satisfiable :
@@ -161,6 +161,17 @@ theorem run_liveness : ∀ s i, Correct i →
     ∃ n x, run.clk n ≤ max run.gst (cW.t_dead s) + Lam 1 2 ∧
       Glue.AppendedIn (run.at' n) i s x ∧ HaltedIn (run.at' n) i s :=
   liveness 33 1 0 1 2 cW succW one_pos thG configured run premises
+
+/-- `Composed.totality` at this run: the openings of every slot are within
+`3Δ` of one another, and every correct validator opens every slot by
+`T_s + Λ`. -/
+theorem run_totality : ∀ s,
+    (∀ n i, Correct i → Gate.Opened (run.at' n).os i s →
+      ∀ j, Correct j → ∃ m, run.clk m ≤ max (run.clk n) run.gst + 3 • 1 ∧
+        Gate.Opened (run.at' m).os j s) ∧
+    ∀ i, Correct i → ∃ n, run.clk n ≤ max run.gst (cW.t_dead s) + Lam 1 2 ∧
+      Gate.Opened (run.at' n).os i s :=
+  totality 33 1 0 1 2 cW succW one_pos thG configured run premises
 
 /-- `Composed.recovery` at this run: every slot from `32` on is opened and
 participated in by every correct validator by its starting time. -/
@@ -222,6 +233,12 @@ info: 'Composed.Witness.run_liveness' depends on axioms: [propext, Classical.cho
 -/
 #guard_msgs in
 #print axioms Composed.Witness.run_liveness
+
+/--
+info: 'Composed.Witness.run_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.run_totality
 
 /--
 info: 'Composed.Witness.run_recovery' depends on axioms: [propext, Classical.choice, Quot.sound]

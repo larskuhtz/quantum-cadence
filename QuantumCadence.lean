@@ -158,19 +158,24 @@ meets its own (`QChorus.slotConsensusSafety`).
 
 Over every timed run of the same system that meets the premises of the
 composed system (`Composed.Premises`: (G-eager), (G-decline), the gate's
-(O-eager) and (S-clock), and per slot a validator is active in, (N-delivery),
-(L-eager), (S-clock) for its instance and (T-bounded) with Coda's premises
-for its fallback part; [docs/Premises.md](docs/Premises.md) says what each
-is), at a configuration that meets `Composed.Configured` (a gate `B ≥ 1`
-slots wide, starting times `τ ≥ 0` apart, a run that begins no later than
-slot 1's start, `D_s = start(s) + Δ`, the glue's proposers the instances',
-a root that passes the check, (L-rotation) at the window `k`), with
+(O-eager) and (S-clock), and per slot a validator is active in, the
+instance stepped infinitely often (`Composed.SlotScheduled`, a condition on
+the scheduler met by idle ticks), (N-delivery), (L-eager), (S-clock) for
+the instance and (T-bounded) with Coda's premises for its fallback part;
+[docs/Premises.md](docs/Premises.md) says what each is), at a configuration
+that meets `Composed.Configured` (a gate `B ≥ 1` slots wide, starting times
+`τ` apart with `0 ≤ τ`, a run that begins no later than slot 1's start,
+`D_s = start(s) + Δ`, the glue's proposers the instances', a root that
+passes the check, (L-rotation) at the window `k`), with
 `0 < Δ`, finitely many validators and proposers, a supermajority of correct
 validators, and every view of Coda with a successor. `T_s = max(GST, D_s)`;
-`Λ = 9Δ + (9k + 5)Δ` (`Composed.Lam`).
+`Λ = 9Δ + (9k + 5)Δ` (`Composed.Lam`). At `τ = 0` no run meets the premises
+((G-decline) would ask infinitely many steps by one time), so the timed
+claims are vacuous there; the witness below has `τ = 1`.
 
 | Property | Result | Statement | Further premises |
 |---|---|---|---|
+| Totality; Section 6 (`sec:conductor`) expects openings within a constant of one another | `Composed.totality` | once a correct validator has opened slot `s` at `c`, every correct validator opens `s` by `max(c, GST) + 3Δ`, and every correct validator opens every slot by `T_s + Λ`: no slot is skipped (`Composed.TotalityClaim`) | none |
 | Liveness | `Composed.liveness` | every slot `s` has its meta-block in every correct log, and every correct validator has halted in it, by `T_s + Λ` (`Composed.LivenessClaim`) | none |
 | Recovery; Section 6 (`sec:conductor`) expects a grace period | `Composed.recovery` | every slot whose starting time is at least `GST + Λ` is opened, and participated in, by every correct validator by its starting time: it is timely in the sense of Section 3 (`sec:model`) (`Composed.RecoveryClaim`) | `Δ + Λ ≤ B·τ` |
 | Censorship resistance | `Composed.censorship`, `Composed.block_censorship` | for every slot starting at or after `GST + Λ` and every correct proposer `p` of it, `p` has sent its chunks under a root `v ≠ ⊥`, every correct log has `v` at `p` in the entry of `s` by `T_s + Λ`, and so the slot is a block in every correct log (`Composed.CensorshipClaim`, `Composed.BlockCensorshipClaim`) | `Δ + Λ ≤ B·τ`; (L-instant) on timely slots (`Composed.LInstantTimely`) |
@@ -441,7 +446,7 @@ not state: without it Coda has no latency constant
 | `QChorus.Witness.premises_satisfiable`, `QChorus.Witness.run_finalizes`, `QChorus.Witness.run_halts` | the premises on Quantum Chorus's runs can hold together: one configuration of the composed system (4 validators, all correct, one proposer) and one run meet (N-delivery), (L-eager), (L-instant), (S-clock), (S-timely) and every hypothesis on the configuration at once, and in that run every validator finalizes on the fast path and halts. Coda receives no input in it, so the seam premise holds in it for lack of an input ([QuantumCadence/QChorus/Witness.lean](QuantumCadence/QChorus/Witness.lean)) |
 | `System.FallbackWitness.premises_satisfiable`, `run_terminates`, `run_eventually_halts`, `run_inputs_at`, `run_decides`, `run_finalizes`, `run_halts` | the premises of the composed system's timed results can hold together while Coda runs: one configuration (4 validators, one Byzantine, which is the one proposer) and one run meet (N-delivery), (L-eager), (L-instant), (S-clock), (S-timely), `System.CodaAdmissible` and every hypothesis on the configuration at once, and a correct validator inputs to Coda in it. The proposer's chunk reaches one validator only; the correct validators vote differently, take the fallback path, input `⊥` for the proposer to Coda at `D + 2Δ`, Coda decides it in its first view, and every correct validator finalizes the meta-block that excludes the proposer and halts. `System.termination` and `System.eventual_halting` are applied to it ([QuantumCadence/System/Witness.lean](QuantumCadence/System/Witness.lean)) |
 | `Coda.Witness.unanimous_fast_premises_satisfiable`, `Coda.Witness.run_decides` | the premises of Coda's two-delay decision can hold together: one configuration (4 validators, one Byzantine) and one run of the Coda model meet every hypothesis and antecedent of `Coda.unanimous_fast` at once, and in that run every correct validator decides ([QuantumCadence/Coda/Witness.lean](QuantumCadence/Coda/Witness.lean)) |
-| `Composed.Witness.premises_satisfiable`, `run_liveness`, `run_recovery`, `run_censorship`, `run_block_censorship`, `run_boundedConcurrency`, `run_callerTotality`, `run_callerFinalization`, `recovery_applies` | the premises of the composed claims can hold together: one configuration (4 validators, `n = 3f+1`, `f = 1`, nobody Byzantine; one proposer per slot; `Δ = τ = 1`, `k = 2`, `Λ = 32`, `B = 33`, the least width with `Δ + Λ ≤ B·τ`) and one run of the composed system meet `Composed.Configured`, the parameter assumption, `Composed.Premises` and `Composed.LInstantTimely` at once, and Liveness, Recovery, Censorship resistance, its block form, bounded concurrency and the gate's two relies are applied to it, Recovery's antecedent holding from slot 32 on. It is a regular run: GST is 0, every slot is opened at its starting time and ends on the fast path, nobody declines, and Coda receives no input, so its part is admissible for lack of one ([QuantumCadence/Composed/Witness.lean](QuantumCadence/Composed/Witness.lean)) |
+| `Composed.Witness.premises_satisfiable`, `run_totality`, `run_liveness`, `run_recovery`, `run_censorship`, `run_block_censorship`, `run_boundedConcurrency`, `run_callerTotality`, `run_callerFinalization`, `recovery_applies` | the premises of the composed claims can hold together: one configuration (4 validators, `n = 3f+1`, `f = 1`, nobody Byzantine; one proposer per slot; `Δ = τ = 1`, `k = 2`, `Λ = 32`, `B = 33`, the least width with `Δ + Λ ≤ B·τ`) and one run of the composed system meet `Composed.Configured`, the parameter assumption, `Composed.Premises` and `Composed.LInstantTimely` at once, and Totality, Liveness, Recovery, Censorship resistance, its block form, bounded concurrency and the gate's two relies are applied to it, Recovery's antecedent holding from slot 32 on. It is a regular run: GST is 0, every slot is opened at its starting time and ends on the fast path, nobody declines, and Coda receives no input, so its part is admissible for lack of one ([QuantumCadence/Composed/Witness.lean](QuantumCadence/Composed/Witness.lean)) |
 | `Composed.Witness.Fallback.premises_satisfiable`, `Composed.Witness.Fallback.run_bounded_halting` | the premises of bounded halting can hold together with Coda's bound in use: on the run of `System.FallbackWitness` (one slot, the correct validators input to Coda at `D + 2Δ`), the fallback part is admissible for Coda's bound at `k = 2` with a correct input, and `QChorus.bounded_halting` is applied to it ([QuantumCadence/Composed/Witness/Fallback.lean](QuantumCadence/Composed/Witness/Fallback.lean)) |
 | `QChorus.WitnessDecline.Empty.premises_satisfiable`, `run_empty_termination`, `run_ends_empty`, `run_slot_totality` | the premises of empty termination can hold together: a run (4 validators, all correct) in which every validator declines at the deadline, the slot ends empty on the fast path and every validator halts ([QuantumCadence/QChorus/WitnessDecline.lean](QuantumCadence/QChorus/WitnessDecline.lean)) |
 | `QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable`, `run_declined_halts`, `run_finalize_after_halt`, `run_halting_totality`, `run_slot_totality` | the premises of halting totality and slot totality, the caller conditions included, can hold together: a run in which three validators finalize a non-empty meta-block on the fast path and the fourth, which only declined, finalizes it and halts through the halting gadget |
@@ -1330,6 +1335,12 @@ info: 'QChorus.slotConsensusSafety' depends on axioms: [propext, Classical.choic
 #print axioms QChorus.slotConsensusSafety
 
 /--
+info: 'Composed.totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.totality
+
+/--
 info: 'Composed.liveness' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -1756,6 +1767,12 @@ info: 'Composed.Witness.premises_satisfiable' depends on axioms: [propext, Class
 -/
 #guard_msgs in
 #print axioms Composed.Witness.premises_satisfiable
+
+/--
+info: 'Composed.Witness.run_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.run_totality
 
 /--
 info: 'Composed.Witness.run_liveness' depends on axioms: [propext, Classical.choice, Quot.sound]

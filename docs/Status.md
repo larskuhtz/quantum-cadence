@@ -83,7 +83,8 @@ reports in [dev/](dev/) name the files):
 * **The composed timed claims**
   ([Composed/](../QuantumCadence/Composed/Liveness.lean);
   [dev/ComposedReport.md](dev/ComposedReport.md)): the gate's relies
-  discharged at `d_tot = 3Δ` and `Λ = 9Δ + (9k + 5)Δ`; Liveness (every slot
+  discharged at `d_tot = 3Δ` and `Λ = 9Δ + (9k + 5)Δ`; Totality (openings
+  of a slot within `3Δ` of one another after GST, no slot skipped); Liveness (every slot
   in every correct log and halted in by `T_s + Λ`), Recovery (every slot
   from `GST + Λ` on is timely, under `Δ + Λ ≤ B·τ`), Censorship resistance
   and its block form, bounded concurrency (at most `B` unhalted instances
@@ -273,7 +274,8 @@ reports in [dev/](dev/) name the files):
 
 Open on the fixed schedule (the independent reading after C4,
 [dev/ReadingAfterC4.md](dev/ReadingAfterC4.md), found no break and the gaps
-below; the stage reports add the rest):
+below; so did the final reading, [dev/ReadingFinal.md](dev/ReadingFinal.md),
+whose points are closed; the stage reports add the rest):
 
 * **A composed run with a stall** (FixedSchedule.md §10, question 6): a
   run before GST in which correct validators fall behind and decline, and
@@ -653,3 +655,12 @@ repository exists.
   into the index page, Status, Premises, Design and the guide: the
   composed premises are jointly satisfiable in a regular run; the run with
   a stall stays open.
+* 2026-12-07, review — the final independent reading
+  ([dev/ReadingFinal.md](dev/ReadingFinal.md)) found no break. Closed: the
+  scheduling condition inside per-slot admissibility (every started
+  instance stepped infinitely often) is named, `Composed.SlotScheduled`,
+  and listed with the premises; the composed Totality is a theorem,
+  `Composed.totality`, applied to the witness; (G-decline) is described as
+  assumed; `τ = 0`, where no run meets the premises, is documented;
+  `chunk_participating` moved to the Quantum Chorus family; the fallback
+  witness guards its quorum system.

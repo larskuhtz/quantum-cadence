@@ -24,9 +24,14 @@ the premises it names.
 * **The instances' runs**: `slotRun` read back on the composed run, and the
   contract's admissibility of a started instance (`slot_admissible`).
 
-`Quantum Chorus` facts used here that its model does not state as a
-property: a chunk of proposer `p` is sent only once `p`'s validator
-participates (`chunk_participating`). -/
+* **Per-slot admissibility includes the scheduling condition**
+  (`SlotAdmissible.scheduled`).
+
+Enabledness of Quantum Chorus's inputs (`enabled_participate`,
+`enabled_propose`) is read off the model here; that a chunk is sent only
+by a participant is a reachable-state fact of the model, proven in
+[QChorus/Compose.lean](../QChorus/Compose.lean)
+(`QChorus.chunk_participating`). -/
 
 open QuantumCadence
 open scoped QuantumCadence.Timed
@@ -39,7 +44,7 @@ open Classical
 
 attribute [local instance] Gate.natSlotOrder
 
-/-! ## A fact about Quantum Chorus: a chunk is sent by a participant -/
+/-! ## Enabledness of Quantum Chorus's inputs -/
 
 section Chunk
 
@@ -54,39 +59,6 @@ variable {node nodeset proposer val vvec pvec fmb entry mb time fbstate : Type}
 set_option hygiene false in
 /-- The transition system of Quantum Chorus. -/
 local notation "QSys" => QChorus.relationalTransitionSystem node nodeset proposer val vvec pvec fmb entry mb time fbstate
-
-/-- **A chunk of proposer `p` is sent only once `p`'s validator
-participates**: only `propose` sends one, and it starts participation. -/
-theorem chunk_participating {th : QChorus.Theory node nodeset proposer val vvec pvec fmb entry mb time fbstate}
-    {st : QChorus.State (QChorus.FieldAbstractType node nodeset proposer val vvec pvec fmb entry mb time fbstate)}
-    (hr : (QSys).reachable th st) :
-    ∀ p R w, st.msg_chunk p R w = true → st.local_participating (th.pnode p) = true := by
-  induction hr with
-  | init st _ hi =>
-    intro p R w h
-    simp [QChorus.msg_chunk.init hi p R w] at h
-  | step st st' _ hn ih =>
-    obtain ⟨l, htr⟩ := hn
-    intro p R w h
-    by_cases hin : QChorus.Label.isInput l
-    · cases l with
-      | participate i =>
-        rw [QChorus.participate.frame_msg_chunk htr] at h
-        exact QChorus.local_participating.mono htr _ (ih p R w h)
-      | decline i e =>
-        rw [QChorus.decline.frame_msg_chunk htr] at h
-        exact QChorus.local_participating.mono htr _ (ih p R w h)
-      | propose i q v =>
-        by_cases hq : p = q ∧ w = v
-        · obtain ⟨rfl, -⟩ := hq
-          rw [(QChorus.propose_chunk_tr htr).1]
-          exact QChorus.propose_participates_tr htr
-        · have hne : p ≠ q ∨ w ≠ v := by tauto
-          rw [QChorus.propose_chunk_frame_tr htr p R w hne] at h
-          exact QChorus.local_participating.mono htr _ (ih p R w h)
-      | _ => exact absurd hin id
-    · rw [QChorus.msg_chunk_internal hin htr] at h
-      exact QChorus.local_participating.mono htr _ (ih p R w h)
 
 /-- Turn an enabledness goal of Quantum Chorus into the action's guards. -/
 local macro "qchorus_enabled" : tactic =>
@@ -411,7 +383,7 @@ theorem participates_by [NoMaxOrder time] (hpa : ProposersAgree c th) (hroot : R
     obtain ⟨q', htr⟩ := enabled_propose (fb := fbOf c) (th := System.qtheory (c.slotCfg y)) (st := q) (p := p)
       (v := some v) hi hp hnp
       (fun R w hc => hnp (by
-        have := chunk_participating (fb := fbOf c) hreach p R w hc
+        have := QChorus.chunk_participating (fb := fbOf c) hreach p R w hc
         rw [show (System.qtheory (c.slotCfg y)).pnode p = i from hp] at this
         exact this))
       (by simpa [System.qtheory, System.good, Config.slotCfg] using hv) (by simp [System.qtheory])
@@ -491,6 +463,12 @@ theorem slotRun_at'_eq {x : ℕ} (p p' : (slotC c th x).Projection r.toLRun) (k 
 /-- Two labellings of a slot's run see the same clock. -/
 theorem slotRun_clk_eq {x : ℕ} (p p' : (slotC c th x).Projection r.toLRun) (k : ℕ) :
     (slotRun p).clk k = (slotRun p').clk k := rfl
+
+/-- **Per-slot admissibility includes the scheduling condition**: an
+instance admissible for its timing model is read through a `Projection`,
+which carries that the instance is stepped infinitely often. -/
+theorem SlotAdmissible.scheduled {Δ : time} (hs : SlotAdmissible Δ r) : SlotScheduled r :=
+  fun x ht => let ⟨p, _⟩ := hs x ht; p.scheduled
 
 end Run
 

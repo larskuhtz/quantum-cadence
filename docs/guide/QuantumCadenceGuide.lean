@@ -120,6 +120,8 @@ meets the premises named in each statement:
 * *Bounded concurrency*: a correct validator participates in at most `B`
   slots it has not halted in, and runs Coda in none other.
   {decl}`Composed.boundedConcurrency`
+* *Totality*: correct validators open every slot, within `3Δ` of one
+  another after GST. {decl}`Composed.totality`
 * *Liveness, recovery, censorship resistance*: every slot `s` is in every
   correct log, and halted in, by `max(GST, D_s) + Λ` with
   `Λ = 9Δ + (9k + 5)Δ`; if `Δ + Λ ≤ B·τ`, every slot that starts at

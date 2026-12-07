@@ -233,7 +233,21 @@ admissible for the bound:
 
 {defn Composed.CodaBounded}
 
+{defn Composed.SlotScheduled}
+
 {defn Composed.SlotAdmissible}
+
+The scheduling condition is not in the paper, and it is part of per-slot
+admissibility rather than a premise of its own: an instance's part of the
+run is read at the instance's own steps, and a run of the part is
+infinite, so every started instance has to be stepped infinitely often
+({decl}`Composed.SlotAdmissible.scheduled`). It asks something of the
+scheduler, not of the protocol. An instance can always take an idle tick
+to the run's clock, which changes nothing but its clock, and every
+conclusion below is read at the composed run's indices, so the count of
+an instance's own steps appears in none. The composed witness meets it by
+a dovetail: every slot's instance ticks again at infinitely many clock
+readings.
 
 {defn Composed.Premises}
 
@@ -243,7 +257,12 @@ bound ({decl}`Gate.totality`, {decl}`Gate.completion`,
 {decl}`Gate.recovery`). In the composed system those relies are theorems,
 from `slot_totality` and `slot_halting` at the tolerance `3Δ`
 ({decl}`Composed.caller_totality`, {decl}`Composed.caller_finalization`).
-What is left:
+What is left, first the gate's totality read on the composed run, which is
+what {cite}`sec:conductor` expects of the Conductor's openings:
+
+{defn Composed.TotalityClaim}
+
+{claim Composed.totality}
 
 {defn Composed.LivenessClaim}
 
@@ -323,6 +342,10 @@ the composed system, a correct validator's decline votes arrive by
   it.
 * *`Λ` grows with `k`*, and the gate's width must be at least
   `(Δ + Λ)/τ` for Recovery.
+* *Starting times `τ = 0` apart* are admitted by the configuration, but no
+  run then meets the premises ((G-decline) would ask infinitely many
+  openings or declines by one time), so the timed claims say nothing
+  there. The witness has `τ = 1`.
 * *A negative vote* no longer always says that a chunk was late: it may be
   a decline. In a timely slot, with `0 < Δ`, no correct validator
   declines, and the accountability lemmas count negative votes only there.

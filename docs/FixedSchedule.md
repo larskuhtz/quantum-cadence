@@ -485,6 +485,11 @@ at `d = d_tot = 3Δ`):
   participates in at most `B` instances in which it has not halted, and has
   given the fallback consensus an input in no other instance it has not
   halted in;
+* `Composed.totality` — the openings of every slot by correct validators
+  are within `d_tot` of one another after GST, and every correct validator
+  opens every slot `s` by `T_s + Λ`, so no slot is skipped: the gate's
+  Totality and Completion with (R-tot) and (R-fin) discharged; no use of
+  the parameter assumption;
 * `Composed.liveness` — every slot `s` has its meta-block in every correct
   log, and every correct validator has halted in it, by `T_s + Λ`; no use of
   the parameter assumption;
@@ -764,17 +769,18 @@ declined, the premise asks those steps of it too.
 | Tag | Statement | Kind, and where it comes from |
 |---|---|---|
 | (G-eager) | While a handler of the glue is enabled at a correct validator (`on_open`, `on_propose`, `on_deadline`, `on_halt`, `append`), time does not pass beyond `max(now, GST)`. | Premise on runs of the composed system. "Every rule fires as soon as its condition holds"; "Local computation is instantaneous" (Section 4.1 (`sec:qv:description`), Section 3 (`sec:model`)). The same form as (L-eager), over the glue's enumerated labels. |
-| (G-decline), punctual declining | For every slot `s` and correct validator: by `max(GST, D_s)` it has opened `s` or declined it. | A consequence of (G-eager) for `on_deadline` and of synchronized clocks, stated as a row of its own because the per-slot claims take it as the caller condition "active by `T_s`". A decline is never before `D_s`: the guard of `decline`. |
+| (G-decline), punctual declining | For every slot `s` and correct validator: by `max(GST, D_s)` it has opened `s` or declined it. | Premise on runs of the composed system, assumed and stated by its effect. It is what (G-eager) for `on_deadline` and synchronized clocks give in the protocol, but it is not derived from them: `on_deadline` is enabled only once the instance's own clock has reached `D_s` (`deadline_passed`), and the instance's (S-clock) is asked only of a slot a correct validator is already active in, so for an untouched slot nothing in the other premises makes its clock follow the run's. The per-slot claims take it as the caller condition "active by `T_s`". A decline is never before `D_s`: the guard of `decline`. |
 | (O-eager), punctual opening | While `open_slot i s` is enabled at a correct validator, time does not pass beyond `max(now, GST)`. | Premise on runs of the gate. Same source as (G-eager). |
 | Synchronized participation at tolerance `d` | Once a correct validator participates in the slot at `u`, every correct validator participates by `max(u, GST) + d`. | Caller condition of `slot_halting`. Discharged in the composition from the gate's Totality at `d = d_tot`. |
 | No start before `D − Δ` | A correct validator that participates at time `u` has `D ≤ u + Δ`. | Caller condition of `slot_totality`. Discharged from the gate's first condition and `D_s = start(s) + Δ`. |
-| Per-slot admissibility | For every slot a correct validator is active in: the run of its instance meets (N-delivery), (L-eager), (S-clock), (S-config), and its fallback part is admissible for the bound of §6. | Premise on runs of the composed system: the premises of Design §7.1, for each instance. "Active in", not "participates in": a declined instance takes steps. |
+| Per-slot admissibility | For every slot a correct validator is active in: the instance is stepped infinitely often, the run of its instance meets (N-delivery), (L-eager), (S-clock), (S-config), and its fallback part is admissible for the bound of §6. | Premise on runs of the composed system: the premises of Design §7.1, for each instance. "Active in", not "participates in": a declined instance takes steps. The scheduling condition (`Composed.SlotScheduled`) is a condition on the scheduler, not on the protocol: an instance's run is read at its own steps and is infinite, a `tick` to the run's clock is always enabled, and idle ticks meet it. |
 | Proposing at the opening | A correct proposer of `s` calls `propose` when it opens `s`. | Part of the glue's rule `on_open`, and a theorem, not a premise: (G-eager) forces the glue's `on_propose`, which is enabled once the configuration has a root that passes the check (`RootAvailable`, a condition on the configuration like `VectorsExist`). Liveness needs it too: a correct proposer participates only through `propose`, and one that has opened a slot cannot decline it (finding F-X2-1, [dev/ComposedReport.md](dev/ComposedReport.md) §4). |
 | (T-bounded) | A view timer of a correct validator that entered its view before GST has expired by `GST + 5Δ`. | Premise on runs of Coda, for the latency constant only. **A finding** (§6). |
 | (L-rotation) at a fixed `k` | Every `k` consecutive views contain one with a correct leader, for the `k` that `ℓ_fb` is stated with. | (L-rotation) of Design §7.1 with its window named; round-robin among `n` validators of which at most `f` are Byzantine gives `k = f+1` (Design §7.1 names the looser `k = n`). |
 
-Configuration of the composed claims: `n = 3f+1`; starting times `τ` apart,
-`D_s = start(s) + Δ`; the run begins no later than `start(1)`; the gate `B`
+Configuration of the composed claims: `n = 3f+1`; starting times `τ` apart
+(`0 ≤ τ`; at `τ = 0` no run meets (G-decline), so the claims are vacuous
+there), `D_s = start(s) + Δ`; the run begins no later than `start(1)`; the gate `B`
 slots wide; a proposer assignment per slot; for Recovery and Censorship
 resistance `Δ + Λ ≤ B·τ`.
 
@@ -1030,7 +1036,11 @@ formalization are kept where the content is the same.
 
 **Readings that are not the author's.** After O2 and C4, and after X5: a
 separate session reads the theorem statements against §3 and tries to break
-§4.1, §4.3 and §4.5 under the rules as the models state them.
+§4.1, §4.3 and §4.5 under the rules as the models state them. The
+readings after C4 and after X3 and X4 are
+[dev/ReadingAfterC4.md](dev/ReadingAfterC4.md) and
+[dev/ReadingFinal.md](dev/ReadingFinal.md), each with what was done with
+its points.
 
 **What can run in parallel.** O1 and O2 beside C2 to C4: they touch disjoint
 files until X1, with one exception, `scripts/locality.py`, where O1 and C2
