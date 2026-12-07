@@ -31,9 +31,11 @@ everything else and can be skipped.
 # The model explorer
 
 The same three parts can be read in the {explorer "index"}[model explorer],
-a set of pages that a script generates from the two model files when this
-guide is built: one page for {explorer "qchorus"}[Quantum Chorus] and one
-for {explorer "coda"}[Coda]. On the page of Quantum Chorus:
+a set of pages that a script generates from the model files when this
+guide is built: one page for {explorer "qchorus"}[Quantum Chorus], one for
+{explorer "coda"}[Coda], and one each for the two models of the fixed
+schedule, {explorer "gate"}[the gate] and {explorer "glue"}[the glue]
+({chapter FixedSchedule}[chapter 6]). On the page of Quantum Chorus:
 
 * {explorer "qchorus" "props"}[Properties]: each property with the rows it
   speaks of;
@@ -192,6 +194,9 @@ pseudocode. Every proof holds for all of them.
   * Step 6 and the halting gadget
   * `fallback_finalize`, `recv_finalized`, `echo_finalize`, `halt`
 *
+  * Declining, not in {cite}`alg:qv1` (the fixed schedule)
+  * `decline`
+*
   * Environment
   * `tick`, `fb_step`
 :::
@@ -266,8 +271,8 @@ exclude this are: an action of validator `i` reads only rows of `i`, the
 configuration and global time; it reads another validator's `msg_` row
 only in a receive action, in the form shown above; it writes only rows of
 `i`; and no action reads an `aux_` row. The script
-{src}`scripts/locality.py` checks these rules on both model files, and it
-runs on every commit.
+{src}`scripts/locality.py` checks these rules, and it
+runs on every model file on every commit.
 
 # Where a model allows more than the pseudocode
 

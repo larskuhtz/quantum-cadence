@@ -16,7 +16,8 @@
 # an unknown label or a non-standard axiom fails this build.
 #
 # Beside it, in OUTDIR/explorer, the model explorer: pages generated from the
-# two model files by scripts/explorer.py (its header says what they show and
+# four model files (the two consensus models, the gate and the glue) by
+# scripts/explorer.py (its header says what they show and
 # when it fails), and the models' build output they read the runs from,
 # published as OUTDIR/explorer/models-build.txt. A link from the guide to an
 # explorer card that does not exist fails this build too, and so does a
@@ -76,9 +77,10 @@ echo "=== the model explorer (scripts/explorer.py) into $OUT/explorer"
 # The runs of the models' `sat trace` queries are in their build output, which
 # lake replays for an up-to-date module. In the workspace as configured above
 # (-Kenv=dev), so that nothing is reconfigured or rebuilt.
-lake -Kenv=dev build QuantumCadence.QChorus QuantumCadence.Coda > "$WORK/models-build.log" 2>&1 || {
+lake -Kenv=dev build QuantumCadence.QChorus QuantumCadence.Coda QuantumCadence.Gate \
+    QuantumCadence.Glue > "$WORK/models-build.log" 2>&1 || {
   cat "$WORK/models-build.log" >&2
-  echo "error: lake build of the two models failed" >&2
+  echo "error: lake build of the models failed" >&2
   exit 1
 }
 # The pages, then a check of every link into the explorer from the guide's

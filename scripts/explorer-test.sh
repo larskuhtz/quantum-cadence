@@ -6,7 +6,8 @@
 #   scripts/explorer-test.sh BUILDLOG
 #
 # BUILDLOG is the output of `lake build QuantumCadence.QChorus
-# QuantumCadence.Coda`, which holds the runs of the models' trace queries;
+# QuantumCadence.Coda QuantumCadence.Gate QuantumCadence.Glue`, which holds the
+# runs of the models' trace queries;
 # scripts/guide.sh writes it to .lake/build/guide/models-build.log, and the
 # explorer publishes it as site/explorer/models-build.txt (usable here on a
 # host that does not see the container's .lake). Source mutations are made
@@ -97,6 +98,10 @@ cp "$LOG" "$TMP/log"
 mutate "$TMP/log" "s[:$B] + s[$B:].replace('    vent = [[0, 0, 1]]', '    vent = [[0, 1]]', 1)"
 expect_fail "a configuration value's shape does not match its declaration" "expected \[vvec, proposer, val\]" "$TMP/root" "$TMP/log"
 
+G='s.index("Glue.lean:345:0: ")'
+cp "$LOG" "$TMP/log"; mutate "$TMP/log" "s[:$G] + s[$G:].replace('    sc_state = [[0, 0]]', '    sc_state = [0]', 1)"
+expect_fail "a mutable function's value is not [arguments…, result]" "a function's value is a list" "$TMP/root" "$TMP/log"
+
 cp "$LOG" "$TMP/log"; printf 'info: built in /home/someone/src\n' >> "$TMP/log"
 expect_fail "the log names a home directory" "names a home directory" "$TMP/root" "$TMP/log"
 
@@ -112,6 +117,9 @@ expect_fail "the locality check reports a finding" "the locality check reports" 
 
 fresh; mutate "$TMP/root/QuantumCadence/QChorus/Schedule.lean" "s.replace('  | .vote .. => True', '  | .vote9 .. => True', 1)"
 expect_fail "a rule enumeration names an unknown action" "which is no action" "$TMP/root" "$LOG"
+
+fresh; mutate "$TMP/root/QuantumCadence/Gate/Schedule.lean" "s.replace('  | .open_slot .. => True\n', '', 1)"
+expect_fail "a rule enumeration lists no action" "lists no action" "$TMP/root" "$LOG"
 
 fresh; mutate "$TMP/root/QuantumCadence/System.lean" "s.replace('theorem one_chunk ', 'theorem one_chunkX ', 1)"
 expect_fail "a configured end theorem is missing" "0 theorems \`one_chunk\`" "$TMP/root" "$LOG"

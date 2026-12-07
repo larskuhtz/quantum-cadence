@@ -49,6 +49,8 @@ guide build on a link whose page or id does not exist. -/
 def explorerPage : String → Option String
   | "QuantumCadence/QChorus.lean" => some "qchorus.html"
   | "QuantumCadence/Coda.lean" => some "coda.html"
+  | "QuantumCadence/Gate.lean" => some "gate.html"
+  | "QuantumCadence/Glue.lean" => some "glue.html"
   | _ => none
 
 /-- The id of a command's card, from its header: `action vote` is
@@ -122,14 +124,15 @@ instance : FromArgs ExplorerConfig DocElabM :=
   ⟨ExplorerConfig.mk <$> .positional `page .string <*> .many (.positional `anchor .string)⟩
 
 /-- `{explorer "qchorus"}[text]` — `text` linked to a page of the model
-explorer: `"index"`, or a model's page (`"qchorus"`, `"coda"`), optionally at
+explorer: `"index"`, or a model's page (`"qchorus"`, `"coda"`, `"gate"`,
+`"glue"`), optionally at
 a card, `{explorer "qchorus" "action-vote"}[text]`. An unknown page fails
 here; an id the page does not have fails the script's site check. -/
 @[role]
 def explorer : RoleExpanderOf ExplorerConfig
   | ⟨page, anchors⟩, inls => do
-    unless ["index", "qchorus", "coda"].contains page do
-      throwError "`{page}` is not a page of the model explorer (index, qchorus, coda)"
+    unless ["index", "qchorus", "coda", "gate", "glue"].contains page do
+      throwError "`{page}` is not a page of the model explorer (index, qchorus, coda, gate, glue)"
     let frag ← match anchors with
       | [] => pure ""
       | [a] => pure ("#" ++ a)

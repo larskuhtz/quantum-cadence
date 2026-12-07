@@ -4,10 +4,11 @@ generated from the model files.
 
     scripts/explorer.py --out DIR --ref REV --log BUILDLOG [--check-site SITEDIR]
 
-writes DIR/index.html, one page per model (DIR/qchorus.html, DIR/coda.html),
-DIR/explorer.css, DIR/explorer.js and DIR/models-build.txt. REV is the
-revision the source links name on GitHub. BUILDLOG is the output of
-`lake build QuantumCadence.QChorus QuantumCadence.Coda`, which holds the
+writes DIR/index.html, one page per model (DIR/qchorus.html, DIR/coda.html,
+DIR/gate.html, DIR/glue.html), DIR/explorer.css, DIR/explorer.js and
+DIR/models-build.txt. REV is the revision the source links name on GitHub.
+BUILDLOG is the output of `lake build QuantumCadence.QChorus
+QuantumCadence.Coda QuantumCadence.Gate QuantumCadence.Glue`, which holds the
 state dumps of the models' `sat trace` queries; it is published as
 DIR/models-build.txt, and every reference to a line of it links there.
 With --check-site, every link into the explorer from an HTML file under
@@ -105,9 +106,12 @@ MODELS = [
         "title": "Quantum Chorus",
         "file": "QuantumCadence/QChorus.lean",
         "page": "qchorus.html",
-        # Labels of this algorithm in docs/paper-labels.tsv.
+        # Labels of this algorithm in docs/paper-labels.tsv; None for a model
+        # the paper has no algorithm for (no section "Paper lines").
         "algorithm": "Algorithm 1",
-        # The enumerations of the rule actions and the receptions.
+        # The enumerations of the rule actions and the receptions (None: the
+        # model has no reception class). A reception enumeration may list no
+        # action (`| _ => False` alone); a rule enumeration may not.
         "schedule": ("QuantumCadence/QChorus/Schedule.lean", "IsRule", "IsReception"),
         # Kernel-checked enabling conditions, found by name.
         "enabled": ("QuantumCadence/QChorus/**/*.lean", "enabled_{action}_iff"),
@@ -143,6 +147,41 @@ MODELS = [
         },
         "witnesses": ["QuantumCadence/Coda/Witness.lean",
                       "QuantumCadence/Coda/Witness/Termination.lean"],
+    },
+    {
+        "key": "gate",
+        "title": "Gate",
+        "file": "QuantumCadence/Gate.lean",
+        "page": "gate.html",
+        # The paper has no algorithm for the gate (Section 6 outlines the
+        # Conductor it replaces): no section "Paper lines".
+        "algorithm": None,
+        "schedule": ("QuantumCadence/Gate/Schedule.lean", "IsRule", "IsReception"),
+        "enabled": ("QuantumCadence/Gate/**/*.lean", "enabled_{action}_iff"),
+        "proofs": "QuantumCadence/Gate/Proofs/{Camel}.lean",
+        "restated": None,
+        "witnesses": ["QuantumCadence/Gate/Witness.lean"],
+    },
+    {
+        "key": "glue",
+        "title": "Glue",
+        "file": "QuantumCadence/Glue.lean",
+        "page": "glue.html",
+        # The paper has no algorithm for the glue either.
+        "algorithm": None,
+        # The handlers are the glue's eager class; it has no receptions
+        # (no message of its own), and no enumeration of them.
+        "schedule": ("QuantumCadence/Composed/Schedule.lean", "IsHandler", None),
+        "enabled": None,
+        "proofs": "QuantumCadence/Glue/Proofs/{Camel}.lean",
+        "restated": {
+            "file": "QuantumCadence/Composed/System.lean",
+            "namespace": "Composed",
+            "caption": "At the gate and Quantum Chorus over Coda, as",
+            "names": {"log_gapless": "system_log_gapless"},
+        },
+        # No run of the composed system is a theorem yet.
+        "witnesses": [],
     },
 ]
 
@@ -726,10 +765,11 @@ class ModelInfo:
             fail(self.path, None, "the locality parser and this script disagree on the actions")
         if set(self.lm.rows) != set(self.by["row"]) or set(self.lm.config) != set(self.by["config"]):
             fail(self.path, None, "the locality parser and this script disagree on the declarations")
-        for name, decl in ((r.name, r.decl) for r in self.lm.rows.values()):
-            if decl == "function":
-                fail(self.path, self.by["row"][name].header_line,
-                     "mutable function `%s`: runs print it in a form this script does not read" % name)
+        for r in self.lm.rows.values():
+            if r.decl == "function" and len(r.params) not in (1, 2):
+                fail(self.path, self.by["row"][r.name].header_line,
+                     "mutable function `%s` of %d arguments: runs print it in a form this script "
+                     "has not seen in a log" % (r.name, len(r.params)))
         self.check_names()
         self.ghost_reads = {}
         self.actions = {}
@@ -895,8 +935,13 @@ class ModelInfo:
         if r.what == "row":
             a.reads.append(Read(r.name, a.name, st, p, via, role))
         elif r.what == "op":
-            # A contract operation reads the sub-protocol state it is applied to.
-            a.reads.append(Read(L.SUBPROTOCOL_STATE, a.name, st, p, via + (r.name,), role))
+            # A contract operation reads the sub-protocol state it is applied
+            # to: the one state row of its contract class.
+            states = L.states_of(self.lm, r.name)
+            if len(states) != 1:
+                fail(self.path, r.line, "%s: contract operation `%s` has %d state rows in this model "
+                     "(expected one)" % (where, r.name, len(states)))
+            a.reads.append(Read(next(iter(states)), a.name, st, p, via + (r.name,), role))
         elif r.what == "ghost":
             if r.name in via:
                 fail(self.path, r.line, "ghost relation `%s` refers to itself" % r.name)
@@ -1014,6 +1059,10 @@ class ModelInfo:
                     for gr, _ in self.ghost_refs(g):
                         if gr.what == "row":
                             used["via"].setdefault(gr.name, set()).add(g)
+                        elif gr.what == "op":
+                            # through a contract operation: its state row
+                            for st in L.states_of(self.lm, gr.name):
+                                used["via"].setdefault(st, set()).add(g)
                 props[(kind, name)] = used
         return props
 
@@ -1031,6 +1080,8 @@ class ModelInfo:
         lines = text.split("\n")
         result = {}
         for defname, tag in ((rule, "rule"), (recv, "reception")):
+            if defname is None:
+                continue
             hits = [k for k, ln in enumerate(lines) if re.match(r"def %s\s*:" % re.escape(defname), ln)]
             if len(hits) != 1:
                 fail(path, None, "%d definitions `def %s` (expected one)" % (len(hits), defname))
@@ -1051,7 +1102,7 @@ class ModelInfo:
                 else:
                     fail(path, k + 1, "an arm of `%s` this script does not read: `%s`" % (defname, ln))
                 k += 1
-            if not names:
+            if not names and tag == "rule":
                 fail(path, hits[0] + 1, "`%s` lists no action" % defname)
             for n, ln in names:
                 if n in result:
@@ -1065,6 +1116,9 @@ class ModelInfo:
     # -- enabling theorems, proof files, end theorems ---------------------------
 
     def read_enabled(self):
+        self.n_enabled = 0
+        if self.cfg["enabled"] is None:
+            return
         pattern, namefmt = self.cfg["enabled"]
         files = sorted(glob.glob(os.path.join(ROOT, pattern), recursive=True))
         if not files:
@@ -1102,8 +1156,10 @@ class ModelInfo:
 
     def read_restated(self):
         cfg = self.cfg["restated"]
-        src = Source(cfg["file"])
         self.restated = {}
+        if cfg is None:
+            return
+        src = Source(cfg["file"])
         for safety, thm in cfg["names"].items():
             if safety not in self.by["safety"]:
                 fail(cfg["file"], None, "configured safety `%s` is not a `safety` of %s" % (safety, self.path))
@@ -1309,6 +1365,17 @@ def state_values(mi, state, log, trace):
             if not isinstance(v, int):
                 fail(log, lno, "%s: an individual's value is a number" % what)
             out[name] = v
+        elif r.decl == "function":
+            # A list of flat [arguments…, result], one per argument tuple, as
+            # the configuration's functions print (theory_html).
+            n = len(r.params)
+            if not isinstance(v, list) or not all(
+                    isinstance(t, list) and len(t) == n + 1 and all(isinstance(x, int) for x in t)
+                    for t in v):
+                fail(log, lno, "%s: a function's value is a list of [arguments…, result]" % what)
+            if len({tuple(t[:-1]) for t in v}) != len(v):
+                fail(log, lno, "%s: two values at one argument tuple" % what)
+            out[name] = frozenset(tuple(t) for t in v)
         else:
             if not isinstance(v, list):
                 fail(log, lno, "%s: a relation's value is a list of tuples" % what)
@@ -1800,6 +1867,16 @@ def badges_of(mi, a):
                 continue
             if k >= 2 and toks[k - 2].text.endswith(".le"):
                 b, form = "≥ %s" % toks[k - 1].text, [toks[k - 2].text, toks[k - 1].text, "now"]
+            elif k >= 1 and toks[k - 1].text == ")":
+                # `ord.le (f x) now`: a bracketed application, without nesting.
+                j = k - 1
+                while j >= 0 and toks[j].text != "(":
+                    j -= 1
+                inner = [x.text for x in toks[j + 1:k - 1]]
+                if j < 1 or not toks[j - 1].text.endswith(".le") or "(" in inner or not inner:
+                    fail(mi.path, t.line, "action %s: a guard on `now` this script does not read" % a.name)
+                b = "≥ %s" % " ".join(inner)
+                form = [x.text for x in toks[j - 1:k + 1]]
             elif k >= 1 and toks[k - 1].text.endswith(".le") and k + 1 < len(toks):
                 b, form = "≤ %s" % toks[k + 1].text, [toks[k - 1].text, "now", toks[k + 1].text]
             else:
@@ -2070,12 +2147,16 @@ def render_model(mi, ref, blocks, logpath):
         '<li><strong>What a property means.</strong> Start at <a href="#props">Properties</a>. '
         'Each lists the symbols it uses; each symbol\'s card says how it starts, which actions '
         'write it and under which guards, and which actions read it.</li>'
-        '<li><strong>The model and the paper.</strong> Start at <a href="#paper">Paper lines</a>: '
-        'which action cites which labelled line of %s, and which lines no action cites.</li>'
+        '%s'
         '<li><strong>The model and an implementation.</strong> Start at '
         '<a href="#impl">Messages and storage</a>: what a validator sends, holds and stores, '
         'and which actions are rules, receptions and environment steps.</li></ul></div>'
-        "</header>" % E(alg))
+        "</header>"
+        % ('<li><strong>The model and the paper.</strong> Start at <a href="#paper">Paper lines</a>: '
+           'which action cites which labelled line of %s, and which lines no action cites.</li>'
+           % E(alg) if alg else
+           '<li><strong>The model and the paper.</strong> The paper has no algorithm for this '
+           'model; the doc comments cite the sections it rests on.</li>'))
 
     # -- properties --------------------------------------------------------------
     body.append(h2("props", "Properties"))
@@ -2233,8 +2314,9 @@ def render_model(mi, ref, blocks, logpath):
     body.append(render_map(pg, secs))
 
     # -- paper lines -------------------------------------------------------------------
-    body.append(h2("paper", "Paper lines"))
-    body.append(render_paper(pg, actions))
+    if alg:
+        body.append(h2("paper", "Paper lines"))
+        body.append(render_paper(pg, actions))
 
     # -- messages and storage ----------------------------------------------------------
     body.append(h2("impl", "Messages and storage"))
@@ -2772,7 +2854,8 @@ def theory_html(pg, run, log, trace):
 
 def tuple_text(row, t):
     names = [p or "_%d" % k for k, (p, _) in enumerate(row.params)]
-    return ", ".join("%s=%s" % (n, v) for n, v in zip(names, t))
+    args = ", ".join("%s=%s" % (n, v) for n, v in zip(names, t))
+    return "%s ↦ %s" % (args, t[-1]) if row.decl == "function" else args
 
 
 def render_runs(pg, blocks, logpath):
@@ -2783,11 +2866,12 @@ def render_runs(pg, blocks, logpath):
         if f == mi.path and ln not in lines:
             fail(logpath, start, "a run for %s:%d, where no `sat trace` starts" % (f, ln))
     wit = ", ".join('<a href="%s">%s</a>' % (E(blob(pg.ref, w)), E(w)) for w in mi.cfg["witnesses"])
+    wit = " Runs with four validators are theorems elsewhere: %s." % wit if wit else ""
     out = ['<p class="caption">The solver picks a smallest instance (often one validator), so these '
            'runs show that a state is reachable and how each action changes the state, not a '
-           'realistic execution. Runs with four validators are theorems elsewhere: %s. Each step '
+           'realistic execution.%s Each step '
            'shows the action\'s code beside the change it made. The runs are read from the build '
-           'output of the two models, published as <a href="%s">%s</a>.</p>'
+           'output of the models, published as <a href="%s">%s</a>.</p>'
            % (wit, LOG_NAME, LOG_NAME)]
     for c in traces:
         key = (mi.path, c.header_line)
@@ -2808,11 +2892,16 @@ def render_runs(pg, blocks, logpath):
             if in_assert and ln.startswith("    "):
                 continue
             in_assert = False
+            m = re.fullmatch(r"any (\d+) actions?", w)
+            if m:
+                # `any N actions`: N steps, each by any action of the model.
+                query += [None] * int(m.group(1))
+                continue
             if w not in mi.actions:
                 fail(mi.path, c.header_line, "trace [%s]: `%s` is not an action" % (c.name, w))
             query.append(w)
         steps = [s[1] for s in run.states[1:]]
-        if steps != query:
+        if len(steps) != len(query) or any(q is not None and q != st for q, st in zip(query, steps)):
             fail(logpath, start, "trace [%s]: the run's actions %s are not the query's %s"
                  % (c.name, steps, query))
         vals = [state_values(mi, s, logpath, c.name) for s in run.states]
@@ -2911,7 +3000,7 @@ def render_index(models, ref):
                      len(m.actions), len(m.lm.rows)) for m in models)
     body = ('<header id="top"><p class="crumbs"><a href="../index.html">The guide</a></p>'
             "<h1>Model explorer</h1></header>"
-            "<p>These pages present the two Veil models of the development for reading. They are "
+            "<p>These pages present the Veil models of the development for reading. They are "
             "generated from the model files at revision <code>%s</code> by "
             "<a href=\"%s\"><code>scripts/explorer.py</code></a> when the guide is built; the Lean "
             "text stays the source of truth. Everything on them is either quoted from the source "
@@ -2925,7 +3014,8 @@ def render_index(models, ref):
             "<h2>Where to start</h2><ul>"
             "<li><strong>What a property means:</strong> a model page's Properties, then the cards "
             "of the symbols a property uses.</li>"
-            "<li><strong>The model and the paper:</strong> a model page's Paper lines.</li>"
+            "<li><strong>The model and the paper:</strong> a model page's Paper lines (the two "
+            "consensus models; the paper has no algorithm for the gate and the glue).</li>"
             "<li><strong>The model and an implementation:</strong> a model page's Messages and "
             "storage.</li></ul>"
             % (E(ref), E(blob(ref, "scripts/explorer.py")), lis))

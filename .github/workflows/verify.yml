@@ -169,6 +169,8 @@ jobs:
           set -euo pipefail
           test -s site/explorer/qchorus.html
           test -s site/explorer/coda.html
+          test -s site/explorer/gate.html
+          test -s site/explorer/glue.html
           scripts/explorer-test.sh site/explorer/models-build.txt
 
       # The site, as the artifact the deploy job publishes; on a pull

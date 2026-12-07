@@ -73,7 +73,7 @@ definitions it mentions and from nothing else.
 Safety statements are proven with an SMT solver's help. The solver's
 answers are not trusted: each one is turned into a Lean proof term and
 checked by the kernel, and the axiom line would show it if one were not.
-{chapter Checking}[Chapter 6] says how to re-run all of it.
+{chapter Checking}[Chapter 7] says how to re-run all of it.
 
 # What is left for you to judge
 
@@ -109,9 +109,11 @@ through them and say where a statement differs in form from the lemma.
 runs that meet its premises. Each premise is a definition of a few lines
 with the paper's sentence in its description
 ({chapter Timed}[chapter 3]). A set of premises that no run can meet would
-make a result empty, so four concrete runs are exhibited, which together
-meet every premise. The antecedents of the two accountability results are
-met by none of them.
+make a result empty, so concrete runs are exhibited, which together meet
+every premise of the results about one slot. The antecedents of the two
+accountability results are met by none of them, and no run of the
+composed fixed-schedule system is constructed yet
+({chapter FixedSchedule}[chapter 6]).
 
 *4. The definitions mean what their names say.* `FinalizedAs`,
 `HoldsVote`, `HaltedBy` and the like. Each is one line that reads a row of
@@ -122,7 +124,7 @@ system, a Lean definition that Veil generates from the text of a model.
 The kernel checks the theorems against that generated definition, not
 against the text. That the two agree is the one place where a tool other
 than the kernel is trusted for the meaning of a statement. The enabling
-conditions of item 1 and the four witness runs, whose every step is proven
+conditions of item 1 and the witness runs, whose every step is proven
 to be a transition, are checked against the generated definition, so a
 translation that dropped a guard or an effect would have to do it in a way
 that all of them miss.
@@ -157,6 +159,12 @@ follows the same split:
   contract. The three timed results that need Coda to make progress keep
   one premise about Coda's part of the run, `CodaAdmissible`
   ({chapter Timed}[chapter 3]).
+
+The protocol that runs the slots on a fixed schedule is built the same
+way, one level up: a gate and the glue are models of their own, the glue
+holds the gate and one Quantum Chorus instance per slot through two more
+contracts, and the composed system puts the gate and Quantum Chorus over
+Coda in their places ({chapter FixedSchedule}[chapter 6]).
 
 {chapter Modules}[Chapter 5] shows the contract and both sides of it. A
 reader who only wants the end results can skip it: the statements of

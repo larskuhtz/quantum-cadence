@@ -21,8 +21,11 @@ detail, is {src}`docs/Status.md`.
 
 # Not formalized
 
-* *The Conductor* ({cite}`sec:conductor`): out of scope. The development
-  is about one slot: Quantum Chorus and Coda.
+* *The Conductor* ({cite}`sec:conductor`): the paper's outline (windows,
+  an agreement on a core set, `FinalizedUpTo`) is not formalized. The
+  development formalizes a different protocol for the same job, the fixed
+  schedule ({chapter FixedSchedule}[chapter 6]), specified in
+  {src}`docs/FixedSchedule.md` and not in the paper.
 * *The memory bound of Coda* ({cite}`lem:coda:memory_complexity`). It
   counts words of an implementation's persistent memory, and the model has
   no representation of memory to count. The model does follow the rule the
@@ -36,8 +39,17 @@ detail, is {src}`docs/Status.md`.
   {cite}`lem:coda:message_complexity`, the proven part is the number of
   broadcasts of one view.
 * *Slot safety.* The paper defines it as "a finalized block carries the
-  slot's number" and says that it holds trivially. The model has one slot
-  and no slot numbers.
+  slot's number" and says that it holds trivially. The model of one slot
+  has no slot numbers; on the fixed schedule, logs and block lists agree
+  position by position ({decl}`Composed.system_positional_log_safety`).
+* *Below the fixed-schedule models* ({src}`docs/FixedSchedule.md` §8): the
+  local work of catching up (a backlog of `K` slots is opened and completed
+  in `K` steps at one instant, and the constants count message delays);
+  the memory a validator keeps for declined slots, and how often a range
+  message is retransmitted; when a slot's broadcasts may end, open in the
+  paper too; crash recovery of the gate's and the glue's state; the
+  retrieval of proposals for a slot a validator halted in without opening
+  it; execution, which sees blocks only.
 * *Cryptography.* Signatures, Merkle commitments and erasure codes are
   not modelled as algorithms. What the model takes from them: a message
   attributed to a correct validator was sent by it; a chunk is valid or
@@ -51,7 +63,17 @@ detail, is {src}`docs/Status.md`.
   contrapositive, with the proof of misbehaviour made concrete as two
   different votes of one validator held by correct validators.
 * *Proposal inclusion* ({cite}`lem:qv:censorship`) takes the premise on
-  same-instant order, which the paper does not state (finding P1 below).
+  same-instant order, which the paper does not state (finding P1 below),
+  and `0 < Δ`, which the paper's `Δ` is. With declining it is needed: at
+  `Δ = 0` a correct validator of a timely slot could decline at the
+  deadline and participate at the same instant, and its `⊥` vote for a
+  correct proposer could, with one Byzantine vote, keep that proposer's
+  root out of the outcome (finding F-C2-1 below).
+* *Halting with declining.* {cite}`clm:qv:halting` and the bound under "On
+  halting" are also proven with "participates" read as "participates or
+  has declined", which is a weaker antecedent
+  ({decl}`QChorus.halting_totality`). A negative vote no longer always
+  says that a chunk was late; outside timely slots it may be a decline.
 * *The halting gadget* ({cite}`clm:qv:gadget`) is stated over executions
   and, separately, over what a reachable state holds.
 * *Coda's contract properties* are stated over reachable states and the
@@ -80,7 +102,10 @@ cases:
   timed level and use only termination. The composed results are not
   affected, since Coda has both;
 * Coda's timer premise asks the expiry also of a validator that has
-  stopped ({chapter Timed}[chapter 3]).
+  stopped ({chapter Timed}[chapter 3]);
+* {decl}`QChorus.empty_termination` asks that no correct validator
+  participates before `max(t, GST) + 2Δ`; the proof uses it up to
+  `max(t, GST) + Δ`.
 
 A surplus in a premise makes a result weaker than it could be. It does not
 make it wrong.
@@ -95,7 +120,7 @@ proof that they imply it, would be easier to judge and does not exist yet.
 What exists is evidence that the assumption can be met: the witness run in
 which Coda runs inside Quantum Chorus and decides.
 
-# Not witnessed
+# Not witnessed, and open
 
 * The antecedents of the two accountability results: no exhibited run has
   a correct validator that has not finalized by `D + 2Δ`.
@@ -105,6 +130,27 @@ which Coda runs inside Quantum Chorus and decides.
   exercised, but after the decision.
 * The two mutation tests stop before the violation of the safety property
   itself ({chapter Models}[chapter 4]).
+* *The composed fixed-schedule system*: no run that meets
+  `Composed.Premises` is constructed, so the composed claims are not yet
+  shown to apply to any run.
+* *One slot with declining*: the three runs are at one instant
+  (`D = GST = 0`), with no Byzantine validator, and in each a delivery
+  premise is met because the recipient has halted. The case in which some
+  correct validators have declined and one participates and takes the
+  fallback path, and a run in which the latency constant of Coda enters a
+  bound, are not witnessed; nor is a run in which a validator halts before
+  the deadline and the others are not yet active (the reason
+  `slot_totality` has `3Δ`, not `2Δ`).
+* *The gate*: the one run is eager, with no validator behind and no stall.
+* *The reachability queries* of the declining rules and of the glue are
+  met at instances with one validator, where one message meets a
+  threshold.
+* *Range messages*: the batching lemma ({decl}`Batching.batching`) gives
+  the arrival of a per-slot message carried by a range in the window of
+  (N-delivery). That an implementation which sends ranges meets the
+  model's delivery premise `QChorus.NDelivery` is not a theorem; the lemma
+  stops at arrival, and whether the recipient keeps the message is the
+  model's.
 
 # What is trusted besides the kernel
 
@@ -157,5 +203,40 @@ before GST. The Quantum Chorus model follows the first, Coda's timer
 premise the second. The two differ only before GST, and no result about a
 timely slot is affected.
 
-The open question to the authors is P1: is the same-instant order what
-they intend?
+*P6. Coda has no latency constant under the paper's premises.*
+{cite}`lem:coda:termination` bounds the decision by `τ(V*) + 5Δ`, and
+nothing bounds when `V*` is entered after GST: a view entered before GST
+with a Byzantine leader ends only when its timers expire, and with
+clocks that may drift arbitrarily before GST a timer started then is
+constrained only to expire eventually (`Coda.TimerPunctual`). The
+paper's expectation of a constant grace period ({cite}`sec:model`,
+{cite}`sec:conductor`) needs more. The development adds the premise
+`Coda.TimerBounded`, a timer running at GST expires by `GST + 5Δ`, which
+follows from drift-free clocks after GST ({cite}`sec:coda:description`) if
+a timer running at GST shows a non-negative elapsed time then; with it
+Coda decides within `(9k + 5)Δ` ({decl}`Coda.bounded_decision`). Only the
+claims with a constant take it.
+
+The open questions to the authors are P1, whether the same-instant order
+is what they intend, and P6, whether a timer running at GST is meant to
+expire by `GST + 5Δ`.
+
+# Findings on the fixed schedule
+
+The specification of the fixed schedule ({src}`docs/FixedSchedule.md`) was
+changed where a proof showed a statement false as first written. Each
+change is a hypothesis of the kind the paper's results already take, not a
+premise about runs.
+
+* *F-C2-1.* Proposal inclusion needs `0 < Δ` once validators can decline
+  (above).
+* *F-C3-1.* {decl}`QChorus.slot_totality` takes (S-clock): "a decline
+  happens at the deadline or later" is the guard of `decline`, which reads
+  the model's clock, and only (S-clock) makes that the run's clock.
+* *F-C4-1.* The bounded claims take `0 ≤ ℓ_fb`, and slot halting `0 ≤ d`.
+  The time domain may have negative elements, and with a negative constant
+  the bound can lie before the deadline or before GST.
+* *F-X2-1.* The composed claims take, as a condition on the configuration,
+  that some root passes the decode check: a correct proposer participates
+  only by proposing, and one that has opened a slot can no longer decline
+  it, so without a proposal it would never be active in the slot.
