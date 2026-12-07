@@ -428,10 +428,12 @@ configuration):
   validator participates at `u`, every correct validator participates by
   `max(u, GST) + d`): if every correct validator is active by `t`, every
   correct validator has halted by `max(t, GST, D) + 2Δ + d + ℓ_Q`.
-* `slot_totality`, the form the gate's rely needs — under the caller
-  conditions *no start before `D − Δ`* and *punctual activity* (every correct
-  validator is active by `max(GST, D)`): if a correct validator has halted at
-  time `t`, every correct validator has halted by `max(t, GST) + 3Δ`.
+* `slot_totality`, the form the gate's rely needs — in addition (S-clock),
+  and under the caller conditions *no start before `D − Δ`* and *punctual
+  activity* (every correct validator is active by `max(GST, D)`): if a
+  correct validator has halted at time `t`, every correct validator has
+  halted by `max(t, GST) + 3Δ`. (S-clock) is what lets "a decline happens
+  at `D` or later", the guard of `decline`, be read on the run's clock.
 
 The termination, halting and accountability claims of Design §5.5 keep
 their statements over the changed model.

@@ -27,7 +27,9 @@ about reachable states, `eager_fires_once`) and [Enabled.lean](Enabled.lean)
   a message of that type from the sender, or has halted, within `Δ` of
   `max(τ, GST)`; and for a finite set of senders at one state
   (`NDelivery.finalized_all`, `NDelivery.votes_all`,
-  `NDelivery.pathvotes_all`).
+  `NDelivery.pathvotes_all`). A recipient that is active without
+  participating is owed only the votes with every entry `⊥` and the path
+  votes fast for `⊥` everywhere (the `_of_owed` forms).
 * **(S-clock)**: the clock is `now`, so no correct validator has input to
   the fallback consensus at a time before `D + 2Δ` (`no_input_before`).
 
@@ -228,6 +230,12 @@ theorem ParticipatesBy.mono {i : node} {S S' : time} (h : ParticipatesBy r i S) 
   let ⟨n, hc, hp⟩ := h
   ⟨n, le_trans hc hS, hp⟩
 
+/-- A validator that participates by `S` is active by `S`. -/
+theorem _root_.QChorus.ParticipatesBy.activeBy {r : QRun th} {i : node} {S : time}
+    (h : ParticipatesBy r i S) : ActiveBy r i S :=
+  let ⟨n, hc, hp⟩ := h
+  ⟨n, hc, Or.inl hp⟩
+
 /-- Halted by `H` is halted by every later time. -/
 theorem HaltedBy.mono {i : node} {H H' : time} (h : HaltedBy r i H) (hH : H ≤ H') :
     HaltedBy r i H' :=
@@ -376,24 +384,68 @@ theorem _root_.QChorus.DeliveryStep.gst_le {N k : Nat} {held : QState → Prop} 
     (h : DeliveryStep Δ r N held recv k) : r.gst ≤ r.ref N + Δ :=
   le_trans (r.gst_le_ref N) (le_trans h.2.1 h.2.2.1)
 
-/-- **A correct validator's `Vote` reaches a correct recipient** that
-participates when it has been sent: within `[max(τ,GST), max(τ,GST)+Δ]` the
-recipient holds a vote of the sender, or has halted. (That the vote it holds
-is this one is the model's `rcv_vote_backed` with `one_vote`.) -/
-theorem _root_.QChorus.NDelivery.vote_delivered {r : QRun th} (hN : NDelivery Δ r) {N : Nat} {s i : node}
-    {e : vvec} (hs : Correct s) (hi : Correct i) (hsent : SentVote (r.at' N) s e)
-    (hpart : Participating (r.at' N) i) :
-    ∃ k, DeliveryStep Δ r N (fun st => HoldsVote st i s e) (.recv_vote i s e) k ∧
+/-- **A correct validator's `Vote` reaches a correct recipient that is owed
+it**: if the recipient is active when the vote has been sent, and
+participates then or the vote has every entry `⊥` (so it is owed under the
+weaker (N-delivery), [FixedSchedule.md](../../../docs/FixedSchedule.md)
+§5.1), then within `[max(τ,GST), max(τ,GST)+Δ]` the recipient holds a vote
+of the sender, or has halted. (That the vote it holds is this one is the
+model's `rcv_vote_backed` with `one_vote`.) -/
+theorem _root_.QChorus.NDelivery.vote_delivered_of_owed {r : QRun th} (hN : NDelivery Δ r)
+    {N : Nat} {s i : node} {e : vvec} (hs : Correct s) (hi : Correct i)
+    (hsent : SentVote (r.at' N) s e) (hact : Active (r.at' N) i)
+    (howed : Participating (r.at' N) i ∨ ∀ p, th.vent e p = th.bot) :
+    ∃ k, DeliveryStep Δ r N (fun st => HoldsVote st i s e ∨ VoteNotOwed th st i e)
+        (.recv_vote i s e) k ∧
       (Halted (r.at' k) i ∨ ∃ E, HoldsVote (r.at' k) i s E) := by
   obtain ⟨k, hk⟩ := hN.vote N s e i hs hi hsent
   refine ⟨k, hk, ?_⟩
-  rcases hk.2.2.2 with hh | hd
+  rcases hk.2.2.2 with (hh | ⟨hnp, p, hp⟩) | hd
   · exact Or.inr ⟨e, hh⟩
+  · rcases howed with hpart | hbot
+    · exact absurd (participating_mono r hk.1 hpart) hnp
+    · exact absurd (hbot p) hp
   · rw [enabled_recv_vote_iff] at hd
     by_contra hc
     push Not at hc
-    exact hd ⟨⟨hi, Or.inl (participating_mono r hk.1 hpart), hc.1⟩,
+    exact hd ⟨⟨hi, active_mono r hk.1 hact, hc.1⟩,
       Or.inr (sentVote_mono r hk.1 hsent), hc.2⟩
+
+/-- **A correct validator's `Vote` reaches a correct recipient** that
+participates when it has been sent: within `[max(τ,GST), max(τ,GST)+Δ]` the
+recipient holds a vote of the sender, or has halted. -/
+theorem _root_.QChorus.NDelivery.vote_delivered {r : QRun th} (hN : NDelivery Δ r) {N : Nat} {s i : node}
+    {e : vvec} (hs : Correct s) (hi : Correct i) (hsent : SentVote (r.at' N) s e)
+    (hpart : Participating (r.at' N) i) :
+    ∃ k, DeliveryStep Δ r N (fun st => HoldsVote st i s e ∨ VoteNotOwed th st i e)
+        (.recv_vote i s e) k ∧
+      (Halted (r.at' k) i ∨ ∃ E, HoldsVote (r.at' k) i s E) :=
+  hN.vote_delivered_of_owed hs hi hsent (Or.inl hpart) (Or.inl hpart)
+
+/-- **A correct validator's `PathVote` reaches a correct recipient that is
+owed it**: if the recipient is active when the path vote has been sent, and
+participates then or the path vote is fast for `⊥` at every proposer, then
+within the window the recipient holds a path vote of the sender, or has
+halted. -/
+theorem _root_.QChorus.NDelivery.pathvote_delivered_of_owed {r : QRun th} (hN : NDelivery Δ r)
+    {N : Nat} {s i : node} {f : pvec} (hs : Correct s) (hi : Correct i)
+    (hsent : SentPathVote (r.at' N) s f) (hact : Active (r.at' N) i)
+    (howed : Participating (r.at' N) i ∨ ∀ p, th.pfast f p = true ∧ th.pval f p = th.bot) :
+    ∃ k, DeliveryStep Δ r N (fun st => HoldsPathVote st i s f ∨ PathVoteNotOwed th st i f)
+        (.recv_pathvote i s f) k ∧
+      (Halted (r.at' k) i ∨ ∃ F, HoldsPathVote (r.at' k) i s F) := by
+  obtain ⟨k, hk⟩ := hN.pathvote N s f i hs hi hsent
+  refine ⟨k, hk, ?_⟩
+  rcases hk.2.2.2 with (hh | ⟨hnp, p, hp⟩) | hd
+  · exact Or.inr ⟨f, hh⟩
+  · rcases howed with hpart | hbot
+    · exact absurd (participating_mono r hk.1 hpart) hnp
+    · exact absurd (hbot p) hp
+  · rw [enabled_recv_pathvote_iff] at hd
+    by_contra hc
+    push Not at hc
+    exact hd ⟨⟨hi, active_mono r hk.1 hact, hc.1⟩,
+      Or.inr (sentPathVote_mono r hk.1 hsent), hc.2⟩
 
 /-- **A correct validator's `PathVote` reaches a correct recipient** that
 participates when it has been sent: within the window the recipient holds a
@@ -401,17 +453,10 @@ path vote of the sender, or has halted. -/
 theorem _root_.QChorus.NDelivery.pathvote_delivered {r : QRun th} (hN : NDelivery Δ r) {N : Nat} {s i : node}
     {f : pvec} (hs : Correct s) (hi : Correct i) (hsent : SentPathVote (r.at' N) s f)
     (hpart : Participating (r.at' N) i) :
-    ∃ k, DeliveryStep Δ r N (fun st => HoldsPathVote st i s f) (.recv_pathvote i s f) k ∧
-      (Halted (r.at' k) i ∨ ∃ F, HoldsPathVote (r.at' k) i s F) := by
-  obtain ⟨k, hk⟩ := hN.pathvote N s f i hs hi hsent
-  refine ⟨k, hk, ?_⟩
-  rcases hk.2.2.2 with hh | hd
-  · exact Or.inr ⟨f, hh⟩
-  · rw [enabled_recv_pathvote_iff] at hd
-    by_contra hc
-    push Not at hc
-    exact hd ⟨⟨hi, Or.inl (participating_mono r hk.1 hpart), hc.1⟩,
-      Or.inr (sentPathVote_mono r hk.1 hsent), hc.2⟩
+    ∃ k, DeliveryStep Δ r N (fun st => HoldsPathVote st i s f ∨ PathVoteNotOwed th st i f)
+        (.recv_pathvote i s f) k ∧
+      (Halted (r.at' k) i ∨ ∃ F, HoldsPathVote (r.at' k) i s F) :=
+  hN.pathvote_delivered_of_owed hs hi hsent (Or.inl hpart) (Or.inl hpart)
 
 /-- **A correct validator's `⟨Finalized, x⟩` reaches a correct recipient** that
 is active when it has been sent: within the window the recipient holds a
@@ -481,15 +526,17 @@ theorem _root_.QChorus.NDelivery.finalized_all [IsOrderedCancelAddMonoid time] [
   · exact Or.inr fun s hs => (hall s hs).resolve_left hh
 
 /-- **Votes from a finite set of correct senders reach a correct recipient
-together**: if every sender in `Q` is correct and has sent its vote `e s` by
-index `N`, and the recipient participates at `N`, then at one index `≥ N` with
-clock at most `max(τ,GST)+Δ` the recipient has halted or holds a vote of every
-sender in `Q`. -/
-theorem _root_.QChorus.NDelivery.votes_all [IsOrderedCancelAddMonoid time] [Finite node]
+that is owed them, together**: if every sender in `Q` is correct and has
+sent its vote `e s` by index `N`, and the recipient is active at `N` and
+participates then or each of those votes has every entry `⊥`, then at one
+index `≥ N` with clock at most `max(τ,GST)+Δ` the recipient has halted or
+holds a vote of every sender in `Q`. -/
+theorem _root_.QChorus.NDelivery.votes_all_of_owed [IsOrderedCancelAddMonoid time] [Finite node]
     {r : QRun th} (hN : NDelivery Δ r) {N : Nat}
-    {i : node} (hi : Correct i) (hpart : Participating (r.at' N) i) (hΔ : 0 ≤ Δ)
+    {i : node} (hi : Correct i) (hact : Active (r.at' N) i) (hΔ : 0 ≤ Δ)
     (Q : node → Prop) (e : node → vvec)
-    (hQ : ∀ s, Q s → Correct s ∧ SentVote (r.at' N) s (e s)) :
+    (hQ : ∀ s, Q s → Correct s ∧ SentVote (r.at' N) s (e s))
+    (howed : ∀ s, Q s → Participating (r.at' N) i ∨ ∀ p, th.vent (e s) p = th.bot) :
     ∃ k, N ≤ k ∧ r.clk k ≤ r.ref N + Δ ∧
       (Halted (r.at' k) i ∨ ∀ s, Q s → ∃ E, HoldsVote (r.at' k) i s E) := by
   have hN0 : r.clk N ≤ r.ref N + Δ := le_trans (r.clk_le_ref N) (le_add_of_nonneg_right hΔ)
@@ -501,7 +548,51 @@ theorem _root_.QChorus.NDelivery.votes_all [IsOrderedCancelAddMonoid time] [Fini
     hN0 (fun s => by
       by_cases hs : Q s
       · obtain ⟨hsc, hsent⟩ := hQ s hs
-        obtain ⟨k, hk, hres⟩ := hN.vote_delivered hsc hi hsent hpart
+        obtain ⟨k, hk, hres⟩ := hN.vote_delivered_of_owed hsc hi hsent hact (howed s hs)
+        exact ⟨k, hk.1, hk.2.2.1, fun _ => hres⟩
+      · exact ⟨N, le_rfl, hN0, fun h => absurd h hs⟩)
+  refine ⟨k, hk, hc, ?_⟩
+  by_cases hh : Halted (r.at' k) i
+  · exact Or.inl hh
+  · exact Or.inr fun s hs => (hall s hs).resolve_left hh
+
+/-- **Votes from a finite set of correct senders reach a correct recipient
+together**: if every sender in `Q` is correct and has sent its vote `e s` by
+index `N`, and the recipient participates at `N`, then at one index `≥ N` with
+clock at most `max(τ,GST)+Δ` the recipient has halted or holds a vote of every
+sender in `Q`. -/
+theorem _root_.QChorus.NDelivery.votes_all [IsOrderedCancelAddMonoid time] [Finite node]
+    {r : QRun th} (hN : NDelivery Δ r) {N : Nat}
+    {i : node} (hi : Correct i) (hpart : Participating (r.at' N) i) (hΔ : 0 ≤ Δ)
+    (Q : node → Prop) (e : node → vvec)
+    (hQ : ∀ s, Q s → Correct s ∧ SentVote (r.at' N) s (e s)) :
+    ∃ k, N ≤ k ∧ r.clk k ≤ r.ref N + Δ ∧
+      (Halted (r.at' k) i ∨ ∀ s, Q s → ∃ E, HoldsVote (r.at' k) i s E) :=
+  hN.votes_all_of_owed hi (Or.inl hpart) hΔ Q e hQ fun _ _ => Or.inl hpart
+
+/-- **Path votes from a finite set of correct senders reach a correct
+recipient that is owed them, together**, as `votes_all_of_owed`: owed if the
+recipient participates at `N` or each of the path votes is fast for `⊥` at
+every proposer. -/
+theorem _root_.QChorus.NDelivery.pathvotes_all_of_owed [IsOrderedCancelAddMonoid time] [Finite node]
+    {r : QRun th} (hN : NDelivery Δ r) {N : Nat}
+    {i : node} (hi : Correct i) (hact : Active (r.at' N) i) (hΔ : 0 ≤ Δ)
+    (Q : node → Prop) (f : node → pvec)
+    (hQ : ∀ s, Q s → Correct s ∧ SentPathVote (r.at' N) s (f s))
+    (howed : ∀ s, Q s → Participating (r.at' N) i ∨
+      ∀ p, th.pfast (f s) p = true ∧ th.pval (f s) p = th.bot) :
+    ∃ k, N ≤ k ∧ r.clk k ≤ r.ref N + Δ ∧
+      (Halted (r.at' k) i ∨ ∀ s, Q s → ∃ F, HoldsPathVote (r.at' k) i s F) := by
+  have hN0 : r.clk N ≤ r.ref N + Δ := le_trans (r.clk_le_ref N) (le_add_of_nonneg_right hΔ)
+  obtain ⟨k, hk, hc, hall⟩ := assemble r
+    (fun s st => Q s → Halted st i ∨ ∃ F, HoldsPathVote st i s F)
+    (fun s st l st' htr h hq => (h hq).elim
+      (fun hh => Or.inl (QChorus.local_halted.mono htr i hh))
+      (fun ⟨F, hF⟩ => Or.inr ⟨F, QChorus.rcv_pathvote.mono htr i s F hF⟩))
+    hN0 (fun s => by
+      by_cases hs : Q s
+      · obtain ⟨hsc, hsent⟩ := hQ s hs
+        obtain ⟨k, hk, hres⟩ := hN.pathvote_delivered_of_owed hsc hi hsent hact (howed s hs)
         exact ⟨k, hk.1, hk.2.2.1, fun _ => hres⟩
       · exact ⟨N, le_rfl, hN0, fun h => absurd h hs⟩)
   refine ⟨k, hk, hc, ?_⟩
@@ -517,23 +608,8 @@ theorem _root_.QChorus.NDelivery.pathvotes_all [IsOrderedCancelAddMonoid time] [
     (Q : node → Prop) (f : node → pvec)
     (hQ : ∀ s, Q s → Correct s ∧ SentPathVote (r.at' N) s (f s)) :
     ∃ k, N ≤ k ∧ r.clk k ≤ r.ref N + Δ ∧
-      (Halted (r.at' k) i ∨ ∀ s, Q s → ∃ F, HoldsPathVote (r.at' k) i s F) := by
-  have hN0 : r.clk N ≤ r.ref N + Δ := le_trans (r.clk_le_ref N) (le_add_of_nonneg_right hΔ)
-  obtain ⟨k, hk, hc, hall⟩ := assemble r
-    (fun s st => Q s → Halted st i ∨ ∃ F, HoldsPathVote st i s F)
-    (fun s st l st' htr h hq => (h hq).elim
-      (fun hh => Or.inl (QChorus.local_halted.mono htr i hh))
-      (fun ⟨F, hF⟩ => Or.inr ⟨F, QChorus.rcv_pathvote.mono htr i s F hF⟩))
-    hN0 (fun s => by
-      by_cases hs : Q s
-      · obtain ⟨hsc, hsent⟩ := hQ s hs
-        obtain ⟨k, hk, hres⟩ := hN.pathvote_delivered hsc hi hsent hpart
-        exact ⟨k, hk.1, hk.2.2.1, fun _ => hres⟩
-      · exact ⟨N, le_rfl, hN0, fun h => absurd h hs⟩)
-  refine ⟨k, hk, hc, ?_⟩
-  by_cases hh : Halted (r.at' k) i
-  · exact Or.inl hh
-  · exact Or.inr fun s hs => (hall s hs).resolve_left hh
+      (Halted (r.at' k) i ∨ ∀ s, Q s → ∃ F, HoldsPathVote (r.at' k) i s F) :=
+  hN.pathvotes_all_of_owed hi (Or.inl hpart) hΔ Q f hQ fun _ _ => Or.inl hpart
 
 end Delivery
 
@@ -630,6 +706,30 @@ info: 'QChorus.NDelivery.pathvote_delivered' depends on axioms: [propext, Classi
 -/
 #guard_msgs in
 #print axioms QChorus.NDelivery.pathvote_delivered
+
+/--
+info: 'QChorus.NDelivery.vote_delivered_of_owed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.NDelivery.vote_delivered_of_owed
+
+/--
+info: 'QChorus.NDelivery.pathvote_delivered_of_owed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.NDelivery.pathvote_delivered_of_owed
+
+/--
+info: 'QChorus.NDelivery.votes_all_of_owed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.NDelivery.votes_all_of_owed
+
+/--
+info: 'QChorus.NDelivery.pathvotes_all_of_owed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.NDelivery.pathvotes_all_of_owed
 
 /--
 info: 'QChorus.NDelivery.finalized_delivered' depends on axioms: [propext, Classical.choice, Quot.sound]

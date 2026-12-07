@@ -739,7 +739,7 @@ validator 0 has halted by clock 0 and every validator participates by 0, so
 every validator has finalized by `max(0, 0, GST) + Δ = 1`. -/
 theorem run_finalize_after_halt (i : Fin 4) : FinalizedBy run i 1 :=
   QChorus.finalize_after_halt thW 1 one_pos inferInstance run run_delivery run_eager 0 0 (correct 0)
-    (halted_by 0) i 0 (correct i) (participates_by i)
+    (halted_by 0) i 0 (correct i) (participates_by i).activeBy
 
 /-- `QChorus.halting_by` (Lemma 5 (`lem:qv:eventualhalting`)) at this run:
 every validator has finalized by clock 0, so every validator has halted by
