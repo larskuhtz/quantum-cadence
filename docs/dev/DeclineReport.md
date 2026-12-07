@@ -383,3 +383,19 @@ at this configuration, from `Coda.bounded_decision_timed`.
 `SyncParticipationWithin 0` included. Applied: `run_bounded_halting`
 (halted by 27 at `k = 2`), `run_slot_halting` (29),
 `run_bounded_halting_temporal` (over Coda's instance).
+
+## 6. Build and checks
+
+* Full build (`scripts/container.sh build`, the library glob) and the root
+  module (`+QuantumCadence`): green, no warning. Markers of the full build:
+  ✅ 2833, ❌ 0, 💥 0, ⏱ 0, ♻ 479. The edit to `Interfaces.lean` re-checked
+  both model families from the proof cache: every one of the 50 cache
+  reports reads "0 stored", so no cell was re-solved (no statement changed).
+* The guide builds and renders; the explorer writes its pages. Its quoted
+  statements of `Coda.fallbackConsensusTemporal` and `System.codaAdmissible_iff`
+  now show the parameter `k` (content is X4's).
+* `scripts/locality.py` on both models, `scripts/links.py`,
+  `scripts/paper-cites.sh`: pass.
+* The index page, Status, Design and the guide's prose are X4's: they do not
+  yet mention the new results, `FbBoundedAdmissible`, `SyncParticipationWithin`,
+  or finding F-C4-1.
