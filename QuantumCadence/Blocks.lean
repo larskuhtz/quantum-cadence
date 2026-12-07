@@ -27,13 +27,15 @@ filtering keeps that. The glue-level forms (`Glue.positional_filter_safety`
 and the others) hold for every filter, every orchestrator and every slot
 consensus that meet their contracts.
 
-**Across two times.** Definition 1 (`def:safety`) compares the log of one
-correct validator at one time with the log of another at any other time.
+**Across two times.** Safety of logs, as a client of the ledger relies on
+it, compares the log of one correct validator at one time with the log of
+another at any other time (the paper states no safety of logs, since it
+treats one slot; [FixedSchedule.md](../docs/FixedSchedule.md) §3).
 `Composed.system_positional_log_safety` compares two logs at one state; the
 run forms here (`Composed.system_run_positional_log_safety`,
 `Composed.system_run_positional_block_safety`,
 `Composed.run_block_number_agree`) compare two indices of one execution,
-which is the definition's statement. They use the same two invariants, each
+which is that comparison. They use the same two invariants, each
 at its own index, and that an appended meta-block stays appended.
 
 **Below the model.** A finalized root passes the decode check and some
@@ -153,8 +155,8 @@ theorem positional_filter_safety
       (Li.filter p)[k]'h₁ = (Lj.filter p)[k]'h₂ :=
   filter_positional p (positional_log_safety hreach hi hj hLi hLj)
 
-/-- **Logs agree position by position across two times** (Definition 1
-(`def:safety`)): in one execution of the glue, the log of a correct
+/-- **Logs agree position by position across two times**: in one execution
+of the glue, the log of a correct
 validator at one index and the log of another correct validator at any
 other index agree at every position both have. -/
 theorem run_positional_log_safety
@@ -306,8 +308,8 @@ theorem block_number_agree {st : State node nodeset slot proposer root time view
     k = k' ∧ x = x' :=
   Glue.filter_index_agree hLi hLj _ (system_positional_block_safety hr hi hj hLi hLj) hk hk'
 
-/-- **Logs agree position by position across two times** (Definition 1
-(`def:safety`)): in one execution of the composed system, the log of a
+/-- **Logs agree position by position across two times**: in one execution
+of the composed system, the log of a
 correct validator at one index and the log of another correct validator at
 any other index have the same entry at every position both have. -/
 theorem system_run_positional_log_safety (r : Run c th)
