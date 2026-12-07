@@ -113,6 +113,18 @@ votes agree. -/
     exact hchk
   · exact h_sa hH S0 I P V U hS0 hI hV (hU (fun a b c => hnew ⟨a, b, c⟩))
 
+/- Manual cell. The adopted fast entry is corroborated by `f+1` held votes
+(`accfast_corrob`); one of them is correct and names `⊥`, so the adopted
+checked value is `⊥`. Narrowed to the invariants it needs. -/
+#prove_vc QChorus adopt_fast excl_adopt by
+  unveil_local
+  veil_inv_have h1 := excl_adopt
+  veil_inv_have h2 := accfast_corrob
+  veil_inv_have h3 := rcv_vote_backed
+  clear hinv
+  veil_fol !
+  veil_solve
+
 #prove_action QChorus adopt_fast
 
 end QChorus.Proofs

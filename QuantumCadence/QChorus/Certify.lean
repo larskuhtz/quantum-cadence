@@ -5,6 +5,7 @@ import QuantumCadence.QChorus.Proofs.Participate
 import QuantumCadence.QChorus.Proofs.Propose
 import QuantumCadence.QChorus.Proofs.RecvChunk
 import QuantumCadence.QChorus.Proofs.Vote
+import QuantumCadence.QChorus.Proofs.Decline
 import QuantumCadence.QChorus.Proofs.RecvVote
 import QuantumCadence.QChorus.Proofs.EntryFast
 import QuantumCadence.QChorus.Proofs.EntryFbRoot
@@ -54,6 +55,6 @@ closure, over exactly the standard axioms. Run `#veil_status QChorus table`
 interactively for the per-cell table (theorem, defining file, per-cell axiom
 set). -/
 
-/-- info: #veil_status QChorus: 1782/1782 real; axioms: propext, Classical.choice, Quot.sound -/
+/-- info: #veil_status QChorus: 2184/2184 real; axioms: propext, Classical.choice, Quot.sound -/
 #guard_msgs in
 #veil_status QChorus

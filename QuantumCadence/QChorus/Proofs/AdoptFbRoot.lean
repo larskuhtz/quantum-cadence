@@ -96,6 +96,20 @@ validator's own fallback entry, which is `v` (`incl_efb`). -/
       exact h_ie p V hg hnb hvotes h u hhon' he
   · exact h_ia P V hg hnb hvotes I U hI (hU (fun a b c => hnew ⟨a, b, c⟩))
 
+/- Manual cell. One of the `f+1` fallback entries carrying the root is a
+correct validator's own fallback entry, which is `⊥` (`excl_efb`), so no root
+is adopted. Narrowed to the invariants it needs. -/
+#prove_vc QChorus adopt_fb_root excl_adopt by
+  unveil_local
+  veil_inv_have h1 := excl_adopt
+  veil_inv_have h2 := excl_efb
+  veil_inv_have h3 := accfb_held
+  veil_inv_have h4 := rcv_pathvote_backed
+  veil_inv_have h5 := pathvote_entries
+  clear hinv
+  veil_fol !
+  veil_solve
+
 #prove_action QChorus adopt_fb_root
 
 end QChorus.Proofs

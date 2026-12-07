@@ -57,6 +57,17 @@ against the whole invariant clump within the budget. -/
   veil_fol !
   veil_solve
 
+/- Manual cell. The `f+1` votes naming the chosen root include a correct one,
+which names `⊥`; so the case cannot arise. Narrowed to the invariants it
+needs. -/
+#prove_vc QChorus entry_fb_root excl_efb by
+  unveil_local
+  veil_inv_have h1 := excl_efb
+  veil_inv_have h2 := rcv_vote_backed
+  clear hinv
+  veil_fol !
+  veil_solve
+
 #prove_action QChorus entry_fb_root
 
 end QChorus.Proofs
