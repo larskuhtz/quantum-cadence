@@ -173,6 +173,21 @@ class FallbackConsensusSafety (party proposer entry mb state : Type)
     ent y j ≠ allsafe →
     ∃ w x, ¬ byz w ∧ hasInput st w x ∧ ent x j = ent y j
 
+/-- **Bounded decision** ([FixedSchedule.md](../docs/FixedSchedule.md) §6):
+in a run admissible for the bound (`Adm`), if every correct party has input
+by `t ≥ GST` and none has stopped by `t + ℓ`, every correct party has
+decided by `t + ℓ`. `ℓ` is the fallback consensus's latency constant
+`ℓ_fb`. The condition on stopping covers only the interval the bound
+covers: in Quantum Chorus validators do stop (they halt). -/
+def FallbackConsensusSafety.BoundedDecision {party proposer entry mb state time : Type}
+    [TotalOrder time] [Add time] {byz : party → Prop}
+    (S : FallbackConsensusSafety party proposer entry mb state byz)
+    (Adm : TimedRun state time S.init S.trans → Prop) (ℓ : time) : Prop :=
+  ∀ r, Adm r → ∀ t, TotalOrder.le r.gst t →
+    (∀ p, ¬ byz p → r.byTime t (fun st => ∃ x, S.hasInput st p x)) →
+    (∀ p, ¬ byz p → ∀ n, TotalOrder.le (r.clk n) (t + ℓ) → ¬ S.stopped (r.at' n) p) →
+    ∀ p, ¬ byz p → r.byTime (t + ℓ) (fun st => ∃ y, S.decided st p y)
+
 /-- **The temporal level of the fallback consensus**, over a safety instance
 `S`, at the network delay bound `Δ`.
 
