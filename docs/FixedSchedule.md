@@ -465,6 +465,15 @@ condition holds, from GST):
 * Recovery — under (R-tot), (R-fin) and `Δ + Λ ≤ B·τ`, every slot with
   `start(s) ≥ GST + Λ` is opened by every correct validator at `start(s)`.
 
+The gate's runs meet (O-eager) and the gate's (S-clock): the run's clock is
+the gate's `now`, and it stops at every slot's starting time. The claims
+that need it take, as conditions on the configuration and the constants,
+`1 ≤ B`, `0 ≤ d`, `0 ≤ Λ` (Completion also `0 ≤ Δ`, Recovery also `0 ≤ τ`),
+starting times that do not decrease, a run that begins no later than
+`start(1)`, and a time domain without a last instant (`NoMaxOrder`): without
+a later time (O-eager) forces nothing ([dev/GateReport.md](dev/GateReport.md)
+§2).
+
 **Composed claims** (the gate, the glue, one Quantum Chorus instance per
 slot over Coda; premises: §5, all of them; (R-tot) and (R-fin) are
 discharged inside the composition from `slot_totality` and `slot_halting`
