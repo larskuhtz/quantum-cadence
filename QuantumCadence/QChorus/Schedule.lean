@@ -57,7 +57,8 @@ prints the whole list.
 * **(S-timely)** `STimely`: the slot is timely.
 * **The fallback part** `FbAdmissible`: once a correct validator has input
   to it, the fallback consensus's part of the run is admissible for its
-  contract.
+  contract; `FbBoundedAdmissible`: the same for the runs under which the
+  fallback consensus decides within its latency constant.
 
 Besides these, four conditions on the configuration, none of them a premise
 about runs, are stated here because the claims need them as hypotheses:
@@ -70,14 +71,16 @@ it is discharged. Lemma 7 also takes `QuantumCadence.QuorumCounts` (the
 quorum predicates are counts), stated in
 [QuorumCounts.lean](../QuorumCounts.lean).
 
-Two caller conditions, antecedents of claims in rely form that the protocol
+Three caller conditions, antecedents of claims in rely form that the protocol
 running the slot discharges ([FixedSchedule.md](../../docs/FixedSchedule.md)
 §5.2): `NoEarlyStart` (no correct validator participates before the slot's
-starting time `D − Δ`) and `PunctualActivity` (every correct validator is
-active by `max(GST, D)`).
+starting time `D − Δ`), `PunctualActivity` (every correct validator is
+active by `max(GST, D)`) and `SyncParticipationWithin` (once one correct
+validator participates, all do within a tolerance).
 
 (C-none), (T-punctual) and (L-rotation) are Coda's premises and reach
-Quantum Chorus only through `FbAdmissible`.
+Quantum Chorus only through `FbAdmissible`; (T-bounded) and the named
+rotation window only through `FbBoundedAdmissible`.
 
 ## Time
 
@@ -558,6 +561,15 @@ it has not opened when the slot's deadline passes. -/
 def PunctualActivity (r : QRun th) : Prop :=
   ∀ i, Correct i → ActiveBy r i (max r.gst th.t_dead)
 
+/-- **Synchronized participation at tolerance `d`**
+([FixedSchedule.md](../../docs/FixedSchedule.md) §5.2) — once a correct
+validator participates at time `u`, every correct validator participates by
+`max(u, GST) + d`. The caller discharges it from the totality of its
+openings of the slot. -/
+def SyncParticipationWithin [Add time] (d : time) (r : QRun th) : Prop :=
+  ∀ n i, Correct i → Participating (r.at' n) i →
+    ∀ j, Correct j → ParticipatesBy r j (max (r.clk n) r.gst + d)
+
 end Runs
 
 /-! ## Conditions on the configuration
@@ -808,6 +820,21 @@ def FbAdmissible {Δ : time}
   (∃ n i a, Correct i ∧ fb.hasInput (fbPart (r.at' n)) i a) →
     ∃ p : (stutterComp (fbComponent th)).Projection (liftRun (fbComponent th) r).toLRun,
       T.Admissible (partRun p)
+
+/-- **The fallback consensus's part of the run is admissible for the bound**
+([FixedSchedule.md](../../docs/FixedSchedule.md) §5.2, §6) — once a correct
+validator has input to it, the fallback consensus's part of the run (the
+stutter lift of `FbAdmissible`) is in `Adm`, the runs under which the
+fallback consensus promises to decide within its latency constant
+(`FallbackConsensusSafety.BoundedDecision`,
+[Interfaces.lean](../Interfaces.lean)). `Adm` is the implementation's own
+predicate; for Coda it is admissibility with (T-bounded) and a named
+rotation window. -/
+def FbBoundedAdmissible (Adm : TimedRun fbstate time fb.init fb.trans → Prop)
+    (r : QRun th) : Prop :=
+  (∃ n i a, Correct i ∧ fb.hasInput (fbPart (r.at' n)) i a) →
+    ∃ p : (stutterComp (fbComponent th)).Projection (liftRun (fbComponent th) r).toLRun,
+      Adm (partRun p)
 
 end Premise
 

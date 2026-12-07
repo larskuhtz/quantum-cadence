@@ -51,6 +51,14 @@ correct validators only. Nothing is assumed about Byzantine validators.
 * **(L-rotation)** `LeaderRotation`: some window length `k` such that every
   `k` consecutive views contain one with a correct leader.
 
+`BoundedAdmissible k` adds, for the latency constant only, a named window
+`k` for (L-rotation) and one premise more:
+
+* **(T-bounded)** `TimerBounded`: a view timer started before GST has
+  expired by `GST + 5Δ`. A finding about the paper
+  ([FixedSchedule.md](../../docs/FixedSchedule.md) §6): without it Coda has
+  no latency constant.
+
 Which actions the premises force is decided by two enumerations of labels,
 `Label.IsRule` (the eager class) and `Label.IsReception`. They are written
 as lists of constructors, never as complements: an action added to the
@@ -63,6 +71,10 @@ model is in neither until someone puts it there.
   `T₀ ≥ GST` and none stops, every correct validator decides by
   `τ(V*) + 5Δ`.
 * `TerminationGstClaim` — the lemma as the paper states it, `T₀ = GST`.
+* `BoundedDecisionClaim` — the decision with a constant: if every correct
+  validator starts by `t ≥ GST` and none stops by `t + ℓ`, every correct
+  validator decides by `t + ℓ`. The constant `ℓ` is a parameter; the
+  theorem `Coda.bounded_decision` ([Latency.lean](Latency.lean)) fixes it.
 * `UnanimousFastClaim` — the contract's field `unanimous_fast`
   ([Interfaces.lean](../Interfaces.lean)) over Coda's runs.
 * `EagerFiresOnceClaim` — every rule action disables itself, which is what
@@ -70,7 +82,8 @@ model is in neither until someone puts it there.
 
 `TimedAdmissible` is `Admissible` read on the contract's runs, which carry
 no labels: the run has a labelling that is admissible. It is the form the
-contract's field `FallbackConsensusTemporal.Admissible` takes. -/
+contract's field `FallbackConsensusTemporal.Admissible` takes;
+`TimedBoundedAdmissible` is `BoundedAdmissible` read the same way. -/
 
 namespace Coda
 
@@ -473,6 +486,26 @@ structure TimerPunctual (Δ : time) (r : TCodaRun th time) : Prop where
     r.clk m < r.gst →
       ∃ n, r.lbl n = .expire_timer i V
 
+/-- **(T-bounded)** — a correct validator's view timer, for a view entered
+before GST, has expired by `GST + 5Δ`.
+
+(T-punctual) asks of such a timer only that it expires at some time, and
+that leaves Coda without a latency constant: a view with a Byzantine leader,
+entered by every correct validator before GST, holds every correct validator
+until its timers expire, at a time nothing bounds
+([FixedSchedule.md](../../docs/FixedSchedule.md) §6). This premise bounds
+it. It follows from "drift-free clocks after GST" (Section 5.1
+(`sec:coda:description`)) if a timer running at GST shows a non-negative
+elapsed time then, which the paper does not say: it is a finding about the
+paper, and only the latency constant takes it.
+
+If `i` enters `V` at a time before GST, `expire_timer i V` happens at some
+step whose time is at most `GST + 5Δ`. -/
+def TimerBounded (Δ : time) (r : TCodaRun th time) : Prop :=
+  ∀ (m : Nat) (i : node) (V : view), ¬ nset.is_byz i = true → EntersAt r i V m →
+    r.clk m < r.gst →
+      ∃ n, r.lbl n = .expire_timer i V ∧ r.clk (n + 1) ≤ r.gst + 5 • Δ
+
 end Premises
 
 /-- `W` is the view `j` places above `V`, `V + j`, through the immediate
@@ -514,6 +547,22 @@ structure Admissible [AddCommMonoid time] (Δ : time) (r : TCodaRun th time) : P
   /-- (L-rotation), for some window length. -/
   rotation : ∃ k, LeaderRotation k th
 
+/-- **The runs under which Coda's decision has a constant** at the delay
+bound `Δ` and the rotation window `k`: the admissible runs, with
+(L-rotation) at the named window `k`, since the constant contains it, and
+(T-bounded). A separate predicate, not a stronger `Admissible`: the
+eventual termination and the two-delay decision do not need either, and
+their consumers keep the weaker premise
+([FixedSchedule.md](../../docs/FixedSchedule.md) §6). -/
+structure BoundedAdmissible [AddCommMonoid time] (Δ : time) (k : Nat) (r : TCodaRun th time) :
+    Prop where
+  /-- The premises of `Admissible`. -/
+  admissible : Admissible Δ r
+  /-- (L-rotation), at the window `k`. -/
+  rotation : LeaderRotation k th
+  /-- (T-bounded). -/
+  bounded : TimerBounded Δ r
+
 /-- **`Admissible` on the contract's runs**: the run has a labelling, a
 `TCodaRun` with the same states, clock and GST, that is admissible. The
 labels are the witness of how the run was scheduled, which a `TimedRun`
@@ -522,6 +571,15 @@ does not carry. This is the form the contract's field
 def TimedAdmissible [AddCommMonoid time] (Δ : time) (tr : TimedCodaRun th time) : Prop :=
   ∃ r : TCodaRun th time,
     (∀ n, tr.at' n = r.at' n) ∧ (∀ n, tr.clk n = r.clk n) ∧ tr.gst = r.gst ∧ Admissible Δ r
+
+/-- **`BoundedAdmissible` on the contract's runs**: the run has a
+labelling, a `TCodaRun` with the same states, clock and GST, that is
+`BoundedAdmissible`, as `TimedAdmissible` reads `Admissible`. -/
+def TimedBoundedAdmissible [AddCommMonoid time] (Δ : time) (k : Nat) (tr : TimedCodaRun th time) :
+    Prop :=
+  ∃ r : TCodaRun th time,
+    (∀ n, tr.at' n = r.at' n) ∧ (∀ n, tr.clk n = r.clk n) ∧ tr.gst = r.gst ∧
+      BoundedAdmissible Δ k r
 
 end Runs
 
@@ -578,6 +636,30 @@ def TerminationGstClaim (Δ : time) (th : Coda.Theory node nodeset proposer entr
     ∃ (V : view) (m : Nat), IsVStar r r.gst V ∧ FirstCorrectEntryAt r V m ∧
       ∀ i, ¬ nset.is_byz i = true →
         ∃ n x, r.clk n ≤ r.clk m + 5 • Δ ∧ HasDecided (r.at' n) i x
+
+/-- **The decision with a constant** — Coda's latency bound `ℓ`, the
+statement `BoundedDecision` of [FixedSchedule.md](../../docs/FixedSchedule.md)
+§6 over Coda's runs.
+
+The paper expects a constant grace period after GST (Section 3
+(`sec:model`)); Lemma 12 (`lem:coda:termination`) and the remark after it
+bound the decision by `τ(V*) + 5Δ`, which is not a constant, since how long
+after `T₀` the view `V*` is entered depends on the run. This claim asks for
+a constant, from the time of the last input.
+
+In a run admissible for the bound at the rotation window `k`: if `t ≥ GST`,
+every correct validator has started with some input by `t`, and no correct
+validator has stopped at any state up to `t + ℓ`, then every correct
+validator has decided by `t + ℓ`. The condition on stopping covers only the
+interval the bound covers: in Quantum Chorus validators do stop. -/
+def BoundedDecisionClaim (Δ : time) (k : Nat) (ℓ : time)
+    (th : Coda.Theory node nodeset proposer entry mb view) : Prop :=
+  ∀ r : TCodaRun th time, BoundedAdmissible Δ k r →
+    ∀ t : time, r.gst ≤ t →
+      (∀ i, ¬ nset.is_byz i = true → ∃ n x, r.clk n ≤ t ∧ StartedWith (r.at' n) i x) →
+      (∀ i, ¬ nset.is_byz i = true → ∀ n, r.clk n ≤ t + ℓ → ¬ HasStopped (r.at' n) i) →
+      ∀ i, ¬ nset.is_byz i = true →
+        ∃ n x, r.clk n ≤ t + ℓ ∧ HasDecided (r.at' n) i x
 
 /-- **The two-delay decision of the leaderless view** — the contract's
 field `unanimous_fast` ([Interfaces.lean](../Interfaces.lean)) over Coda's

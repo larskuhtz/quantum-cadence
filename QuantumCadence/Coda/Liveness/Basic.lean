@@ -33,7 +33,8 @@ first user; Coda's termination is the next.
   enabled) and `exists_quiescent` (from every state, a quiescent state
   follows before the clock passes `max(now, GST)`; from GST on, at the same
   clock value), with `settles` (an enabled rule fires or is disabled before
-  the clock advances, in the form a proof uses).
+  the clock advances, in the form a proof uses) and `settles_ref` (the
+  same from any index, before the clock passes `max(now, GST)`).
 * **(N-delivery)**: `delivered` (a correct recipient that keeps the view of
   an alive message of a correct sender holds it by `max(τ, GST) + Δ`, and
   from then on).
@@ -442,6 +443,20 @@ theorem settles (r : TCodaRun th time) (he : Eager r) {n : Nat} (hg : r.gst ≤ 
     (h : ∀ j, n ≤ j → r.clk j = r.clk n → G (r.at' j) ∨ Enabled (CodaSys) th (r.at' j) l) :
     ∃ j, n ≤ j ∧ r.clk j = r.clk n ∧ G (r.at' j) := by
   obtain ⟨j, hnj, hc, hq⟩ := exists_quiescent_of_gst_le r he hg hT
+  rcases h j hnj hc with hG | hen
+  · exact ⟨j, hnj, hc, hG⟩
+  · exact absurd hen (hq l hrule hact)
+
+/-- **An enabled rule fires or is disabled before the clock passes
+`max(now, GST)`** (L-eager): `settles` from any index, before GST too. If at
+every index from `n` on whose clock is at most `max(r.clk n, GST)`, `G`
+holds or `l` is enabled, then `G` holds at one of them. -/
+theorem settles_ref (r : TCodaRun th time) (he : Eager r) (n : Nat) (hT : ∃ T, r.ref n < T)
+    {l : Coda.Label node nodeset proposer entry mb view} (hrule : l.IsRule)
+    (hact : ¬ nset.is_byz l.actor = true) {G : ModelState node nodeset proposer entry mb view → Prop}
+    (h : ∀ j, n ≤ j → r.clk j ≤ r.ref n → G (r.at' j) ∨ Enabled (CodaSys) th (r.at' j) l) :
+    ∃ j, n ≤ j ∧ r.clk j ≤ r.ref n ∧ G (r.at' j) := by
+  obtain ⟨j, hnj, hc, hq⟩ := exists_quiescent r he n hT
   rcases h j hnj hc with hG | hen
   · exact ⟨j, hnj, hc, hG⟩
   · exact absurd hen (hq l hrule hact)

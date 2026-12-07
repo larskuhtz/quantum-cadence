@@ -153,14 +153,14 @@ def CodaAdmissible (c : Config node nodeset proposer root time view) (Δ : time)
       Coda.TimedAdmissible Δ (partRun p)
 
 /-- `CodaAdmissible` is the premise `QChorus.FbAdmissible` of the generic
-claims at Coda's timed level `Coda.fallbackConsensusTemporal`, by
-definition. -/
+claims at Coda's timed level `Coda.fallbackConsensusTemporal`, at every
+rotation window `k`, by definition. -/
 theorem codaAdmissible_iff [Fintype node] [Fintype proposer]
     [ByzNodeSetHonestQuorum node nodeset nset] (hΔ : 0 < Δ)
-    (hsucc : Coda.ViewsHaveSuccessors view) (r : TimedRun c) :
+    (hsucc : Coda.ViewsHaveSuccessors view) (k : Nat) (r : TimedRun c) :
     CodaAdmissible c Δ r ↔
       QChorus.FbAdmissible (fb := fbOf c)
-        (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc) r :=
+        (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc k) r :=
   Iff.rfl
 
 /-- **Proposal inclusion** (Lemma 3 (`lem:qv:censorship`)) — "Quantum Chorus
@@ -216,7 +216,8 @@ theorem termination (hΔ : 0 < Δ) [Fintype node] [ByzNodeSetHonestQuorum node n
       SClock r → CodaAdmissible c Δ r → AllParticipate r →
         ∀ i, Correct i → ∃ n, HasFinalized (r.at' n) i :=
   QChorus.termination (fb := fbOf c) (qtheory c) Δ
-    (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc)
+    -- the rotation window enters only the latency constant, which this result does not use
+    (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc 0)
     hΔ inferInstance ((QChorus.correctQuorumExists_iff_honestQuorum nset).mpr ⟨inferInstance⟩)
     (vectorsExist c) (fbAcceptsInputs c)
 
@@ -235,7 +236,8 @@ theorem eventual_halting (hΔ : 0 < Δ) [Fintype node] [ByzNodeSetHonestQuorum n
       SClock r → CodaAdmissible c Δ r → AllParticipate r →
         ∀ i, Correct i → ∃ n, Halted (r.at' n) i :=
   QChorus.eventual_halting (fb := fbOf c) (qtheory c) Δ
-    (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc)
+    -- the rotation window enters only the latency constant, which this result does not use
+    (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc 0)
     hΔ inferInstance ((QChorus.correctQuorumExists_iff_honestQuorum nset).mpr ⟨inferInstance⟩)
     (vectorsExist c) (fbAcceptsInputs c)
 
@@ -330,7 +332,8 @@ theorem accountability_f (hΔ : 0 < Δ) [Fintype node] [ByzNodeSetHonestQuorum n
       (∃ i, Correct i ∧ ¬ FinalizedBy r i (c.t_dead + 4 • Δ)) →
       ∃ p, FallbackPathVotesHeld r p ∨ VoteEquivocation r p :=
   QChorus.accountability_f (fb := fbOf c) (qtheory c) Δ
-    (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc)
+    -- the rotation window enters only the latency constant, which this result does not use
+    (Coda.fallbackConsensusTemporal (codaTheory c) hΔ (entryVectorsAreMetaBlocks c) hsucc 0)
     hΔ inferInstance ((QChorus.correctQuorumExists_iff_honestQuorum nset).mpr ⟨inferInstance⟩)
     (vectorsExist c) (fbAcceptsInputs c) hcfg
 
