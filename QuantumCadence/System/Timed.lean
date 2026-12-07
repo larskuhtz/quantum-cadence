@@ -172,14 +172,14 @@ correct proposer `p` has sent its chunks, to every validator, under one root
 `v` (not `⊥`), and every meta-block a correct validator finalizes has the
 entry `v` for `p`.
 
-Premises: (S-timely), (S-clock), (L-instant). -/
-theorem proposal_inclusion :
+Premises: `0 < Δ`, (S-timely), (S-clock), (L-instant). -/
+theorem proposal_inclusion (hΔ : 0 < Δ) :
     ∀ r : TimedRun c, STimely Δ r → SClock r →
       LInstant Δ r →
       ∀ p, Correct (c.pnode p) →
         ∃ v : Option root, v ≠ none ∧ (∃ n, ∀ R, SentChunk (r.at' n) p R v) ∧
           ∀ n i (x : Block proposer root), Correct i → FinalizedAs (r.at' n) i x → x p = v :=
-  QChorus.proposal_inclusion (fb := fbOf c) (qtheory c) Δ
+  QChorus.proposal_inclusion (fb := fbOf c) (qtheory c) Δ hΔ
 
 /-- **Finalization after a halt** (Claim 2 (`clm:qv:halting`)) — "If a
 correct validator halts at time `H`, then every correct validator that

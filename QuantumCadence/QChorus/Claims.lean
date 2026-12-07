@@ -121,15 +121,17 @@ If the slot is timely, then every correct proposer `p` has sent its chunks,
 to every validator, under one root `v` (a root, not `⊥`), and every
 meta-block a correct validator finalizes has the entry `v` for `p`.
 
-Premises: (S-timely); (S-clock), for the guards `now ≤ D` of chunk
-reception and `D ≤ now` of the vote; (L-instant), whose chunk delivery comes
+Premises: `0 < Δ`, without which a correct validator of a timely slot
+could decline at `D` and vote `⊥` ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§2.2); (S-timely); (S-clock), for the guards `now ≤ D` of chunk reception
+and `D ≤ now` of the vote and of `decline`; (L-instant), whose chunk delivery comes
 before the vote cast at `D` (it carries the delivery step, so (N-delivery)
 is not listed). The paper's proof: every correct validator holds the
 proposer's chunk by `D` and so votes positive for its root; then every
 fast entry, fallback entry and adoption for `p` is that root, and strong
 unanimity and obligation carry it through the fallback consensus. -/
 def ProposalInclusionClaim (th : QTheory) (Δ : time) : Prop :=
-  ∀ r : QRun th, STimely Δ r → SClock r → LInstant Δ r →
+  0 < Δ → ∀ r : QRun th, STimely Δ r → SClock r → LInstant Δ r →
     ∀ p, Correct (th.pnode p) →
       ∃ v, v ≠ th.bot ∧ (∃ n, ∀ R, SentChunk (r.at' n) p R v) ∧
         ∀ n i x, Correct i → FinalizedAs (r.at' n) i x → th.fent x p = v
