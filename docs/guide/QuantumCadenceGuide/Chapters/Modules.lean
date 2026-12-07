@@ -45,9 +45,12 @@ that need Coda to make progress:
 {defn FallbackConsensusTemporal}
 
 `Admissible` is left to the implementation: each fallback consensus says
-under which conditions on a run it promises to terminate. The two
-properties are the paper's termination, and the two-delay decision of
-Coda's leaderless view, which the proof of {cite}`lem:qv:acc-f` uses.
+under which conditions on a run it promises to terminate. The properties
+are the paper's termination, the two-delay decision of Coda's leaderless
+view, which the proof of {cite}`lem:qv:acc-f` uses, and a decision within a
+latency constant `ℓ`, under conditions `BoundedAdmissible` of the
+implementation's own. The paper states no such constant; only the claims of
+the fixed schedule use it ({chapter FixedSchedule}[chapter 6]).
 
 That the contract can be met at all, independently of Coda, is shown by a
 trivial instance: {decl}`QuantumCadence.IdealFallback.idealFull`.
@@ -161,7 +164,8 @@ model's property over the observables first, and some combine several.
 
 For the timed results the join is the premise of chapter 3:
 `System.CodaAdmissible` is `QChorus.FbAdmissible` at Coda's instance, by
-definition.
+definition. The instance takes the rotation window `k` of the latency
+constant as a parameter; admissibility does not depend on it.
 
 {claim System.codaAdmissible_iff}
 

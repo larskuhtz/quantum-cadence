@@ -7,9 +7,8 @@ The Veil model of the *gate*, the orchestrator that opens the slots of
 Quantum Cadence on a fixed slot schedule. It takes the place of the
 Conductor that Section 6 (`sec:conductor`) outlines: it has no windows and
 no agreement on a core set, and it skips no slot. The rule is the one of the
-fixed-schedule proposal, carried over from the Cadence verification project;
-the working notes [FixedSchedulePortNotes.md](../docs/dev/FixedSchedulePortNotes.md)
-§4 record the port.
+fixed-schedule proposal ([FixedSchedule.md](../docs/FixedSchedule.md)
+§2.1), carried over from the Cadence verification project.
 
 This is a **model file**: it declares the state, the actions and the
 properties, and persists the statement of every verification condition. The

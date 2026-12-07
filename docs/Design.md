@@ -34,25 +34,56 @@ it.
 | Appendix A (`app:slot`) | proofs for Quantum Chorus |
 | Appendix B (`app:coda`) | proofs for Coda |
 
+**The fixed schedule.** The branch `fixed-schedule` formalizes, besides
+one slot, a protocol that runs the slots: Quantum Chorus over Coda in every
+slot, scheduled by the rules of the fixed-schedule proposal,
+[FixedSchedule.md](FixedSchedule.md). They are three: a *gate* with one
+parameter `B` opens the slots on a schedule fixed from genesis; a validator
+that has not opened a slot when its deadline passes *declines* it, an input
+of Quantum Chorus that casts the vote with every entry `⊥`; and the decline
+votes of consecutive slots travel as *range messages*. The gate takes the
+place of the Conductor that Section 6 (`sec:conductor`) outlines, and it is
+not that outline: there are no windows, no agreement on a core set and no
+`FinalizedUpTo` message. So on this branch the formalization corresponds to
+the paper's one-slot protocol (Sections 3–5, Appendices A and B), with
+Algorithm 1 (`alg:qv1`) extended by `decline` and the guards that go with
+it (§5.3), and to FixedSchedule.md for everything above one slot. That
+document is the authority on the rules of the change, on its claims and on
+the arguments for them; this one records how the models state them.
+
 **Out of scope**, with the reason:
 
-* Section 6 (`sec:conductor`). The paper outlines the Conductor's changes
-  and states "this version of the paper outlines these changes but does not
-  specify them in full or analyze them". There is no algorithm and no lemma
-  to formalize. The slot consensus is modelled with its whole interface
-  (participate, finalize, halt), so a later Conductor can consume it.
-* Hiding and quiescence: the paper does not address them (Section 4.2).
+* Section 6 (`sec:conductor`) as the paper outlines it. The paper states
+  "this version of the paper outlines these changes but does not specify
+  them in full or analyze them": there is no algorithm and no lemma to
+  formalize. The gate replaces it (above). What Section 6 expects of the
+  Conductor without proof (a bounded number of open slots, openings of a
+  slot within a constant of one another after GST, a grace period after
+  which every slot is timely) is proven of the gate in the composed system
+  (§7.3).
+* Hiding: the paper does not address it (Section 4.2). Quiescence in the
+  paper's sense neither; what the model states is that a correct validator
+  that has neither opened nor declined a slot is silent in it
+  (`silent_unless_active`, §5.4).
 * The retrieval mechanism for proposals (Section 4.1, data availability):
   the paper assumes it and places it outside the protocol. We prove what
-  the paper proves: some correct validator holds the proposal.
+  the paper proves: some correct validator holds the proposal. A validator
+  that halts in a slot it has not opened relies on the same mechanism.
+* When a slot's broadcasts end: open in the paper ("In this version, these
+  broadcasts never end", Section 4.1 (`sec:qv:description`)), and not
+  stated here.
 * Sections 7–8.
 
 ## 1. Principles
 
 These come from the Cadence project's record. Each is a rule here.
 
-1. **The audit surface is: the two models, the contract between them, the
-   end theorems with their named premises, and the locality rules.** Nothing
+1. **The audit surface is: the models, the contracts between them, the
+   end theorems with their named premises, and the locality rules.** The
+   models are the two consensus models and, on the fixed schedule, the gate
+   and the glue (§2); the contracts are
+   [Interfaces.lean](../QuantumCadence/Interfaces.lean) and
+   [SlotInterfaces.lean](../QuantumCadence/SlotInterfaces.lean). Nothing
    else has to be believed. Invariants, proof files and lemma libraries are
    kernel-checked and are not read by an auditor.
 2. **Trust scaffolding first.** `veil.smt.trust false` everywhere, an index
@@ -92,8 +123,29 @@ QuantumCadence/
   Coda/Liveness*, Temporal, Witness    Coda ⊨ FallbackConsensusTemporal
   QChorus.lean           Veil model of Algorithm (alg:qv1), consuming the contract
   QChorus/Proofs/*, Certify            safety of Quantum Chorus over any fallback
-  QChorus/Counting, Timed*, Witness    the timed lemmas
+  QChorus/Claims, Schedule, Liveness/*, Halting, Termination, …
+                         the timed lemmas over the contract, with witnesses
   System.lean            Quantum Chorus at the Coda instance: no contract hypothesis
+  System/*               the timed lemmas at the Coda instance; the paper's quorum system
+
+  The fixed schedule (FixedSchedule.md):
+  Coda/Liveness/Timed, Coda/Latency, Coda/Witness/Latency
+                         Coda's latency constant (§7.2)
+  QChorus/Liveness/Empty, Bounded; QChorus/Witness{Decline,Bounded}
+                         the timed claims with `decline` (§5.5)
+  QChorus/Certificate    a collection of Finalized messages determines the outcome
+  SlotInterfaces.lean    OrchestratorSafety / …Temporal, SlotConsensusSafety / …Temporal (§4.3)
+  QChorus/Compose, SlotTemporal        Quantum Chorus ⊨ SlotConsensus
+  Gate.lean              Veil model of the gate, consuming nothing
+  Gate/Proofs/*, Certify, Compose      Gate ⊨ OrchestratorSafety
+  Gate/Schedule, Induction, Boundedness, EagerRun, Temporal, Witness
+                         the gate's timed claims in rely form; Gate ⊨ Orchestrator
+  Glue.lean              Veil model of the glue, consuming both slot-level contracts
+  Glue/Proofs/*, Certify, Log          log safety against the contracts
+  Composed/*             the glue at the gate and Quantum Chorus over Coda:
+                         system safety, the timed claims of the composed system
+  Batching.lean          range messages: the batching lemma
+  Blocks.lean            blocks, and block safety
 QuantumCadence.lean      the index: every end result and its axiom pin
 ```
 
@@ -101,6 +153,17 @@ Dependencies between the models: `Coda.lean` and `QChorus.lean` do not
 import each other. Both import `Interfaces.lean` only through their
 composition files (`Coda/Compose.lean`) or their class constraint
 (`QChorus.lean`). `System.lean` is the only file that sees both.
+
+On the fixed schedule, `Gate.lean` imports no contract: it implements
+`OrchestratorSafety` (`Gate/Compose.lean`). `Glue.lean` consumes
+`OrchestratorSafety` and `SlotConsensusSafety` as class constraints, as
+Quantum Chorus consumes the fallback consensus, and never sees a model.
+`SlotInterfaces.lean` is imported by neither consensus model, so an edit to
+it re-checks neither. `Composed/System.lean` is the only file that sees the
+gate, Quantum Chorus and Coda together; the rest of `Composed/` states and
+proves the timed claims of that system. The rules of the gate and of the
+glue are those of FixedSchedule.md §2.1 and §2.3; the model files' headers
+say how they are written.
 
 Both models use the family shape from the start (model file with a VC
 registry, one proof file per action, a certificate with the `#veil_status`
@@ -123,7 +186,7 @@ crash erases received messages. All three need the received set as state.
 | Received | `rcv_<type> i s …` | validator `i` holds this message from sender `s`. Owner first, sender second. Coda's acceptance rows `rcv_acc_* i s …` are of this kind. |
 | Local | `local_<name> i …` | other state of validator `i`. Owner first. |
 | Environment | `now`, `env_timer i V` | global time (Quantum Chorus); a view timer of `i` having expired (Coda). Not reset by a crash. |
-| Sub-protocol | `fb_st` | the abstract state of the fallback consensus, changed only through contract operations. |
+| Sub-protocol | `fb_st`; in the glue `os` and `sc_state s` | the abstract state of a module the model consumes through a contract, changed only through that contract's operations: the fallback consensus (`fb_st`), the orchestrator (`os`), the instance of slot `s` (`sc_state s`). |
 | Auxiliary | `aux_<name>` | history for statements and proofs. Written by actions, read by none. |
 | Configuration | `immutable …` | fixed per execution. |
 
@@ -157,15 +220,35 @@ crash erases received messages. All three need the received set as state.
 * **L6 (chunks).** `msg_chunk p r v` is indexed by a proposer; its sender is
   `pnode p`. L1 and L2 apply with that sender.
 
+**The gate and the glue.** The same rules apply to the two models of the
+fixed schedule. The gate (`Gate.lean`) has one environment action, `tick`,
+and its handlers read the actor's own rows, the clock and configuration.
+The glue (`Glue.lean`) has no environment action and no message: its
+handlers read and write the sub-protocol states `os` and `sc_state s`
+through their contracts only. For it, L1's "the fallback consensus at index
+`i`" reads "a sub-protocol at index `i`": a handler of `i` reads a
+contract's observation at `i` only, and gives a contract's input at `i`
+only. One observation has no validator index:
+`sc.deadline_passed (sc_state s)`, that the slot's deadline has passed, is
+a reading of the clock, which every validator has, as `now` is global. The
+internal steps `orch_step` and `sc_step s` are of the class of `fb_step`
+(L4): each changes its own sub-protocol state through its contract's `step`
+and touches nothing else.
+
 These rules are syntactic: every relation's kind is in its name and every
-index position is fixed. `scripts/locality.py` checks them and generates
-the per-action audit table. It fails closed: a construct it cannot classify
-is an error. Its header lists what it does not see. The main items: it
-trusts names (that `local_x i` is state of `i`), it does not look at
-`safety` and `invariant` statements, which are not actions, and which
-contract fields are inputs (`input`, `stop`) and which are observations
-(`decided`, `hasInput`, `stopped`) is a table in the script that must match
-[Interfaces.lean](../QuantumCadence/Interfaces.lean).
+index position is fixed. `scripts/locality.py` checks them, on all four
+model files, and generates the per-action audit table. It fails closed: a
+construct it cannot classify is an error. Its header lists what it does not
+see. The main items: it trusts names (that `local_x i` is state of `i`), it
+does not look at `safety` and `invariant` statements, which are not
+actions, and which contract fields are inputs, which are observations
+(which of them global), which is the internal step and which are pure is a
+table in the script (`CONTRACTS`), one entry per contract class
+(`FallbackConsensusSafety`, `OrchestratorSafety`, `SlotConsensusSafety`),
+that must match [Interfaces.lean](../QuantumCadence/Interfaces.lean) and
+[SlotInterfaces.lean](../QuantumCadence/SlotInterfaces.lean). A contract
+field that is not an operation (such as `fb.reachable`) is not allowed in
+an action: a guard does not restate a contract property.
 
 ### 3.3 What the rules model, sentence by sentence
 
@@ -293,8 +376,10 @@ so that in the composed system a Coda instance starts only through
 
 `Admissible` is a field of the class: a predicate on timed runs of the
 implementation, which each implementation defines from its own premises
-(for Coda: §7.1 over Coda's labels). `System.lean` proves that the composed
-run's premises imply it for the Coda part of the run. The class does not
+(for Coda: §7.1 over Coda's labels). The composed system's timed results
+take it of the Coda part of the run as a premise (`System.CodaAdmissible`;
+on the fixed schedule `Composed.CodaBounded`), stated with Coda's premises
+by name. The class does not
 ask that an admissible run exists: a run without inputs would satisfy such
 a field and show nothing. Non-vacuity is the witness that comes with each
 instance (principle 6): a run that is admissible and in which the
@@ -341,8 +426,77 @@ needs. The paper's prose version (Section 5, "The leaderless view") omits
 the stop condition; [Status.md](Status.md) records that. Caller conditions
 are antecedents of the fields (rely form), never part of `Admissible`.
 
+**The latency constant** (FixedSchedule.md §6). The composed claims of the
+fixed schedule need the decision within a constant of the last input,
+which `termination` does not give. The class has three fields and a law
+for it:
+
+* `ℓ`, the latency constant `ℓ_fb`;
+* `BoundedAdmissible`, the runs under which the bound is promised, with the
+  law `boundedAdmissible_admissible` (each is `Admissible`);
+* **bounded_decision**, `S.BoundedDecision BoundedAdmissible ℓ`: in a run
+  admissible for the bound, if every correct party has input by `t ≥ GST`
+  and none has stopped by `t + ℓ`, every correct party has decided by
+  `t + ℓ`. `FallbackConsensusSafety.BoundedDecision` is a definition of its
+  own, so that a consumer can take it as a hypothesis.
+
+The condition on stopping covers only the interval the bound covers: in
+Quantum Chorus validators stop (they halt). `BoundedAdmissible` is a
+predicate of its own, not a stronger `Admissible`, because the bound takes
+two things Coda's termination does not, a rotation window that is named
+(the constant contains it) and the premise (T-bounded) (§7.1); a stronger
+`Admissible` would weaken `termination` and `unanimous_fast` for every
+consumer. As for `Admissible`, the class does not ask that a run admissible
+for the bound exists: a fallback consensus with none meets
+`bounded_decision` at every `ℓ`. That is why the claims that use it state
+Coda's premises by name (§7.1) and why the instance comes with a witness.
+Coda's instance (`Coda.fallbackConsensusTemporal`) is at a rotation window
+`k`, a parameter, with `ℓ = (9k + 5)Δ` and `BoundedAdmissible` the runs
+admissible with (L-rotation) at `k` and (T-bounded)
+(`Coda.TimedBoundedAdmissible`, §7.2); the ideal fallback's
+(`QuantumCadence.IdealFallback.idealTemporal`) is at any `ℓ`.
+
 The join `FallbackConsensus` is built only as
 `{ safetyInstance, temporalInstance with }`, with a `_toSafety` `rfl` lemma.
+
+### 4.3 The contracts above one slot (`SlotInterfaces.lean`)
+
+On the fixed schedule two more contracts meet in the glue
+([SlotInterfaces.lean](../QuantumCadence/SlotInterfaces.lean); the doc
+comment of each field is its statement). They have the two-level shape of
+§4.1 and §4.2 and the same rules: only first-order fields in a `…Safety`
+class, the temporal obligations in the `…Temporal` class in rely form, and
+a full instance only as the join with a `rfl` lemma
+(`orchestrator_of_temporal`, `slotConsensus_of_temporal`).
+
+* **The orchestrator** (`OrchestratorSafety`, `OrchestratorTemporal`,
+  `Orchestrator`): the output `open(s)` (`opened`), the input `complete(s)`
+  (`complete`, recorded as `completed`), the module's clock and the
+  starting times; integrity (an opening stands, and is not before the
+  starting time), monotonicity and `no_skip`. The temporal level has
+  boundedness at a width `bound`, totality under the caller's (R-tot)
+  (`CallerTotality`: the completions of a slot whose openings are
+  synchronized within `d` are synchronized within `d`), and recovery after
+  a time `recovery_time` under (R-tot) and (R-fin) (`CallerFinalization`: a
+  correct validator that has opened such a slot at `u` has completed it by
+  `max(u, T_s + Λ)`). The gate meets it
+  (`Gate.orchestratorSafety`, `Gate.gateFull`).
+* **The slot consensus** (`SlotConsensusSafety`, `SlotConsensusTemporal`,
+  `SlotConsensus`): the inputs `participate`, `propose` and `decline` with
+  their records `participating`, `proposed`, `declined`; the outputs
+  `finalized` and `halted`; the global observation `deadline_passed`; the
+  slot a state belongs to (`tag`); `agreement`, `finalize_once` and
+  `halted_finalized` (a halted validator has finalized). There is no
+  `abandon` and no field about hiding. The temporal level has
+  `slot_totality` (from any halt, every correct validator halts within
+  `d_tot`) under the caller conditions `NoEarlyStart` and
+  `PunctualActivity`, and `slot_halting` (once every correct validator is
+  active, every one halts within `ℓ_slot` of the later of that time, GST
+  and the deadline) under `SyncParticipationWithin d_sync`. Quantum Chorus
+  over any fallback consensus meets the safety level
+  (`QChorus.slotConsensusSafety`), and over a fallback consensus with a
+  latency constant the temporal level (`QChorus.slotConsensusTemporal`,
+  with `d_tot = 3Δ` and `ℓ_slot = 2Δ + d + (4Δ + ℓ_fb)`).
 
 ## 5. The Quantum Chorus model (`QChorus.lean`)
 
@@ -410,6 +564,7 @@ Received and local, for validator `i`:
 | Row | Algorithm 1 (`alg:qv1`) |
 |---|---|
 | `local_participating i`, `local_halted i` | participation; halt status |
+| `local_declined i` | none: the record of the input `decline` (FixedSchedule.md §2.2) |
 | `rcv_chunk i p v` | `chunk_i[j]`, with its root |
 | `rcv_vote i s e` | `votes_i` (at most one per sender) |
 | `local_efast i p v`, `local_efb i p v` | `entry_i[j]`: a fast entry for `v`, a fallback entry for `v` |
@@ -457,8 +612,27 @@ Environment: `tick t` (requires `now ≤ t`). Fallback: `fb_step` — an
 internal step of the fallback consensus (§4.1).
 
 Handlers of a correct validator `i`. All require `¬ is_byz i`. All but
-`participate` and `propose` require
-`local_participating i ∧ ¬ local_halted i`.
+`participate`, `propose` and `decline` require `¬ local_halted i` and a
+guard on participation. A validator is *active* if it participates or has
+declined (`local_participating i ∨ local_declined i`). The guard on
+participation is the paper's `local_participating i` for every handler but
+those that an empty outcome and the halting gadget need, which a validator
+that has only declined takes too:
+
+| Handler | Guard on participation |
+|---|---|
+| `recv_vote`, `recv_pathvote`, `recv_finalized`, `echo_finalize`, `halt` | active |
+| `entry_fast i p v`, `note_fast i p v` | participating, or declined and `v = bot` |
+| `pathvote i f` | participating, or declined and `f` fast for `bot` at every proposer |
+| `fast_finalize i x` | participating, or declined and `fent x P = bot` at every `P` |
+| every other handler | participating |
+
+The guard table and the reason for each row are FixedSchedule.md §2.2. The
+restrictions of `pathvote` and `fast_finalize` follow from those of
+`entry_fast` and `note_fast` (`nonpart_empty_only`, §5.4) and are written
+out so that each action reads as its rule. A validator that has declined
+and then participates continues from the state it is in, with its vote
+cast.
 
 **Per-proposer steps.** Algorithm 1 (`alg:qv1`) computes, inside one
 handler, one thing per proposer: an entry (Step 3), an adopted value
@@ -478,6 +652,7 @@ premise all steps of one handler happen at one instant.
 | `propose i p v` | "upon starting", a proposer, to Algorithm 1, line 36 (`ln:qv:disseminate`) | `pnode p = i`; not participating; no chunk of `p` sent yet (`¬ ∃ R w, msg_chunk p R w`); `good v`, `v ≠ bot`: starts participating and sets `msg_chunk p R v` for every `R` |
 | `recv_chunk i p v` | Algorithm 1, line 37 (`ln:qv:chunk`) | `is_byz (pnode p) ∨ msg_chunk p i v`; `v ≠ bot` (a chunk is under a root); no chunk for `p` yet; `now ≤ t_dead`: records `rcv_chunk i p v` |
 | `vote i e` | Step 2, Algorithm 1, line 46 (`ln:qv:vote`) | not voted; `t_dead ≤ now` or a chunk for every proposer; `e` has the chunk's root where there is one and `bot` elsewhere: `msg_vote i e` |
+| `decline i e` | none: the input of FixedSchedule.md §2.2; the vote is Step 2's for a validator without chunks | not participating; not halted; not voted; `t_dead ≤ now`; `e` is `bot` at every proposer: `local_declined i`, `msg_vote i e` |
 | `recv_vote i s e` | Rules, Algorithm 1, line 15 (`ln:qv:allornothing`) | `is_byz s ∨ msg_vote s e`; none from `s` yet |
 | `entry_fast i p v` | Step 3, Algorithm 1, lines 49–50 (`ln:qv:fastroot`–`ln:qv:fastbot`) | no entry for `p` yet; not path-voted; a supermajority of held votes name `v` for `p`: `local_efast i p v` |
 | `entry_fb_root i p v` | Step 3, Algorithm 1, line 51 (`ln:qv:decode`) | no entry for `p` yet; not path-voted; `t_path ≤ now`; votes held from a supermajority; no value named for `p` by a supermajority of them; `v ≠ bot`, `good v`, `v` named by `f+1` of them: `local_efb i p v`, snapshot `aux_seen i p` |
@@ -545,6 +720,34 @@ Each holds for every reachable state, for any fallback consensus meeting
 | `finalized_available` | a correct validator finalized `x` with `fent x p = v`, `v ≠ bot` ⟹ `good v` and some correct validator holds `f+1` votes positive for `v` | Section 4.1 (`sec:qv:availability`), data availability |
 | `inclusion_if_recorded` | `p`'s proposer is correct and sent root `v`, and every vote sent by a correct validator has `v` at `p` ⟹ every meta-block finalized by a correct validator has `v` at `p` | Lemma 3 (`lem:qv:censorship`), the part after its first paragraph |
 | `one_vote`, `one_pathvote`, `one_finalized_msg`, `one_chunk` | a correct validator sends at most one of each (one chunk per recipient) | Lemma 6 (`lem:qv:complexity`), counts |
+| `silent_unless_active` | a correct validator that is not active has sent no `Vote`, `PathVote` or `Finalized`, holds no message of the slot and has finalized nothing | Section 4.1 (`sec:qv:description`), "a validator keeps no message of the slot that arrives before it starts participating", with "or declines" |
+| `nonpart_no_fallback` | a correct validator that does not participate holds no chunk, has no fallback entry, has accepted no entry, has no clean set, has adopted nothing, has not speculated, and has given the fallback consensus no input | FixedSchedule.md §3.1 |
+| `declined_vote_empty` | the vote of a correct validator that has declined is `bot` at every proposer | FixedSchedule.md §2.2 |
+| `nonpart_empty_only` | every fast entry and fast-path threshold of a correct validator that does not participate is for `bot`, and its path vote is fast for `bot` everywhere | FixedSchedule.md §3.1 |
+| `nonpart_finalized` | a meta-block finalized by a correct validator that does not participate is the empty one, or it holds `Finalized` messages for it from `f+1` validators | FixedSchedule.md §3.1 |
+| `exclusion_if_unvoted` | if no vote sent by a correct validator names a root for `p`, every meta-block finalized by a correct validator has `bot` at `p` | the counterpart for `⊥` of `inclusion_if_recorded` |
+| `halted_holds_quorum` | a correct validator that has halted holds `Finalized` messages for the meta-block it finalized from `2f+1` validators | Algorithm 1, line 76 (`ln:qv:halt`); FixedSchedule.md §7 |
+
+The seven properties after the counts are those of the input `decline`.
+None of them restricts the behaviours of a validator that participates;
+together they say what a validator that has only declined can do: send its
+`⊥` vote, the path vote and the `Finalized` message of the empty outcome,
+and finalize and halt through the gadget. Their proofs add five invariants
+(`excl_efast`, `excl_efb`, `excl_adopt`, `excl_input`, the `⊥` counterparts
+of the `incl_*` invariants, and `declined_voted`). Every property of the
+list before them keeps its statement over the model with `decline`: no
+invariant mentions `local_participating`, every relaxed guard keeps its
+conjuncts on held messages, and `decline` writes the rows `vote` writes
+with the right-hand side `vote` has for a validator without chunks
+(FixedSchedule.md §4.1).
+
+`QChorus.finalized_quorum_sound` (plain Lean,
+[QChorus/Certificate.lean](../QuantumCadence/QChorus/Certificate.lean)):
+if every correct member of a set of `f+1` validators has sent
+`Finalized x`, every meta-block a correct validator finalizes is `x`. With
+`halted_holds_quorum` (`QChorus.halted_certificate`), the `2f+1` signed
+`Finalized` messages a halted validator holds are a certificate of the
+slot's outcome (FixedSchedule.md §7).
 
 "Exactly one signature per message" (the first sentence of Lemma 6 (`lem:qv:complexity`))
 is a statement about message formats. The model has
@@ -566,13 +769,37 @@ invariant plan.
 
 | Name | Statement | Paper |
 |---|---|---|
-| `QChorus.proposal_inclusion` | timely slot ⟹ every meta-block finalized by a correct validator has `v` at `p`, for every correct proposer `p` with root `v` | Lemma 3 (`lem:qv:censorship`) |
-| `QChorus.finalize_after_halt` | a correct validator halts at `H` ⟹ a correct validator participating from `S` finalizes by `max(S,H,GST)+Δ` | Claim 2 (`clm:qv:halting`) |
+| `QChorus.proposal_inclusion` | `0 < Δ`, timely slot ⟹ every meta-block finalized by a correct validator has `v` at `p`, for every correct proposer `p` with root `v` | Lemma 3 (`lem:qv:censorship`) |
+| `QChorus.finalize_after_halt` | a correct validator halts at `H` ⟹ a correct validator active from `S` finalizes by `max(S,H,GST)+Δ` | Claim 2 (`clm:qv:halting`), with "active" for "participating" |
 | `QChorus.termination` | every correct validator participates ⟹ every correct validator finalizes | Lemma 4 (`lem:qv:termination`) |
 | `QChorus.halting` | every correct validator participates ⟹ all halt; all finalized by `T` ⟹ all halt by `max(T,GST)+Δ` | Lemma 5 (`lem:qv:eventualhalting`) |
 | `QChorus.halting_bound` | a correct validator halts at `H`, all correct validators participate by `T` ⟹ all halt by `max(T,H,GST)+2Δ` | Section 4.1, "On halting" |
 | `QChorus.accountability_half` | timely, at most `⌊f/2⌋` Byzantine, some correct validator not finalized by `D+2Δ` ⟹ there is a proposer `p` such that (1) two correct validators hold chunks of `p` under different roots, or (2) a correct validator holds a chunk of `p` and there are `⌊f/2⌋+1` validators each of whose votes, held by some correct validator, is negative at `p` | Lemma 7 (`lem:qv:acc-half`) |
 | `QChorus.accountability_f` | timely, the fallback meets `unanimous_fast`, some correct validator not finalized by `D+4Δ` ⟹ there is a proposer `p` such that some correct validator holds path votes from a supermajority whose entries for `p` are fallback entries, or correct `j`, `j'` hold `rcv_vote j w E`, `rcv_vote j' w E'` with `vent E p ≠ vent E' p` | Lemma 8 (`lem:qv:acc-f`) |
+| `QChorus.halting_totality` | a correct validator halts at `H`, all correct validators active by `T` ⟹ all halt by `max(T,H,GST)+2Δ` | Section 4.1, "On halting", with "active" for "participating" |
+| `QChorus.empty_termination` | all correct validators declined by `t`, none participates before `max(t,GST)+2Δ` ⟹ all finalize the empty meta-block by `max(t,GST)+2Δ` and halt by `max(t,GST)+3Δ` | none: FixedSchedule.md §4.3, case B |
+| `QChorus.slot_totality` | under *no start before `D−Δ`* and *punctual activity*: a correct validator halts at `t` ⟹ all halt by `max(t,GST)+3Δ` | none: FixedSchedule.md §4.2 |
+| `QChorus.bounded_halting` | the fallback decides within `ℓ_fb` (`BoundedDecision`), all correct validators participate by `t` ⟹ all halt by `max(t,GST,D)+4Δ+ℓ_fb` | none: the paper has no bound ("finalizing has no such constant bound", Section 4.1 (`sec:qv:description`), "On halting"); FixedSchedule.md §4.3 |
+| `QChorus.slot_halting` | as `bounded_halting`, under *synchronized participation at tolerance `d`*: all correct validators active by `t` ⟹ all halt by `max(t,GST,D)+2Δ+d+4Δ+ℓ_fb` | none: FixedSchedule.md §4.3, cases A and B |
+
+The first two rows are stated with "active" where the paper has
+"participates": a weaker antecedent, so a stronger claim. The paper's
+reading is the case of a validator that participates, and
+`QChorus.halting_bound` keeps it. Lemma 3 takes `0 < Δ`, as every other
+timed claim does: at `Δ = 0` a correct validator of a timely slot can
+decline at `D` and participate at `D`, and its `⊥` vote can keep a correct
+proposer's root out of the finalized meta-block (FixedSchedule.md §2.2;
+finding F-C2-1 in [Status.md](Status.md)). With `0 < Δ` no correct
+validator declines in a timely slot, so Lemma 3 and the accountability
+lemmas apply as the paper states them.
+
+`bounded_halting` and `slot_halting` are stated over any fallback
+consensus with the hypothesis `BoundedDecision Adm ℓ`, and the fallback's
+part of the run in `Adm` (`FbBoundedAdmissible`); the `…_temporal` forms
+take the class fields of §4.2 instead. They take `0 ≤ ℓ_fb`, and
+`slot_halting` also `0 ≤ d` (§7.1, "Sign conditions"). The two forms that
+the gate relies on, `slot_totality` and `slot_halting`, are the fields of
+the slot contract's temporal level (§4.3).
 
 The claims are `Prop`-valued definitions in `QChorus/Claims.lean`
 (`ProposalInclusionClaim`, …), each with exactly the premises of §7.1 its
@@ -766,19 +993,25 @@ complements, so a new action is in neither until someone puts it there.
   `adopt_fast`, `adopt_fb_root`, `adopt_fb_bot`, `fb_input`,
   `fallback_finalize`, `echo_finalize`, `halt`. Coda: `vote1`, `lock`,
   `timeout`, `decide`, `accept_lock`, `accept_none`, `vc_lock`, `vc_guard`,
-  `vc_allsafe`, `amplify`, `enter_next`, `catch_up`.
-* **Receptions**: the `recv_*` actions.
+  `vc_allsafe`, `amplify`, `enter_next`, `catch_up`. The gate:
+  `open_slot` (`Gate.IsRule`). The glue's handlers, under (G-eager):
+  `on_open`, `on_propose`, `on_deadline`, `on_halt`, `append`
+  (`Glue.IsHandler`).
+* **Receptions**: the `recv_*` actions. The gate and the glue have none.
 
 Everything else is governed by its own premise or by a claim's antecedent:
 `participate` and `propose` by (S-timely) or "every correct validator
-participates"; `start` and `stop` by the caller conditions of §4.2; `tick`,
-`crash` and `expire_timer` by (L-finite), (S-clock), (C-none) and
-(T-punctual).
+participates"; `decline` by the caller condition *punctual activity*, which
+(G-decline) discharges in the composed system; `start` and `stop` by the
+caller conditions of §4.2; `tick`, `crash` and `expire_timer` by
+(L-finite), (S-clock), (C-none) and (T-punctual); the gate's
+`complete_slot` by the glue's `on_halt`. `decline` is in neither class: its
+caller decides when it happens, as for `participate`.
 
 | Tag | Premise | Paper |
 |---|---|---|
 | (N-alive) | *definition*, not a premise: a Quantum Chorus message is alive from its send on; a Coda message of view `W` sent by `s` is alive while `s` has entered no view above `W+1` | Algorithm 2, line 15 (`ln:rule_abandon`); "never abandons a broadcast" |
-| (N-delivery) | for every time `τ` of the run, a message of a correct sender that is alive throughout `[τ, max(τ,GST)+Δ]`, and a correct recipient: there is a state of the run whose time lies in `[max(τ,GST), max(τ,GST)+Δ]` at which the recipient holds the message or its receive action for it is disabled | "After GST, message delays are bounded by the known `Δ`…" |
+| (N-delivery) | for every time `τ` of the run, a message of a correct sender that is alive throughout `[τ, max(τ,GST)+Δ]`, and a correct recipient: there is a state of the run whose time lies in `[max(τ,GST), max(τ,GST)+Δ]` at which the recipient holds the message or its receive action for it is disabled, or (Quantum Chorus) the recipient does not participate and the message is a `Vote` with a positive entry or a `PathVote` with an entry that is not fast for `⊥` (`VoteNotOwed`, `PathVoteNotOwed`) | "After GST, message delays are bounded by the known `Δ`…" |
 | (L-eager) | while a rule action of a correct validator is enabled, the next step happens no later than `max(now, GST)`: from GST on the clock stands still, and before GST it does not pass GST | "Every rule fires as soon as its condition holds"; "Local computation is instantaneous" |
 | (L-instant) | the step of (N-delivery) for a chunk precedes every step at which its recipient fires `vote` at a time `≥ max(τ,GST)+Δ`; the same for a vote and the recipient's `entry_fb_root` and `entry_fb_bot` | none: the paper's tacit assumption (below) |
 | (L-finite) | time diverges | "only finitely many handlers in any finite time interval" |
@@ -788,6 +1021,27 @@ participates"; `start` and `stop` by the caller conditions of §4.2; `tick`,
 | (S-config) | `t_path = t_dead + Δ`, `t_adopt = t_dead + 2Δ` | Steps 3 and 4 |
 | (S-timely) | `t_dead − Δ ≥ GST`, and every correct validator participates by `t_dead − Δ` | "timely" (Section 3, Slots) |
 | (L-rotation) | there is a `k` such that every window of `k` consecutive views has a correct leader | "rotates round-robin among the validators" |
+| (T-bounded) | for a correct validator that enters a view at a time before GST, `expire_timer` of that view occurs by `GST + 5Δ` (`Coda.TimerBounded`); taken only by Coda's latency constant (§7.2), with (L-rotation) at a named window `k` | "drift-free clocks after GST", if a timer running at GST shows a non-negative elapsed time then, which the paper does not say. **A finding** (below) |
+
+On the fixed schedule, the gate and the composed system have premises of
+their own, in the same forms:
+
+| Tag | Premise | Paper |
+|---|---|---|
+| (O-eager) | `Gate.LEager`: while `open_slot` of a correct validator is enabled, the next step happens no later than `max(now, GST)` | the gate's rule, "at the first time at which all three hold" (FixedSchedule.md §2.1); "Local computation is instantaneous" |
+| (S-clock), the gate's | `Gate.SClock`: the run's clock is the gate's `now`, and no `tick` jumps over a slot's starting time | "validators have synchronized clocks" |
+| (G-eager) | `Composed.GEager`: while a handler of the glue of a correct validator is enabled, the next step happens no later than `max(now, GST)` | as (L-eager), over the glue's rules (FixedSchedule.md §2.3) |
+| (G-decline) | `Composed.GDecline`: by `max(GST, D_s)` every correct validator has opened slot `s` or declined it | the glue's rule "when `D_s` passes and `s` is not opened, decline", on synchronized clocks |
+| per-slot admissibility | `Composed.SlotAdmissible`: once a correct validator is active in slot `s`, the run of `s`'s instance meets (N-delivery), (L-eager) and (S-clock), and its Coda part is admissible with (T-bounded) (`Composed.CodaBounded`) | the premises above, for each instance; "active", since a declined instance takes steps |
+| (L-instant) on timely slots | `Composed.LInstantTimely`: the instance of a timely slot meets (L-instant); taken by censorship resistance only | as (L-instant) |
+
+`Composed.Premises` is the conjunction of (G-eager), (G-decline), the
+gate's part admissible for the gate (`Composed.OrchAdmissible`: (O-eager)
+and the gate's (S-clock)) and per-slot admissibility. The composed system
+has one clock, the run's; the gate is read at every step of the run, an
+instance at its own steps, and each part's (S-clock) ties its `now` to the
+run's clock ([Composed/Schedule.lean](../QuantumCadence/Composed/Schedule.lean),
+"One clock").
 
 Besides the premises on runs, the timed claims take hypotheses on
 the configuration, each a type-class argument of the theorem that needs it,
@@ -803,6 +1057,9 @@ so they show in its statement:
 | the vectors exist (`VectorsExist`; for Coda, every entry vector is a meta-block) | the models take the vector a handler builds (a vote's entries, a meta-block) as an action parameter, so a handler is enabled only if a vector with the computed entries exists; not first-order, so no model states it; true by computation where vectors are functions |
 | the fallback accepts its inputs (`FbAcceptsInputs`, §4.2) | Quantum Chorus's `fb_input` and `halt` take the contract's input relations |
 | for Lemma 7 (`lem:qv:acc-half`) only: the quorum predicates are counts at `n = 3f+1` (`QuorumCounts f`), and at most `⌊f/2⌋` validators are Byzantine (`FewFaults f`) | the lemma counts votes; the models keep thresholds first-order |
+| for the bounded claims: `0 ≤ ℓ_fb`, and for `slot_halting` `0 ≤ d` | sign conditions on constants, like `0 < Δ` (below) |
+| for the gate's timed claims: the gate `B ≥ 1` slots wide (`Gate.GateWidth B`, `1 ≤ B`), starting times that do not decrease, a run that begins no later than slot 1's start, `0 ≤ d`, `0 ≤ Λ` (Completion also `0 ≤ Δ`, Recovery also `0 ≤ τ`), a time without a last instant (`NoMaxOrder time`) | the gate's rule and schedule; sign conditions; without a later time (O-eager) forces nothing, as for (L-eager) and `0 < Δ` ([dev/GateReport.md](dev/GateReport.md) §2) |
+| for the composed claims: `Composed.Configured` — a gate `B ≥ 1` wide, starting times `τ ≥ 0` apart, the run beginning no later than slot 1's start, every slot on the schedule (`OnSchedule`: `D_s = start(s) + Δ` and (S-config) at every slot), the glue's proposers the instances' (`ProposersAgree`), a root that passes the check (`RootAvailable`), (L-rotation) at the window `k` of Coda's leader schedule; for Recovery and Censorship resistance `Δ + Λ ≤ B·τ` | the configuration of FixedSchedule.md §5.2. `RootAvailable` is needed by Liveness: a correct proposer participates only through `propose`, which needs a root that passes the check, and a proposer that opens a slot before its deadline cannot decline it (finding F-X2-1 in [Status.md](Status.md)). `NoMaxOrder` follows from `0 < Δ` there |
 
 Notes on the forms.
 
@@ -825,11 +1082,12 @@ by the recipient's rules at that time (proof of Claim 2 (`clm:qv:halting`):
 "This interval starts no earlier than `S`, so the validator participates
 when the messages arrive"). A receive action for a sent message of a
 correct sender is disabled exactly when the recipient does not keep such
-messages (not participating, halted, not started, the view more than one
-above the message's, the deadline passed) or, in Quantum Chorus, already
-holds one from that sender; Coda's receive actions stay enabled for a
-message already held, and the premise's "holds" disjunct covers that. So a validator that starts
-participating in mid-interval is not owed the message.
+messages (in Quantum Chorus: not active, or halted, and for a chunk not
+participating or the deadline passed; in Coda: not started, or the view
+more than one above the message's) or, in Quantum Chorus, already holds one
+from that sender; Coda's receive actions stay enabled for a message already
+held, and the premise's "holds" disjunct covers that. So a validator that
+becomes active in mid-interval is not owed the message.
 
 *(L-eager) is about the clock, not about labels.* "Enabled" quantifies
 over the action's parameters, so a rule whose witness set changes between
@@ -848,9 +1106,10 @@ model, and in the paper's model as written
 ([dev/DesignReview1.md](dev/DesignReview1.md), E2 and P1, gives a run
 against each). The two runs are kept as negative witnesses: each meets
 every other premise and fails (L-instant). The premise is used by
-`QChorus.proposal_inclusion` and `QChorus.accountability_half` only. Coda's
-proofs leave slack between deliveries and timers; whether they need it is
-checked when they are written, and if they do that is a further finding.
+`QChorus.proposal_inclusion` and `QChorus.accountability_half`, and in the
+composed system on the fixed schedule by censorship resistance, on timely
+slots only (`Composed.LInstantTimely`). Coda's proofs leave slack between
+deliveries and timers and do not take it.
 
 *(T-punctual), before GST.* A view entered before GST must still time out:
 the proof of Claim 13 (`clm:coda:all_enter`) uses it, and uses no more than
@@ -858,9 +1117,53 @@ that it happens ("the timer … eventually reaches `5Δ`"). The premise asks
 exactly that. A bound of `GST + 5Δ` would follow from drift-free clocks
 after GST only if a local clock never ran backwards before GST, which the
 paper does not say; and the clocks drift arbitrarily until GST, so there is
-no lower bound either. (The premise was first stated with the bound
-`GST + 5Δ`; the audit of the Coda model found the surplus, and the proofs
-did not need it.)
+no lower bound either. The bound is the separate premise (T-bounded), which
+only the latency constant takes.
+
+*(T-bounded) is a finding about the paper.* Under (T-punctual) Coda
+decides, and the decision has no constant after GST: every correct
+validator can enter, before GST, a view whose leader is Byzantine and
+proposes nothing, and the timers of that view, started before GST, expire
+at an arbitrarily late time; until then no correct validator sends a
+`Vote2` or passes the view-change gate (Algorithm 2, line 47
+(`ln:rule_view_change_gate`)) (FixedSchedule.md §6). A constant needs a
+bound on that expiry, and (T-bounded) is the bound. The paper's expected
+grace period (Section 3 (`sec:model`), Section 6 (`sec:conductor`)) rests
+on it. The eventual results do not take it. [Status.md](Status.md) records
+the finding.
+
+*(N-delivery) for Quantum Chorus is the weaker form.* With `decline`, a
+receive action is enabled at a validator that has only declined. The
+premise does not owe such a validator a `Vote` with a positive entry or a
+`PathVote` with an entry that is not fast for `⊥`: those are what it does
+not read in its allowed steps, and an implementation may drop them until it
+opens the slot. It is owed the decline votes, the path votes fast for `⊥`
+everywhere and every `Finalized` message; a participant is owed everything,
+from every `τ`, so again from the time it starts participating
+(FixedSchedule.md §5.1). Every timed claim of the one-slot model holds
+under this form with its statement unchanged.
+
+*Sign conditions.* The claims are generic in the time domain, an ordered
+cancellative monoid, which may have negative elements (`ℤ`). The bounded
+claims take `0 ≤ ℓ_fb`, and `slot_halting` also `0 ≤ d`; without them they
+are false: a fallback consensus with no run admissible for the bound meets
+`BoundedDecision` at every `ℓ`, a run that ends on the fast path halts no
+earlier than `D`, and for `ℓ < −4Δ` the bound lies before `D`; a very
+negative `d` puts slot halting's bound before GST (finding F-C4-1 in
+[Status.md](Status.md)). Both hold where the claims are used: Coda's
+`ℓ_fb = (9k + 5)Δ`, and `d = 3Δ`. The gate's `0 ≤ Λ`, `0 ≤ Δ` and `0 ≤ τ`
+are of the same kind.
+
+*Caller conditions.* A claim in rely form takes what its caller does as an
+antecedent, never as part of admissibility. Those of the slot consensus:
+*no start before `D − Δ`* (`NoEarlyStart`), *punctual activity*, every
+correct validator active by `max(GST, D)` (`PunctualActivity`), and
+*synchronized participation at tolerance `d`* (`SyncParticipationWithin`).
+Those of the gate: (R-tot) and (R-fin) (§4.3). The composition discharges
+all of them: the gate's from the slot contract's `slot_totality` and
+`slot_halting` at `d = 3Δ` (`Composed.caller_totality`,
+`Composed.caller_finalization`), the slot consensus's from the gate's
+first condition, (G-decline) and the gate's totality.
 
 The premises name environment events only, they bind correct parties only,
 and there is no premise on anything attributed to a Byzantine validator.
@@ -886,16 +1189,91 @@ proof is the paper's: `Vote1` at `t`, `Vote2` by `t+Δ`, received by
 `t+2Δ`; the messages of view 1 stay alive because no correct validator
 enters view 2 before `t+5Δ`.
 
-`Coda.admissible` bundles (N-delivery), (L-eager), (L-finite), (C-none),
-(T-punctual) and (L-rotation) over Coda's labels; it is the `Admissible` of
-the temporal instance.
+`Coda.Admissible` bundles (N-delivery), (L-eager), (C-none), (T-punctual)
+and (L-rotation) over Coda's labels ((L-finite) is in the type of runs); it
+is the `Admissible` of the temporal instance.
 
-### 7.3 Order of work
+**Coda's latency constant.** `Coda.bounded_decision`
+([Coda/Latency.lean](../QuantumCadence/Coda/Latency.lean)): in a run
+admissible with (L-rotation) at the window `k` and (T-bounded)
+(`Coda.BoundedAdmissible`), if every correct validator has started by
+`t ≥ GST` and none stops by `t + ℓ_fb`, every correct validator decides by
+`t + ℓ_fb`, with `ℓ_fb = (9k + 5)Δ`. The configuration hypotheses are those
+of `Coda.termination`. The proof (FixedSchedule.md §6): the view in progress
+at `t` ends by `t + 9Δ`, by (T-bounded) for a validator that entered it
+before GST; every later view lasts at most `9Δ` (Steps 1 to 3 of the proof
+of Claim 13 (`clm:coda:all_enter`) with times); a view with a correct
+leader is among the next `k`; and Lemma 12 (`lem:coda:termination`)'s
+Steps 1 to 3 decide within `5Δ` of its entry. "No correct validator
+stops" is needed only up to the bound. `Coda.bounded_decision_timed` is the
+same on the contract's runs, and is the field `bounded_decision` of Coda's
+instance at `k` (§4.2). Round-robin among `n` validators of which at most
+`f` are Byzantine gives `k = f + 1`.
 
-The Coda termination proof is the largest single item (the comparable MVBA
-leg in Cadence is about 8,500 lines). The Quantum Chorus timed claims are
-constant-round arguments and come first, against the contract. Each claim
-gets its witness run when it is proved.
+### 7.3 The gate and the composed system
+
+The gate's timed claims are plain Lean over runs of the gate model at
+`slot := ℕ`, in rely form over (R-tot) and (R-fin), generic in the
+tolerance `d` and the caller's latency `Λ` (FixedSchedule.md §3.1):
+`Gate.boundedness` (at most `B` opened slots are uncompleted; a state
+property), `Gate.totality`, `Gate.completion` (every slot opened and
+completed by `T_s + Λ`) and `Gate.recovery` (under `Δ + Λ ≤ B·τ`, a slot
+starting at or after `GST + Λ` is opened by every correct validator at its
+starting time). Punctual opening is a theorem from (O-eager)
+(`Gate.open_punctual`). `Gate.gateFull` is the gate's instance of
+`Orchestrator`, built as the join.
+
+The composed system is the glue at the gate and at one Quantum Chorus over
+Coda per slot, with slots `ℕ`. Its safety
+([Composed/System.lean](../QuantumCadence/Composed/System.lean)) holds in
+every reachable state with no contract hypothesis: the logs of two correct
+validators agree at every position both have
+(`Composed.system_positional_log_safety`), a log has no gap
+(`Composed.system_log_gapless`), a log exists at every reachable state
+(`Composed.system_exists_log`), and a correct validator that has opened
+slot `s` has halted in every slot up to `s − B`
+(`Composed.bounded_concurrency_state_nat`). Its timed claims
+([Composed/Schedule.lean](../QuantumCadence/Composed/Schedule.lean) states
+them) are over `Composed.Premises` and `Composed.Configured` (§7.1), with
+`Λ = 9Δ + ℓ_fb` (`Composed.Lam`):
+
+* `Composed.boundedConcurrency` — a state property: a correct validator
+  participates in at most `B` instances it has not halted in, and has given
+  the fallback consensus an input only in instances it participates in;
+* `Composed.liveness` — every slot `s` is in every correct log, and halted
+  in by every correct validator, by `T_s + Λ`; no parameter assumption;
+* `Composed.recovery` — under `Δ + Λ ≤ B·τ`, every slot starting at or
+  after `GST + Λ` is opened and participated in by every correct validator
+  at its starting time: it is timely;
+* `Composed.censorship`, `Composed.block_censorship` — under the same and
+  (L-instant) on timely slots, such a slot has every correct proposer's
+  root in every correct log by `T_s + Λ`, and is a block there.
+
+The premises of the composed claims hold together in one run
+(`Composed.Witness.premises_satisfiable`,
+[Composed/Witness.lean](../QuantumCadence/Composed/Witness.lean)): a
+regular run at `Δ = τ = 1`, `k = 2`, `B = 33`, in which GST is 0, every slot
+is opened at its starting time and ends on the fast path, and nobody
+declines. Its instances are stepped forever, through a dovetail, because
+the composed run reads an instance at its own steps and asks for
+infinitely many of them
+([dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §3). A
+composed run with a stall and declines is not built.
+
+Blocks ([Blocks.lean](../QuantumCadence/Blocks.lean)): a block is a log
+entry with an entry other than `⊥`; two correct validators' block lists
+agree position by position (`Composed.system_positional_block_safety`), and
+a block has the same number at both (`Composed.block_number_agree`).
+
+Range messages ([Batching.lean](../QuantumCadence/Batching.lean)) are not
+in the models: a range is the per-slot messages it stands for. The batching
+lemma `Batching.batching` says that a per-slot message that travels in
+ranges arrives in every window of (N-delivery) from its send on, if the
+ranges encode it (`Batching.Encodes`); `Batching.encodes_of_extending` that
+extending a range as deadlines pass, with every range kept alive, is such an
+encoding. `Composed.decline_votes_delivered` applies it to the decline
+votes of the composed system, which are sent within
+`[D_s, max(GST, D_s)]` (`Composed.decline_window`).
 
 ## 8. Where the model is wider than the pseudocode
 
@@ -922,6 +1300,25 @@ gets its witness run when it is proved.
 | `entry_fast` before the trigger of Step 3 | fast and fallback entries are computed in one handler | `entry_fast` is a rule of its own, enabled as soon as a supermajority of the held votes name one value, and (L-eager) forces it then | §5.3, "The trigger of Step 3": the paper's trigger for a fast entry is that supermajority; only the path vote waits for all entries |
 | `speculate` after a finalization | speculation is part of the path-vote handler | if the validator finalizes at the same instant before its `speculate` step, the step is disabled for good | the model's speculations are a subset of the paper's; no result says that a speculation happens |
 
+On the fixed schedule the "paper" column reads the rules of
+FixedSchedule.md §2, which the paper does not have.
+
+| Place | Rule (FixedSchedule.md §2) | Model | Why it is sound |
+|---|---|---|---|
+| When a validator declines | at the deadline, if the slot is not opened | `decline` is enabled at any time from `D` on, for a validator that does not participate | more behaviours; the timed claims assume (G-decline) |
+| What a declined validator takes in | the messages its allowed steps read | every `Vote`, `PathVote` and `Finalized` message | more behaviours; every step that reads a positive vote or a fallback entry requires participation, apart from the corroboration of a fast `⊥` entry, which reads `⊥` entries only; the timed claims owe a declined validator the messages of the empty outcome only (§7.1) |
+| Opening a slot one has halted in | participate and complete in one step | the instance's `participate` and the glue's `on_halt` are two steps; the halted instance takes none in between | no handler of the instance is enabled for a halted validator |
+| A decline and an opening at the instant `D` | one or the other | both, in either order the guards allow | no property is affected; Lemma 3 (`lem:qv:censorship`) takes `0 < Δ` (§5.5) |
+| A proposer that opens late | has nothing to propose | `propose` with any good root, after the deadline | its chunks are recorded by nobody (`recv_chunk` requires `now ≤ D`) |
+| The gate's opening | at the first time the three conditions hold | `open_slot` is enabled from then on | more behaviours; the timed claims assume (O-eager) |
+| The glue's handlers | run atomically upon their event | each handler is an action of its own, after the sub-protocol's step that enables it | more behaviours (a handler may run late); the timed claims assume (G-eager) |
+| Range messages | one signature for the per-slot messages of several slots | the per-slot messages | a range is an encoding of them; the batching lemma (§7.3) carries (N-delivery) over the encoding under `Batching.Encodes`, whose field `covered` is the condition on retransmission an implementation has to meet: for every time from a message's send on, one range covering its slot is alive throughout the window of (N-delivery). Keeping every range alive meets it (`Batching.encodes_of_extending`); an implementation that stops retransmitting superseded ranges has to meet `covered` directly |
+
+What the fixed-schedule formalization does not model (local work, memory
+for declined slots, the cadence of retransmission, when a slot's
+broadcasts end, crash recovery of the new state, retrieval of proposals,
+execution) is listed in FixedSchedule.md §8.
+
 No guard of an action excludes a behaviour of the pseudocode's correct
 validator; a review item for every action is: "is there a behaviour of the
 pseudocode this guard excludes?" Two places where the model keeps or admits
@@ -945,7 +1342,10 @@ less, neither a restriction of a correct validator's behaviour:
   about a timely slot hold there vacuously. A correct proposer's root
   passes the check by construction (`Encoding.lean`), so no execution of
   the paper is at such a configuration; the witness runs are at
-  configurations with good roots.
+  configurations with good roots. In the composed system a correct
+  proposer that has opened a slot participates only through `propose`, so
+  Liveness takes a good root as a hypothesis on the configuration
+  (`Composed.RootAvailable`, §7.1).
 
 ## 9. Tool decisions
 

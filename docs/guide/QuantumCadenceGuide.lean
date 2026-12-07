@@ -22,6 +22,7 @@ import QuantumCadenceGuide.Chapters.Safety
 import QuantumCadenceGuide.Chapters.Timed
 import QuantumCadenceGuide.Chapters.Models
 import QuantumCadenceGuide.Chapters.Modules
+import QuantumCadenceGuide.Chapters.FixedSchedule
 import QuantumCadenceGuide.Chapters.Checking
 import QuantumCadenceGuide.Chapters.Open
 
@@ -45,7 +46,8 @@ repository of _Quantum Cadence: Post-Quantum Consensus with Multiple
 Concurrent Proposers_: the slot consensus *Quantum Chorus*
 ({cite}`alg:qv1`) and the fallback consensus *Coda* ({cite}`alg:fallback`)
 that it runs, for one slot, with `n ≥ 3f + 1` validators of which at most
-`f` are Byzantine.
+`f` are Byzantine; and a protocol that runs the slots on a fixed schedule,
+which is not the paper's (below).
 
 *Safety.* For Quantum Chorus running Coda, in every reachable state, with
 no assumption about timing and for every behaviour of the network and of
@@ -102,6 +104,40 @@ two-delay decision of the leaderless view.
 a view, {cite}`lem:coda:message_complexity`, is proven too.
 {decl}`Coda.message_complexity`
 
+*Slots on a fixed schedule.* The paper outlines the protocol that runs
+the slots ({cite}`sec:conductor`) and does not specify it. In its place the
+development formalizes a different one ({chapter FixedSchedule}[chapter 6]):
+a gate opens slot `s` at its starting time once every slot `B` below it is
+halted in, and a validator that has not opened a slot by its deadline
+declines it, voting `⊥` and taking part only in the empty outcome and the
+halting gadget. For it, in every reachable state or for every run that
+meets the premises named in each statement:
+
+* *Logs*: two correct validators' logs agree position by position and have
+  no gap, and so do their lists of blocks, in every reachable state.
+  {decl}`Composed.system_positional_log_safety`,
+  {decl}`Composed.system_positional_block_safety`
+* *Bounded concurrency*: a correct validator participates in at most `B`
+  slots it has not halted in, and runs Coda in none other.
+  {decl}`Composed.boundedConcurrency`
+* *Liveness, recovery, censorship resistance*: every slot `s` is in every
+  correct log, and halted in, by `max(GST, D_s) + Λ` with
+  `Λ = 9Δ + (9k + 5)Δ`; if `Δ + Λ ≤ B·τ`, every slot that starts at
+  `GST + Λ` or later is timely, and every correct log has every correct
+proposer's root in it.
+  {decl}`Composed.liveness`, {decl}`Composed.recovery`,
+  {decl}`Composed.censorship`
+* *One slot with declining*: the paper's halting bounds hold with
+  "participates" read as "participates or has declined"; a slot that every
+  correct validator declines ends empty; halting is bounded by
+  `4Δ + ℓ_fb` once all participate. {decl}`QChorus.halting_totality`,
+  {decl}`QChorus.empty_termination`, {decl}`QChorus.bounded_halting`
+* *Coda's latency constant* `ℓ_fb = (9k + 5)Δ`, for a leader schedule with
+  a correct leader in every `k` consecutive views, under a premise on view
+  timers that the paper does not state. Under the paper's premises Coda's
+  decision has no constant bound after GST, and the constants above rest
+  on this premise. {decl}`Coda.bounded_decision`
+
 *What the claims rest on.*
 
 * *The models.* The two protocols are written as transition systems. That
@@ -135,8 +171,10 @@ words of an implementation's memory, and the system-wide message total
 that the second sentence of {cite}`lem:coda:message_complexity` derives
 from the proven count. Of
 {cite}`lem:qv:complexity`, only that each message is sent at most once.
-Section 6 of the paper, the Conductor, is out of scope: the paper gives no
-algorithm and no lemma for it. {chapter Open}[Chapter 7] has the full list.
+The paper's outline of the Conductor is not formalized; the fixed schedule
+takes its place. The run that shows the composed premises can hold
+together is a regular one: nobody falls behind or declines, and Coda
+receives no input. {chapter Open}[Chapter 8] has the full list.
 
 Every theorem is checked by Lean's kernel from Lean's three standard
 axioms, and {src}`QuantumCadence.lean` pins the axioms of each.
@@ -161,8 +199,9 @@ to back; each chapter opens with a line that says what it covers.
 {chapterList}
 
 *The model explorer.* Beside the chapters, the
-{explorer "index"}[model explorer] presents the two models for reading,
-{explorer "qchorus"}[Quantum Chorus] and {explorer "coda"}[Coda]: for each
+{explorer "index"}[model explorer] presents the models for reading,
+{explorer "qchorus"}[Quantum Chorus], {explorer "coda"}[Coda],
+{explorer "gate"}[the gate] and {explorer "glue"}[the glue]: for each
 property the state it speaks of, for each part of the state the actions
 that change it and the actions that read it, each action's code with every
 name linked to its declaration, and runs of the models step by step. Its
@@ -177,6 +216,8 @@ pages are generated from the model files when this guide is built.
 {include 1 QuantumCadenceGuide.Chapters.Models}
 
 {include 1 QuantumCadenceGuide.Chapters.Modules}
+
+{include 1 QuantumCadenceGuide.Chapters.FixedSchedule}
 
 {include 1 QuantumCadenceGuide.Chapters.Checking}
 

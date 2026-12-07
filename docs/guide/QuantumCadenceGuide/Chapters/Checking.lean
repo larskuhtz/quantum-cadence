@@ -62,8 +62,10 @@ trust as an axiom of its own.
 *That every verification condition of a model is proven.* A model with
 `a` actions and `p` properties has a verification condition for each pair,
 and one for each property at the initial state. The proofs are spread over
-one file per action. {src}`QuantumCadence/QChorus/Certify.lean` and
-{src}`QuantumCadence/Coda/Certify.lean` each end with a check that every
+one file per action. {src}`QuantumCadence/QChorus/Certify.lean`,
+{src}`QuantumCadence/Coda/Certify.lean`,
+{src}`QuantumCadence/Gate/Certify.lean` and
+{src}`QuantumCadence/Glue/Certify.lean` each end with a check that every
 one of them has a theorem with exactly the expected statement, over the
 three standard axioms, and the count is pinned there.
 
@@ -82,7 +84,7 @@ request and on every commit of the main branch:
   every solver call is made and every hand-written proof is elaborated;
 * a check that the build log has no failed, crashed or timed-out
   verification condition, no `sorry` and no warning;
-* {src}`scripts/locality.py` on both models, with its own tests;
+* {src}`scripts/locality.py` on every model file, with its own tests;
 * {src}`scripts/paper-cites.sh`: every reference to the paper names a
   label of the paper and gives the reference the PDF shows;
 * {src}`scripts/links.py`: every link in the documentation names a file;

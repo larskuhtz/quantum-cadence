@@ -9,9 +9,8 @@ the orchestrator of Quantum Cadence, the Conductor, in Section 6
 of the fixed-schedule proposal, carried over from the Cadence verification
 project, where it states the orchestrator module of the Cadence paper with
 the fixed schedule's changes. Its implementation is the gate
-([Gate.lean](Gate.lean)); the working notes
-[FixedSchedulePortNotes.md](../docs/dev/FixedSchedulePortNotes.md) §4
-record the port.
+([Gate.lean](Gate.lean)); the rules are those of
+[FixedSchedule.md](../docs/FixedSchedule.md) §2.1 and §2.3.
 
 The second is the contract of one slot's consensus instance, which the glue
 ([Glue.lean](Glue.lean)) drives: its inputs (`participate`, `propose`,

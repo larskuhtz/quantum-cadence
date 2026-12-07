@@ -77,7 +77,12 @@ Byzantine validator or about a message it sends.
 The case "its receive action is disabled" is not a loophole for the
 network. When each receive action is enabled is a proven theorem, for
 instance {decl}`QChorus.Liveness.enabled_recv_vote_iff`, and the conditions
-are the ones the description above lists.
+are the ones the description above lists. The case "not owed" concerns a
+validator that has declined the slot and does not participate
+({chapter FixedSchedule}[chapter 6]): it is not owed a vote that names a
+root or a path vote with an entry other than a fast `⊥`, the messages that
+none of its steps reads. A validator that participates is owed every
+message.
 
 ## Rules fire at once
 
@@ -122,7 +127,7 @@ prose ({src}`docs/dev/DesignReview1.md`; the one for
 states the order, and only
 {decl}`System.proposal_inclusion` and {decl}`System.accountability_half`
 take it. It is a finding about the paper
-({chapter Open}[chapter 7]); a reader should decide whether "a validator
+({chapter Open}[chapter 8]); a reader should decide whether "a validator
 handles what has arrived before it acts on a timer" is an acceptable
 assumption about an implementation.
 
@@ -219,7 +224,9 @@ No bound is claimed, as in the paper.
 The last one is the bound that the paper's prose gives under "On halting";
 the paper's {cite}`lem:qv:eventualhalting` states the bound of
 `halting_by`, and the prose bound follows from it with
-{cite}`clm:qv:halting`.
+{cite}`clm:qv:halting`. The last two also hold with "participates" read as
+"participates or has declined", a weaker antecedent
+({chapter FixedSchedule}[chapter 6]).
 
 ## Accountability
 
