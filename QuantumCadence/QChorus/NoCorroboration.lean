@@ -11,7 +11,13 @@ votes that Algorithm 1, line 18 (`ln:qv:accept`) requires. The copy is
 generated from the model; it leaves out the proof invariants, the auxiliary
 records (`aux_*`, which no action reads) and the two safety properties stated
 over them (`gadget_backed`, `finalized_available`). Every action and every
-other safety property is the model's.
+other safety property is the model's as it was before declining
+([FixedSchedule.md](../../docs/FixedSchedule.md) §2.2): the copy has no
+`decline` and no row `local_declined`, and every handler requires
+participation. A copy with declining exceeds the trace pipeline's step budget
+on the trace below (the limit described further down); the
+mutation does not depend on declining, since `accept_fast` requires
+participation in both.
 
 **What the trace below shows.** The mutant lets a correct validator adopt,
 for a correct proposer, a value other than the proposer's root although
@@ -50,7 +56,6 @@ class QChorusNoCorroboration.ActionTag_EnumClass (ActionTag : outParam Type) whe
   propose : ActionTag
   recv_chunk : ActionTag
   vote : ActionTag
-  decline : ActionTag
   recv_vote : ActionTag
   entry_fast : ActionTag
   entry_fb_root : ActionTag
@@ -71,8 +76,8 @@ class QChorusNoCorroboration.ActionTag_EnumClass (ActionTag : outParam Type) whe
   recv_finalized : ActionTag
   echo_finalize : ActionTag
   halt : ActionTag
-  «distinct» : distinctN [tick, fb_step, participate, propose, recv_chunk, vote, decline, recv_vote, entry_fast, entry_fb_root, entry_fb_bot, pathvote, speculate, recv_pathvote, note_fast, fast_finalize, accept_fast, accept_fb, fix_clean, adopt_fast, adopt_fb_root, adopt_fb_bot, fb_input, fallback_finalize, recv_finalized, echo_finalize, halt]
-  «complete» : ∀ (x : ActionTag), x = tick ∨ x = fb_step ∨ x = participate ∨ x = propose ∨ x = recv_chunk ∨ x = vote ∨ x = decline ∨ x = recv_vote ∨ x = entry_fast ∨ x = entry_fb_root ∨ x = entry_fb_bot ∨ x = pathvote ∨ x = speculate ∨ x = recv_pathvote ∨ x = note_fast ∨ x = fast_finalize ∨ x = accept_fast ∨ x = accept_fb ∨ x = fix_clean ∨ x = adopt_fast ∨ x = adopt_fb_root ∨ x = adopt_fb_bot ∨ x = fb_input ∨ x = fallback_finalize ∨ x = recv_finalized ∨ x = echo_finalize ∨ x = halt
+  «distinct» : distinctN [tick, fb_step, participate, propose, recv_chunk, vote, recv_vote, entry_fast, entry_fb_root, entry_fb_bot, pathvote, speculate, recv_pathvote, note_fast, fast_finalize, accept_fast, accept_fb, fix_clean, adopt_fast, adopt_fb_root, adopt_fb_bot, fb_input, fallback_finalize, recv_finalized, echo_finalize, halt]
+  «complete» : ∀ (x : ActionTag), x = tick ∨ x = fb_step ∨ x = participate ∨ x = propose ∨ x = recv_chunk ∨ x = vote ∨ x = recv_vote ∨ x = entry_fast ∨ x = entry_fb_root ∨ x = entry_fb_bot ∨ x = pathvote ∨ x = speculate ∨ x = recv_pathvote ∨ x = note_fast ∨ x = fast_finalize ∨ x = accept_fast ∨ x = accept_fb ∨ x = fix_clean ∨ x = adopt_fast ∨ x = adopt_fb_root ∨ x = adopt_fb_bot ∨ x = fb_input ∨ x = fallback_finalize ∨ x = recv_finalized ∨ x = echo_finalize ∨ x = halt
 
 veil module QChorusNoCorroboration
 
@@ -109,13 +114,13 @@ validators" is `nset.greater_than_third q`, and at most `f` validators are
 Byzantine (`is_byz`). -/
 instantiate nset : ByzNodeSet node nodeset
 /-- Three counting facts about quorums beyond intersection
-([QuorumCounting.lean](QuorumCounting.lean)). -/
+([QuorumCounting.lean](../QuorumCounting.lean)). -/
 instantiate cnt : QuantumCadence.ByzNodeSetCounting node nodeset nset
 open ByzNodeSet
 /-- Time is totally ordered. -/
 instantiate time_ord : TotalOrder time
 /-- **The fallback consensus**: any implementation of the contract
-`FallbackConsensusSafety` ([Interfaces.lean](Interfaces.lean)), over the
+`FallbackConsensusSafety` ([Interfaces.lean](../Interfaces.lean)), over the
 validators, the proposers and the fallback consensus's own meta-blocks. Its
 entry projection is `fb.ent` and its `ALLSAFE` is `fb.allsafe`. -/
 instantiate fb : FallbackConsensusSafety node proposer entry mb fbstate
@@ -161,11 +166,6 @@ relation msg_finalized (s : node) (x : fmb)
 
 /-- Validator `i` takes part in the slot. -/
 relation local_participating (i : node)
-/-- Validator `i` has declined the slot: it had not started participating
-when the deadline passed, and broadcast the vote that is `⊥` for every
-proposer ([FixedSchedule.md](../docs/FixedSchedule.md) §2.2). Written by
-`decline` alone. -/
-relation local_declined (i : node)
 /-- Validator `i` has halted. -/
 relation local_halted (i : node)
 /-- `chunk_i[p]`: `i` holds a valid chunk of proposer `p` under root `v`. -/
@@ -254,7 +254,6 @@ after_init {
   msg_pathvote S F := false
   msg_finalized S X := false
   local_participating I := false
-  local_declined I := false
   local_halted I := false
   rcv_chunk I P V := false
   rcv_vote I S E := false
@@ -292,8 +291,7 @@ action fb_step (n : fbstate) {
 /-! ## Step 1: dissemination -/
 
 /-- "Upon starting", for a validator that is not a proposer: it starts
-taking part in the slot. Also after it has declined, or halted while
-declined: it continues from the state it is in, with its vote cast. -/
+taking part in the slot. -/
 action participate (i : node) {
   require ¬ is_byz i
   require ∀ P, pnode P ≠ i
@@ -304,9 +302,7 @@ action participate (i : node) {
 /-- "Upon starting", for the validator `i` that is proposer `p`: it starts
 taking part and sends every validator its chunk of its proposal, under the
 proposal's root `v` (Algorithm 1, line 36 (`ln:qv:disseminate`)). The root
-of a correct proposer's encoding passes the check. Also after the proposer
-has declined; its chunks are then recorded by nobody, since time has passed
-`D`. -/
+of a correct proposer's encoding passes the check. -/
 action propose (i : node) (p : proposer) (v : val) {
   require ¬ is_byz i
   require pnode p = i
@@ -350,40 +346,11 @@ action vote (i : node) (e : vvec) {
   msg_vote i e := true
 }
 
-/-- **Declining** ([FixedSchedule.md](../docs/FixedSchedule.md) §2.2): an
-input, like starting to participate. A correct validator that does not
-participate, has not halted and has not voted, at or after the deadline `D`,
-broadcasts the `Vote` whose entry is `⊥` for every proposer, and records that
-it has declined. This is the vote Step 2 has a validator cast that holds no
-chunk (Algorithm 1, line 46 (`ln:qv:vote`)): a validator that has not
-participated holds none, since recording a chunk needs participation
-(`recv_chunk`).
-
-From then on the validator takes the steps of an empty outcome and of the
-halting gadget without participating: it receives votes, path votes and
-`Finalized` messages, forms fast entries and the fast-path threshold for
-`⊥`, sends a path vote that is fast for `⊥` at every proposer, finalizes the
-empty meta-block on the fast path, and finalizes and halts through the
-halting gadget with any meta-block. It takes no other step until it
-participates. It may participate later (`participate`, `propose`); its vote
-stays the one cast here. -/
-action decline (i : node) (e : vvec) {
-  require ¬ is_byz i
-  require ¬ local_participating i
-  require ¬ local_halted i
-  require ∀ E, ¬ msg_vote i E
-  require time_ord.le t_dead now
-  require ∀ P, vent e P = bot
-  local_declined i := true
-  msg_vote i e := true
-}
-
 /-- `i` receives the `Vote` of `s`, at most one per sender (Rules, Algorithm 1,
-line 15 (`ln:qv:allornothing`)). A validator that has declined receives votes
-too. -/
+line 15 (`ln:qv:allornothing`)). -/
 action recv_vote (i : node) (s : node) (e : vvec) {
   require ¬ is_byz i
-  require local_participating i ∨ local_declined i
+  require local_participating i
   require ¬ local_halted i
   require is_byz s ∨ msg_vote s e
   require ∀ E, ¬ rcv_vote i s E
@@ -395,11 +362,10 @@ action recv_vote (i : node) (s : node) (e : vvec) {
 /-- Step 3, first two cases: a supermajority of the votes `i` holds name `v`
 for `p` (positive entries for the root `v`, or negative entries if `v` is
 `⊥`), so `i`'s entry for `p` is fast for `v` (Algorithm 1, lines 49–50
-(`ln:qv:fastroot`–`ln:qv:fastbot`)). A validator that has declined and does
-not participate forms fast entries for `⊥` only. -/
+(`ln:qv:fastroot`–`ln:qv:fastbot`)). -/
 action entry_fast (i : node) (p : proposer) (v : val) {
   require ¬ is_byz i
-  require local_participating i ∨ (local_declined i ∧ v = bot)
+  require local_participating i
   require ¬ local_halted i
   require ∀ w, ¬ local_efast i p w ∧ ¬ local_efb i p w
   require ∀ F, ¬ msg_pathvote i F
@@ -449,11 +415,10 @@ action entry_fb_bot (i : node) (p : proposer) {
 
 /-- Step 3: with an entry for every proposer, `i` broadcasts its one
 `PathVote`, which carries those entries (Algorithm 1, line 58
-(`ln:qv:pathvote`)). A validator that has declined and does not participate
-sends only the path vote that is fast for `⊥` at every proposer. -/
+(`ln:qv:pathvote`)). -/
 action pathvote (i : node) (f : pvec) {
   require ¬ is_byz i
-  require local_participating i ∨ (local_declined i ∧ ∀ P, pfast f P = true ∧ pval f P = bot)
+  require local_participating i
   require ¬ local_halted i
   require ∀ F, ¬ msg_pathvote i F
   require ∀ P, (pfast f P = true ∧ local_efast i P (pval f P)) ∨
@@ -475,11 +440,10 @@ action speculate (i : node) (x : fmb) {
   local_spec i x := true
 }
 
-/-- `i` receives the `PathVote` of `s`, at most one per sender (Rules). A
-validator that has declined receives path votes too. -/
+/-- `i` receives the `PathVote` of `s`, at most one per sender (Rules). -/
 action recv_pathvote (i : node) (s : node) (f : pvec) {
   require ¬ is_byz i
-  require local_participating i ∨ local_declined i
+  require local_participating i
   require ¬ local_halted i
   require is_byz s ∨ msg_pathvote s f
   require ∀ F, ¬ rcv_pathvote i s F
@@ -490,12 +454,10 @@ action recv_pathvote (i : node) (s : node) (f : pvec) {
 
 /-- The fast-path threshold for `p`: a supermajority of the path votes `i`
 holds are fast for `v` at `p`, and, if `v` is a root, `i` holds `f+1` votes
-positive for `v` at `p` (Algorithm 1, line 64 (`ln:qv:fastcheck`)). A
-validator that has declined and does not participate sees the threshold for
-`⊥` only. -/
+positive for `v` at `p` (Algorithm 1, line 64 (`ln:qv:fastcheck`)). -/
 action note_fast (i : node) (p : proposer) (v : val) {
   require ¬ is_byz i
-  require local_participating i ∨ (local_declined i ∧ v = bot)
+  require local_participating i
   require ¬ local_halted i
   require ∀ w, ¬ local_fastq i p w
   require ∃ q, nset.supermajority q ∧
@@ -507,12 +469,10 @@ action note_fast (i : node) (p : proposer) (v : val) {
 
 /-- The fast path: with the threshold seen for every proposer, `i` finalizes
 the meta-block of the checked values and broadcasts `⟨Finalized, x⟩`, unless
-it has finalized (Algorithm 1, line 65 (`ln:qv:fastdecide`)). A validator
-that has declined and does not participate finalizes only the empty
-meta-block, `⊥` at every proposer, on the fast path. -/
+it has finalized (Algorithm 1, line 65 (`ln:qv:fastdecide`)). -/
 action fast_finalize (i : node) (x : fmb) {
   require ¬ is_byz i
-  require local_participating i ∨ (local_declined i ∧ ∀ P, fent x P = bot)
+  require local_participating i
   require ¬ local_halted i
   require ∀ X, ¬ local_finalized i X
   require ∀ P, ∃ v, local_fastq i P v ∧ ((good v ∧ fent x P = v) ∨ (¬ good v ∧ fent x P = bot))
@@ -639,11 +599,10 @@ action fallback_finalize (i : node) (y : mb) (x : fmb) {
   msg_finalized i x := true
 }
 
-/-- `i` receives `⟨Finalized, x⟩` from `s`, at most one per sender (Rules).
-A validator that has declined receives them too. -/
+/-- `i` receives `⟨Finalized, x⟩` from `s`, at most one per sender (Rules). -/
 action recv_finalized (i : node) (s : node) (x : fmb) {
   require ¬ is_byz i
-  require local_participating i ∨ local_declined i
+  require local_participating i
   require ¬ local_halted i
   require is_byz s ∨ msg_finalized s x
   require ∀ X, ¬ rcv_finalized i s X
@@ -652,11 +611,10 @@ action recv_finalized (i : node) (s : node) (x : fmb) {
 
 /-- The halting gadget: holding `⟨Finalized, x⟩` from `f+1` validators, `i`
 finalizes `x` and broadcasts `⟨Finalized, x⟩`, unless it has finalized
-(Algorithm 1, line 74 (`ln:qv:echo`)). A validator that has declined takes
-this step too, for any meta-block. -/
+(Algorithm 1, line 74 (`ln:qv:echo`)). -/
 action echo_finalize (i : node) (x : fmb) {
   require ¬ is_byz i
-  require local_participating i ∨ local_declined i
+  require local_participating i
   require ¬ local_halted i
   require ∀ X, ¬ local_finalized i X
   require ∃ q, nset.greater_than_third q ∧ ∀ S, nset.member S q → rcv_finalized i S x
@@ -667,12 +625,10 @@ action echo_finalize (i : node) (x : fmb) {
 /-- The halting gadget: holding `⟨Finalized, x⟩` from `2f+1` validators, `i`
 finalizes `x` and broadcasts `⟨Finalized, x⟩`, unless it has finalized, and
 halts; halting stops its part in the fallback consensus (Algorithm 1,
-line 76 (`ln:qv:halt`)). A validator that has declined takes this step too,
-for any meta-block; to the fallback consensus it is a stop before any
-input. -/
+line 76 (`ln:qv:halt`)). -/
 action halt (i : node) (x : fmb) {
   require ¬ is_byz i
-  require local_participating i ∨ local_declined i
+  require local_participating i
   require ¬ local_halted i
   require ∃ q, nset.supermajority q ∧ ∀ S, nset.member S q → rcv_finalized i S x
   if ∀ X, ¬ local_finalized i X then
@@ -731,105 +687,24 @@ safety [inclusion_if_recorded] ∀ (P : proposer) (V : val),
   ∀ (I : node) (X : fmb), ¬ is_byz I ∧ local_finalized I X → fent X P = V
 
 /-- A correct validator broadcasts at most one `Vote` (Lemma 6
-(`lem:qv:complexity`)): the row `msg_vote S` is the set of `Vote` messages
-`S` has sent, and it has at most one element. A second broadcast of the same
-message is not represented. -/
+(`lem:qv:complexity`)). -/
 safety [one_vote] ∀ (S : node) (E E' : vvec),
   ¬ is_byz S ∧ msg_vote S E ∧ msg_vote S E' → E = E'
 
 /-- A correct validator broadcasts at most one `PathVote` (Lemma 6
-(`lem:qv:complexity`)): the set of `PathVote` messages it has sent has at
-most one element. -/
+(`lem:qv:complexity`)). -/
 safety [one_pathvote] ∀ (S : node) (F F' : pvec),
   ¬ is_byz S ∧ msg_pathvote S F ∧ msg_pathvote S F' → F = F'
 
 /-- A correct validator broadcasts at most one `Finalized` message (Lemma 6
-(`lem:qv:complexity`)): the set of `Finalized` messages it has sent has at
-most one element. -/
+(`lem:qv:complexity`)). -/
 safety [one_finalized_msg] ∀ (S : node) (X X' : fmb),
   ¬ is_byz S ∧ msg_finalized S X ∧ msg_finalized S X' → X = X'
 
 /-- A correct proposer sends at most one chunk to each validator (Lemma 6
-(`lem:qv:complexity`)): the set of chunks it has sent to a validator has at
-most one element. -/
+(`lem:qv:complexity`)). -/
 safety [one_chunk] ∀ (P : proposer) (R : node) (V V' : val),
   ¬ is_byz (pnode P) ∧ msg_chunk P R V ∧ msg_chunk P R V' → V = V'
-
-/-! ### Declining ([FixedSchedule.md](../docs/FixedSchedule.md) §3.1)
-
-A validator is *active* if it participates or has declined. What a validator
-that is not active, or that does not participate, has done. -/
-
-/-- **Silence before the slot**: a correct validator that neither
-participates nor has declined has sent no `Vote`, `PathVote` or `Finalized`
-message, holds no message of the slot, and has finalized nothing ("a
-validator keeps no message of the slot that arrives before it starts
-participating", Section 4.1 (`sec:qv:description`), with "or declines"). -/
-safety [silent_unless_active] ∀ (I : node),
-  ¬ is_byz I ∧ ¬ local_participating I ∧ ¬ local_declined I →
-    (∀ (E : vvec), ¬ msg_vote I E) ∧ (∀ (F : pvec), ¬ msg_pathvote I F) ∧
-    (∀ (X : fmb), ¬ msg_finalized I X) ∧
-    (∀ (P : proposer) (V : val), ¬ rcv_chunk I P V) ∧
-    (∀ (S : node) (E : vvec), ¬ rcv_vote I S E) ∧
-    (∀ (S : node) (F : pvec), ¬ rcv_pathvote I S F) ∧
-    (∀ (S : node) (X : fmb), ¬ rcv_finalized I S X) ∧
-    (∀ (X : fmb), ¬ local_finalized I X)
-
-/-- **No fallback step without participating**: a correct validator that
-does not participate holds no chunk, has no fallback entry, has accepted no
-entry of a path vote, has no clean set, has adopted nothing, has not
-speculatively finalized, and has given the fallback consensus no input. -/
-safety [nonpart_no_fallback] ∀ (I : node),
-  ¬ is_byz I ∧ ¬ local_participating I →
-    (∀ (P : proposer) (V : val), ¬ rcv_chunk I P V) ∧
-    (∀ (P : proposer) (V : val), ¬ local_efb I P V) ∧
-    (∀ (S : node) (P : proposer) (V : val), ¬ local_accfast I S P V ∧ ¬ local_accfb I S P V) ∧
-    (∀ (P : proposer) (Q : nodeset), ¬ local_clean I P Q) ∧
-    (∀ (P : proposer) (V : val), ¬ local_adopted I P V) ∧
-    (∀ (X : fmb), ¬ local_spec I X) ∧
-    ¬ local_input I ∧ (∀ (A : mb), ¬ fb.hasInput fb_st I A)
-
-/-- **A decline is the empty vote**: the vote of a correct validator that
-has declined has the entry `⊥` for every proposer. -/
-safety [declined_vote_empty] ∀ (I : node) (E : vvec) (P : proposer),
-  ¬ is_byz I ∧ local_declined I ∧ msg_vote I E → vent E P = bot
-
-/-- **Only the empty outcome without participating**: every fast entry and
-every fast-path threshold of a correct validator that does not participate
-is for `⊥`, and its path vote, if it sent one, is fast for `⊥` at every
-proposer. -/
-safety [nonpart_empty_only] ∀ (I : node),
-  ¬ is_byz I ∧ ¬ local_participating I →
-    (∀ (P : proposer) (V : val), local_efast I P V → V = bot) ∧
-    (∀ (P : proposer) (V : val), local_fastq I P V → V = bot) ∧
-    (∀ (F : pvec) (P : proposer), msg_pathvote I F → pfast F P = true ∧ pval F P = bot)
-
-/-- **What a validator finalizes without participating**: a meta-block
-finalized by a correct validator that does not participate is the empty one,
-`⊥` at every proposer, or the validator holds `⟨Finalized, x⟩` for it from
-`f+1` validators (the halting gadget). -/
-safety [nonpart_finalized] ∀ (I : node) (X : fmb),
-  ¬ is_byz I ∧ ¬ local_participating I ∧ local_finalized I X →
-    (∀ (P : proposer), fent X P = bot) ∨
-    ∃ (Q : nodeset), nset.greater_than_third Q ∧ ∀ (S : node), nset.member S Q → rcv_finalized I S X
-
-/-- **Exclusion** ([FixedSchedule.md](../docs/FixedSchedule.md) §3.1), the
-counterpart for `⊥` of `inclusion_if_recorded`: if no vote sent by a correct
-validator names a root for proposer `p`, every meta-block finalized by a
-correct validator has `⊥` at `p`. With `declined_vote_empty`: in a slot in
-which every correct validator's vote is its decline vote, only the empty
-meta-block is finalized. -/
-safety [exclusion_if_unvoted] ∀ (P : proposer),
-  (∀ (S : node) (E : vvec), ¬ is_byz S ∧ msg_vote S E → vent E P = bot) →
-  ∀ (I : node) (X : fmb), ¬ is_byz I ∧ local_finalized I X → fent X P = bot
-
-/-- **A halted validator holds its quorum** ([FixedSchedule.md](../docs/FixedSchedule.md)
-§7): a correct validator that has halted holds `⟨Finalized, x⟩` from `2f+1`
-validators for the meta-block `x` it finalized. -/
-safety [halted_holds_quorum] ∀ (I : node),
-  ¬ is_byz I ∧ local_halted I →
-    ∃ (X : fmb) (Q : nodeset), local_finalized I X ∧ nset.supermajority Q ∧
-      ∀ (S : node), nset.member S Q → rcv_finalized I S X
 
 /- No `#model_check` here; see the model file. -/
 set_option veil.gen.modelCheckScaffolding false

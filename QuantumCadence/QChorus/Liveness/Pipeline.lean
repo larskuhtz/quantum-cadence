@@ -261,11 +261,11 @@ theorem assemble_eventually (r : QRun th) {α : Type} [Finite α] (P : α → QS
 def NoHaltBy (r : QRun th) (t : time) : Prop :=
   ∀ m j, r.clk m ≤ t → Correct j → ¬ Halted (r.at' m) j
 
-/-- A correct validator that participates at `n` is active at every later
+/-- A correct validator that participates at `n` is running at every later
 index by `t` if no correct validator has halted by `t`. -/
 theorem active_of {r : QRun th} {t : time} (hnh : NoHaltBy r t) {n m : Nat} {j : node}
     (hj : Correct j) (hp : Participating (r.at' n) j) (hnm : n ≤ m) (hm : r.clk m ≤ t) :
-    Active (r.at' m) j :=
+    Running (r.at' m) j :=
   ⟨hj, participating_mono r hnm hp, hnh m j hm hj⟩
 
 /-- **The deadlines are states of the run**: under (S-clock), from an index
@@ -340,7 +340,7 @@ theorem entries_by (hnh : NoHaltBy r t) (hpart : ∀ j, Correct j → Participat
       ∀ S, nset.member S q = true → ∃ E, HoldsVote (r.at' m) j S E ∧ th.vent E p = w
   · obtain ⟨q, w, hq, hqS⟩ := h1
     exact RuleEnabled.intro (l := .entry_fast j p w) hjc trivial rfl
-      (enabled_entry_fast_iff.mpr ⟨ha, hnone, hnpv, q, hq, hqS⟩)
+      (enabled_entry_fast_iff.mpr ⟨ha.orDeclined, hnone, hnpv, q, hq, hqS⟩)
   have hsup : ∃ q, nset.supermajority q ∧
       ∀ S, nset.member S q = true → ∃ E, HoldsVote (r.at' m) j S E := by
     refine ⟨q0, hq0, fun S hS => ?_⟩
@@ -501,7 +501,7 @@ theorem finalized_of_decided (hv : VectorsExist th) {i : node} {y : mb} (hi : Co
   refine LEager.establish hE
     (E := fun st => HasFinalized st i) hn hg (fun m hnm _ hnE => ?_)
   have hrm := r.reachable m
-  have ha : Active (r.at' m) i :=
+  have ha : Running (r.at' m) i :=
     ⟨hi, participating_mono r hnm hp, fun hh => hnE (halted_finalized hrm i hi hh)⟩
   obtain ⟨x, hx⟩ := fallback_finalize_enabled_of hv hrm ha (fun X h => hnE ⟨X, h⟩)
     (fbDecided_mono r hnm hy)

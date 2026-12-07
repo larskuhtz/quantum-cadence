@@ -63,7 +63,7 @@ per record. So a transition is linear arithmetic over the index; each step
 lemma unfolds the transition and closes it with `grind` or `omega`.
 
 The clock moves only once every validator has halted. A halted validator has
-no rule and no receipt enabled (the `Active` conjunct of every enabledness
+no rule and no receipt enabled (the conjunct "not halted" of every enabledness
 lemma of [Liveness/Enabled.lean](Liveness/Enabled.lean)), so (L-eager) asks
 nothing of a clock step, and every message is delivered, in the sense of
 (N-delivery), at index `max N 84`, through the disjunct "the receipt is not
@@ -168,6 +168,7 @@ def st (n : Nat) : S where
   msg_pathvote s f := decide (f = F ∧ 32 + s.val < n)
   msg_finalized s x := decide (x = X ∧ 60 + s.val < n)
   local_participating i := decide (i.val < n)
+  local_declined _ := false
   local_halted i := decide (80 + i.val < n)
   rcv_chunk i _ v := decide (v = some () ∧ 4 + i.val < n)
   rcv_vote i s e := decide (e = E ∧ 12 + 4 * i.val + s.val < n)
@@ -547,7 +548,7 @@ theorem halted_tail {n : Nat} (hn : 84 ≤ n) (i : Fin 4) : Halted (st n) i := b
 
 open Liveness in
 /-- From index 84 on, no rule of any validator is enabled: each needs its
-actor active, and a halted validator is not. -/
+actor not to have halted. -/
 theorem rule_disabled {n : Nat} (hn : 84 ≤ n) {l : L} {i : Fin 4} (hl : IsRule l)
     (ha : l.actor = some i) : ¬ Enabled sys thW (st n) l := by
   intro he

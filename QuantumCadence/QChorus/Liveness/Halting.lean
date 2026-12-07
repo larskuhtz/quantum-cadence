@@ -120,7 +120,8 @@ theorem finalize_after_halt_of {Δ : time} (hsf : SafetyFacts th) :
   -- `Δ ≥ 0`: the halting validator's own `Finalized` message has a delivery window
   obtain ⟨xh, hxh⟩ := halted_finalized (r.reachable nH) h hh hhalt
   obtain ⟨k0, hk0, -⟩ := hN.finalized_delivered hh hi
-    (sentFinalized_mono r (le_max_left _ _) (finalized_sent (r.reachable nH) h xh hh hxh)) hpartN
+    (sentFinalized_mono r (le_max_left _ _) (finalized_sent (r.reachable nH) h xh hh hxh))
+    (Or.inl hpartN)
   have hΔ : 0 ≤ Δ := DeliveryStep.delta_nonneg r hk0
   -- the window's bound is within the claim's
   have hbound : r.ref (max nH nS) + Δ ≤ max (max S H) r.gst + Δ := by
@@ -133,7 +134,7 @@ theorem finalize_after_halt_of {Δ : time} (hsf : SafetyFacts th) :
     le_trans (le_max_right _ _) (le_add_of_nonneg_right hΔ)
   -- the `f+1` messages arrive together, or the validator has halted
   haveI : Finite node := hfin
-  obtain ⟨k, hNk, hck, hres⟩ := hN.finalized_all hi hpartN hΔ (fun s => nset.member s q' = true)
+  obtain ⟨k, hNk, hck, hres⟩ := hN.finalized_all hi (Or.inl hpartN) hΔ (fun s => nset.member s q' = true)
     (fun _ => x) hsentN
   rcases hres with hhk | hall
   · exact ⟨k, le_trans hck hbound, halted_finalized (r.reachable k) i hi hhk⟩
@@ -149,7 +150,7 @@ theorem finalize_after_halt_of {Δ : time} (hsf : SafetyFacts th) :
       (fun st l st' htr hC => ⟨QChorus.local_participating.mono htr i hC.1,
         fun s hs => QChorus.rcv_finalized.mono htr i s x (hC.2 s hs)⟩)
       (fun st hr hC hnf => RuleEnabled.intro (l := .echo_finalize i x) hi trivial rfl
-        (enabled_echo_finalize_iff.mpr ⟨⟨hi, hC.1, fun hh' => hnf (halted_finalized hr i hi hh')⟩,
+        (enabled_echo_finalize_iff.mpr ⟨⟨hi, Or.inl hC.1, fun hh' => hnf (halted_finalized hr i hi hh')⟩,
           fun X hX => hnf ⟨X, hX⟩, q', hq', hC.2⟩))
       ⟨participating_mono r hNk hpartN, hholds⟩ (le_trans hck hbound) hg
     exact ⟨m, hcm, hfm⟩
@@ -187,7 +188,7 @@ theorem halting_by_of {Δ : time} (hsf : SafetyFacts th) :
     obtain ⟨xs, hxs⟩ := hallN s hsc
     obtain rfl := hsf.agreement _ hrN s i xs x hsc hi hxs hxN
     exact ⟨hsc, finalized_sent hrN s xs hsc hxs⟩
-  have hpartN := finalized_participating hrN i x hi hxN
+  have hpartN := finalized_active hrN i x hi hxN
   obtain ⟨k0, hk0, -⟩ := hN.finalized_delivered hi hi (finalized_sent hrN i x hi hxN) hpartN
   have hΔ : 0 ≤ Δ := DeliveryStep.delta_nonneg r hk0
   have hbound : r.ref N + Δ ≤ max T₀ r.gst + Δ := by
@@ -206,13 +207,15 @@ theorem halting_by_of {Δ : time} (hsf : SafetyFacts th) :
       rwa [hsf.holds_eq (r.reachable k) hi hsc hX (sentFinalized_mono r hNk hs')] at hX
     -- the halting rule stays enabled until `i` halts
     obtain ⟨m, -, hcm, hhm⟩ := LEager.establish_of_stable hE
-      (C := fun st => Participating st i ∧ ∀ s, nset.member s q = true → HoldsFinalized st i s x)
+      (C := fun st => Active st i ∧ ∀ s, nset.member s q = true → HoldsFinalized st i s x)
       (E := fun st => Halted st i)
-      (fun st l st' htr hC => ⟨QChorus.local_participating.mono htr i hC.1,
+      (fun st l st' htr hC => ⟨hC.1.elim
+          (fun hp => Or.inl (QChorus.local_participating.mono htr i hp))
+          (fun hd => Or.inr (QChorus.local_declined.mono htr i hd)),
         fun s hs => QChorus.rcv_finalized.mono htr i s x (hC.2 s hs)⟩)
       (fun st hr hC hnh => RuleEnabled.intro (l := .halt i x) hi trivial rfl
         ((halt_enabled_iff_of hacc hr).mpr ⟨⟨hi, hC.1, hnh⟩, q, hq, hC.2⟩))
-      ⟨participating_mono r hNk hpartN, hholds⟩ (le_trans hck hbound) hg
+      ⟨active_mono r hNk hpartN, hholds⟩ (le_trans hck hbound) hg
     exact ⟨m, hcm, hhm⟩
 
 /-- **The halting bound** (Section 4.1 (`sec:qv:description`), "On halting"),
@@ -233,7 +236,7 @@ theorem halting_bound_of {Δ : time} (hsf : SafetyFacts th) :
   obtain ⟨xh, hxh⟩ := halted_finalized (r.reachable nH) h hh hhn
   obtain ⟨k0, hk0, -⟩ := hN.finalized_delivered hh hh
     (finalized_sent (r.reachable nH) h xh hh hxh)
-    (finalized_participating (r.reachable nH) h xh hh hxh)
+    (finalized_active (r.reachable nH) h xh hh hxh)
   have hΔ : 0 ≤ Δ := DeliveryStep.delta_nonneg r hk0
   have hmax : max (max (max T₀ H) r.gst + Δ) r.gst = max (max T₀ H) r.gst + Δ :=
     max_eq_left (le_trans (le_max_right _ _) (le_add_of_nonneg_right hΔ))

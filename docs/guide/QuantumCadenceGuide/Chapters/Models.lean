@@ -112,7 +112,7 @@ system that Veil generated states when the action is enabled:
 
 {claim QChorus.Liveness.enabled_vote_iff}
 
-`Active st i` says that `i` is correct, participates and has not halted.
+`Running st i` says that `i` is correct, participates and has not halted.
 The effect of an action is visible in the same way in the witness runs of
 {chapter Timed}[chapter 3], where each step between two explicitly given
 states is proven to be a transition.

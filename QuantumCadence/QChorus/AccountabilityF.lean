@@ -112,7 +112,7 @@ theorem accountability_f (th : QTheory) (Δ : time)
     obtain ⟨m, -, hcm, hm⟩ := LEager.establish hE (E := fun st => HasFinalized st i)
       hcNS hgs (fun m hnm _ hnE => by
         have hrm := r.reachable m
-        have ha : Active (r.at' m) i :=
+        have ha : Running (r.at' m) i :=
           ⟨hi, hpart m hnm i hi, fun hh => hnE (halted_finalized hrm i hi hh)⟩
         obtain ⟨x, hx⟩ := fast_finalize_enabled_of hv ha (fun X h => hnE ⟨X, h⟩)
           (fun P => isEmptyElim P)

@@ -22,13 +22,15 @@ prints the whole list.
   [Timed.lean](../Timed.lean)) of the model's transition system: states,
   the action that fired at each step, a clock reading at each step, and the
   run's GST.
-* **What a state says** about a validator: it participates, has halted,
+* **What a state says** about a validator: it participates, has declined,
+  is active (participates or has declined), has halted,
   holds a chunk, a vote, a path vote or a `Finalized` message, has sent one,
   has finalized or speculatively finalized; and the fallback consensus's
   state (`Participating`, `Halted`, `HoldsChunk`, …). Each is one row of the
   model, read off the state.
-* **What a run says** about a validator, by a time: it participates, has
-  halted, has finalized (`ParticipatesBy`, `HaltedBy`, `FinalizedBy`). "By
+* **What a run says** about a validator, by a time: it participates, is
+  active, has halted, has finalized (`ParticipatesBy`, `ActiveBy`,
+  `HaltedBy`, `FinalizedBy`). "By
   time `t`" is "at some step whose clock reads at most `t`"; each of these
   facts stays true once true.
 * **The two label classes** (`IsRule`, `IsReception`), written out as
@@ -101,7 +103,8 @@ local notation "QLabel" => QChorus.Label node nodeset proposer val vvec pvec fmb
 /-- **The rule actions** (the eager class of Design §7.1): the eighteen
 actions of Algorithm 1 (`alg:qv1`) that a correct validator takes "as soon as
 its condition holds". Written out action by action; an action not listed
-here is not a rule action. -/
+here is not a rule action. The inputs `participate`, `propose` and `decline`
+are not: their caller decides when they happen. -/
 def IsRule : QLabel → Prop
   | .vote .. => True
   | .entry_fast .. => True
@@ -143,6 +146,7 @@ def Label.actor : QLabel → Option node
   | .propose i _ _ => some i
   | .recv_chunk i _ _ => some i
   | .vote i _ => some i
+  | .decline i _ => some i
   | .recv_vote i _ _ => some i
   | .entry_fast i _ _ => some i
   | .entry_fb_root i _ _ => some i
@@ -212,6 +216,15 @@ abbrev Correct [nset : ByzNodeSet node nodeset] (i : node) : Prop := ¬ nset.is_
 /-- `i` participates in the slot (it has started running the slot
 consensus). -/
 abbrev Participating (st : QState) (i : node) : Prop := st.local_participating i = true
+
+/-- `i` has declined the slot ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§2.2): it had not started participating when the deadline passed, and voted
+`⊥` for every proposer. -/
+abbrev Declined (st : QState) (i : node) : Prop := st.local_declined i = true
+
+/-- `i` is **active** in the slot: it participates or has declined
+([FixedSchedule.md](../../docs/FixedSchedule.md) §2). -/
+abbrev Active (st : QState) (i : node) : Prop := Participating st i ∨ Declined st i
 
 /-- `i` has halted (Algorithm 1, line 76 (`ln:qv:halt`)). -/
 abbrev Halted (st : QState) (i : node) : Prop := st.local_halted i = true
@@ -309,6 +322,11 @@ variable {th : QTheory}
 def ParticipatesBy (r : QRun th) (i : node) (S : time) : Prop :=
   ∃ n, r.clk n ≤ S ∧ Participating (r.at' n) i
 
+/-- `i` is active by time `S`: at some step whose clock reads at most `S`, it
+participates or has declined. -/
+def ActiveBy (r : QRun th) (i : node) (S : time) : Prop :=
+  ∃ n, r.clk n ≤ S ∧ Active (r.at' n) i
+
 /-- `i` has halted by time `H`. -/
 def HaltedBy (r : QRun th) (i : node) (H : time) : Prop :=
   ∃ n, r.clk n ≤ H ∧ Halted (r.at' n) i
@@ -347,11 +365,12 @@ disabled. A message of Algorithm 1 is alive from its send on: "Algorithm 1
 never abandons a broadcast or a point-to-point send, also not when the
 validator halts, so all its messages are forever-alive" (Section 4.1
 (`sec:qv:description`)). The disjunct "disabled" is the paper's "received",
-for a recipient that does not keep the message at that time (it does not
-participate yet, has halted, already holds one from that sender, or, for a
-chunk, time has passed `D`): "A validator keeps no message of the slot that
-arrives before it starts participating" (Section 4.1
-(`sec:qv:description`)). A chunk goes to the one recipient it is addressed
+for a recipient that does not keep the message at that time (it is not
+active yet, has halted, already holds one from that sender, or, for a chunk,
+it does not participate or time has passed `D`): "A validator keeps no
+message of the slot that arrives before it starts participating" (Section 4.1
+(`sec:qv:description`)), read as "before it participates or declines"
+([FixedSchedule.md](../../docs/FixedSchedule.md) §2.2). A chunk goes to the one recipient it is addressed
 to; the other three messages are broadcasts. -/
 structure NDelivery [Add time] (Δ : time) (r : QRun th) : Prop where
   /-- A chunk a correct proposer sent to a correct validator. -/
@@ -649,6 +668,7 @@ noncomputable def fbComponent (th : QTheory) :
     | propose => exact QChorus.propose.frame_fb_st htr
     | recv_chunk => exact QChorus.recv_chunk.frame_fb_st htr
     | vote => exact QChorus.vote.frame_fb_st htr
+    | decline => exact QChorus.decline.frame_fb_st htr
     | recv_vote => exact QChorus.recv_vote.frame_fb_st htr
     | entry_fast => exact QChorus.entry_fast.frame_fb_st htr
     | entry_fb_root => exact QChorus.entry_fb_root.frame_fb_st htr

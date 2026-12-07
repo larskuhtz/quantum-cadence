@@ -50,7 +50,6 @@ class QChorusNoCorroboration.ActionTag_EnumClass (ActionTag : outParam Type) whe
   propose : ActionTag
   recv_chunk : ActionTag
   vote : ActionTag
-  decline : ActionTag
   recv_vote : ActionTag
   entry_fast : ActionTag
   entry_fb_root : ActionTag
@@ -71,6 +70,6 @@ class QChorusNoCorroboration.ActionTag_EnumClass (ActionTag : outParam Type) whe
   recv_finalized : ActionTag
   echo_finalize : ActionTag
   halt : ActionTag
-  «distinct» : distinctN [tick, fb_step, participate, propose, recv_chunk, vote, decline, recv_vote, entry_fast, entry_fb_root, entry_fb_bot, pathvote, speculate, recv_pathvote, note_fast, fast_finalize, accept_fast, accept_fb, fix_clean, adopt_fast, adopt_fb_root, adopt_fb_bot, fb_input, fallback_finalize, recv_finalized, echo_finalize, halt]
-  «complete» : ∀ (x : ActionTag), x = tick ∨ x = fb_step ∨ x = participate ∨ x = propose ∨ x = recv_chunk ∨ x = vote ∨ x = decline ∨ x = recv_vote ∨ x = entry_fast ∨ x = entry_fb_root ∨ x = entry_fb_bot ∨ x = pathvote ∨ x = speculate ∨ x = recv_pathvote ∨ x = note_fast ∨ x = fast_finalize ∨ x = accept_fast ∨ x = accept_fb ∨ x = fix_clean ∨ x = adopt_fast ∨ x = adopt_fb_root ∨ x = adopt_fb_bot ∨ x = fb_input ∨ x = fallback_finalize ∨ x = recv_finalized ∨ x = echo_finalize ∨ x = halt
+  «distinct» : distinctN [tick, fb_step, participate, propose, recv_chunk, vote, recv_vote, entry_fast, entry_fb_root, entry_fb_bot, pathvote, speculate, recv_pathvote, note_fast, fast_finalize, accept_fast, accept_fb, fix_clean, adopt_fast, adopt_fb_root, adopt_fb_bot, fb_input, fallback_finalize, recv_finalized, echo_finalize, halt]
+  «complete» : ∀ (x : ActionTag), x = tick ∨ x = fb_step ∨ x = participate ∨ x = propose ∨ x = recv_chunk ∨ x = vote ∨ x = recv_vote ∨ x = entry_fast ∨ x = entry_fb_root ∨ x = entry_fb_bot ∨ x = pathvote ∨ x = speculate ∨ x = recv_pathvote ∨ x = note_fast ∨ x = fast_finalize ∨ x = accept_fast ∨ x = accept_fb ∨ x = fix_clean ∨ x = adopt_fast ∨ x = adopt_fb_root ∨ x = adopt_fb_bot ∨ x = fb_input ∨ x = fallback_finalize ∨ x = recv_finalized ∨ x = echo_finalize ∨ x = halt
 

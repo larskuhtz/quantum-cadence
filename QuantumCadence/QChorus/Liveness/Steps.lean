@@ -18,7 +18,7 @@ run-level half is [Basic.lean](Basic.lean).
   reachability (no invariant of the model's certificate is used): a halted
   correct validator has finalized and held a supermajority of `Finalized`
   messages; a correct validator that finalized has broadcast its
-  `Finalized` message and participates; a participating correct proposer
+  `Finalized` message and is active; a participating correct proposer
   has sent its chunk to every validator under one good root; the fallback
   consensus's state is reachable in its own system; a correct validator
   that stopped in the fallback consensus has halted; a correct validator's
@@ -285,6 +285,15 @@ theorem halt_guard {i : node} {x : fmb} (htr : (QSys).tr th st (.halt i x) st') 
   qchorus_field_simp
   assumption
 
+/-- `decline i e` requires that `i` does not participate and that time has
+reached `D` ([FixedSchedule.md](../../../docs/FixedSchedule.md) §2.2). -/
+theorem decline_guard {i : node} {e : vvec} (htr : (QSys).tr th st (.decline i e) st') :
+    ¬ Participating st i ∧ time_ord.le th.t_dead (Now st) := by
+  qchorus_tr htr
+  repeat (obtain ⟨_, htr⟩ := htr)
+  qchorus_field_simp
+  simp_all
+
 /-- One step preserves "a halted correct validator holds `⟨Finalized, x⟩` from a
 supermajority". -/
 theorem halted_quorum_tr {l : QLabel} (htr : (QSys).tr th st l st')
@@ -309,10 +318,10 @@ theorem finalized_sent_tr {l : QLabel} (htr : (QSys).tr th st l st')
   qchorus_step l htr
 
 set_option maxHeartbeats 4000000 in
-/-- One step preserves "a correct validator that finalized participates". -/
-theorem finalized_participating_tr {l : QLabel} (htr : (QSys).tr th st l st')
-    (ih : ∀ i x, Correct i → FinalizedAs st i x → Participating st i) :
-    ∀ i x, Correct i → FinalizedAs st' i x → Participating st' i := by
+/-- One step preserves "a correct validator that finalized is active". -/
+theorem finalized_active_tr {l : QLabel} (htr : (QSys).tr th st l st')
+    (ih : ∀ i x, Correct i → FinalizedAs st i x → Active st i) :
+    ∀ i x, Correct i → FinalizedAs st' i x → Active st' i := by
   qchorus_step l htr
 
 set_option maxHeartbeats 4000000 in
@@ -480,13 +489,14 @@ theorem finalized_sent (hr : (QSys).reachable th st) :
   | init st _ hinit => intro i x _ h; exact (bool_contra h (QChorus.local_finalized.init hinit i x)).elim
   | step st st' _ hn ih => obtain ⟨l, htr⟩ := hn; exact finalized_sent_tr htr ih
 
-/-- **A correct validator that finalized participates**: every finalizing
-handler requires participation, which is never undone. -/
-theorem finalized_participating (hr : (QSys).reachable th st) :
-    ∀ i x, Correct i → FinalizedAs st i x → Participating st i := by
+/-- **A correct validator that finalized is active**: every finalizing
+handler requires participation or a decline, neither of which is ever
+undone. -/
+theorem finalized_active (hr : (QSys).reachable th st) :
+    ∀ i x, Correct i → FinalizedAs st i x → Active st i := by
   induction hr with
   | init st _ hinit => intro i x _ h; exact (bool_contra h (QChorus.local_finalized.init hinit i x)).elim
-  | step st st' _ hn ih => obtain ⟨l, htr⟩ := hn; exact finalized_participating_tr htr ih
+  | step st st' _ hn ih => obtain ⟨l, htr⟩ := hn; exact finalized_active_tr htr ih
 
 /-- **A chunk that was sent is a correct proposer's, under a good root**: only
 `propose` sends chunks, and it requires `good v` and `v ≠ ⊥`. -/
@@ -615,10 +625,10 @@ info: 'QChorus.Liveness.finalized_sent' depends on axioms: [propext, Classical.c
 #print axioms QChorus.Liveness.finalized_sent
 
 /--
-info: 'QChorus.Liveness.finalized_participating' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'QChorus.Liveness.finalized_active' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms QChorus.Liveness.finalized_participating
+#print axioms QChorus.Liveness.finalized_active
 
 /--
 info: 'QChorus.Liveness.sentChunk_good' depends on axioms: [propext, Classical.choice, Quot.sound]
