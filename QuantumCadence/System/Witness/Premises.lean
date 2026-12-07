@@ -88,12 +88,13 @@ theorem vote_held {N : Nat} {s i : Fin 4} {e : VoteVec Unit Unit} (hi : Correct 
 theorem run_delivery : NDelivery 1 run where
   chunk _ p _ _ hp := absurd hp (pnode_byz p)
   vote N s e i _ hi hs :=
-    ⟨_, deliver_at N 17 _ _ (vote_held hi hs) fun _ => by simp only [clkAt]; split_ifs <;> omega⟩
+    ⟨_, deliver_at N 17 _ _ (fun n hn => Or.inl (vote_held hi hs n hn)) fun _ => by
+      simp only [clkAt]; split_ifs <;> omega⟩
   pathvote N s f i _ hi hs := by
     rw [correct_iff] at hi
     simp only [SentPathVote, at_run, st, decide_eq_true_eq] at hs
     refine ⟨_, deliver_at N 33 _ _ (fun n hn => ?_) fun _ => ?_⟩
-    · simp only [HoldsPathVote, st, decide_eq_true_eq]; grind
+    · left; simp only [HoldsPathVote, st, decide_eq_true_eq]; grind
     · simp only [clkAt]; split_ifs <;> omega
   finalized N s x i _ hi hs := by
     rw [correct_iff] at hi

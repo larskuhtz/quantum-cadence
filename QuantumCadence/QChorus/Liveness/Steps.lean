@@ -353,6 +353,15 @@ theorem adopted_after_tr {l : QLabel} (htr : (QSys).tr th st l st')
   have h0 := time_ord.le_trans
   qchorus_step l htr
 
+set_option maxHeartbeats 4000000 in
+/-- One step preserves "a correct validator that has declined has `now ≥
+t_dead`". -/
+theorem declined_after_tr {l : QLabel} (htr : (QSys).tr th st l st')
+    (ih : ∀ i, Correct i → Declined st i → time_ord.le th.t_dead (Now st)) :
+    ∀ i, Correct i → Declined st' i → time_ord.le th.t_dead (Now st') := by
+  have h0 := time_ord.le_trans
+  qchorus_step l htr
+
 /-- What `fb_input i a` does to the rows the input link reads: it requires
 `i` not to have input and a value adopted for every proposer with `a`'s
 entries, sets `local_input i`, and keeps the adoptions. -/
@@ -568,6 +577,16 @@ theorem adopted_after (hr : (QSys).reachable th st) :
   | init st _ hinit => intro i p v _ h; exact (bool_contra h (QChorus.local_adopted.init hinit i p v)).elim
   | step st st' _ hn ih => obtain ⟨l, htr⟩ := hn; exact adopted_after_tr htr ih
 
+/-- **Declining happens at `D` or later**: a state in which a correct
+validator has declined has `now ≥ t_dead` (`decline` requires it,
+[FixedSchedule.md](../../../docs/FixedSchedule.md) §2.2, and `now` never
+decreases). -/
+theorem declined_after (hr : (QSys).reachable th st) :
+    ∀ i, Correct i → Declined st i → time_ord.le th.t_dead (Now st) := by
+  induction hr with
+  | init st _ hinit => intro i _ h; exact (bool_contra h (QChorus.local_declined.init hinit i)).elim
+  | step st st' _ hn ih => obtain ⟨l, htr⟩ := hn; exact declined_after_tr htr ih
+
 /-- **No correct input to the fallback consensus before `D + 2Δ`**: if a
 correct validator has input to the fallback consensus, `now ≥ t_adopt`. Needs a
 proposer: with none, `fb_input` adopts nothing and is not tied to the
@@ -678,3 +697,8 @@ info: 'QChorus.Liveness.input_after' depends on axioms: [propext, Classical.choi
 #guard_msgs in
 #print axioms QChorus.Liveness.input_after
 
+/--
+info: 'QChorus.Liveness.declined_after' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.Liveness.declined_after
