@@ -72,6 +72,7 @@ jobs:
           python3 scripts/locality.py QuantumCadence/QChorus.lean
           python3 scripts/locality.py QuantumCadence/Coda.lean
           python3 scripts/locality.py QuantumCadence/Gate.lean
+          python3 scripts/locality.py QuantumCadence/Glue.lean
 
       # The runner ships with about 14 GB free; the image is about 13 GB on
       # disk and the named volume gets a copy of its dependency tree. Remove

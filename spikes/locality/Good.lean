@@ -15,9 +15,10 @@ it; it also compiles. -/
 
 namespace LocalitySpike
 
-/-- A toy contract with the operations of `FallbackConsensusSafety`
-(Design §4.1); only the operations, none of the properties. -/
-class ToyFallback (party mb state : Type) where
+/-- A toy stand-in for the contract `FallbackConsensusSafety` (Design §4.1),
+under its name, so that the checker reads its operations by their roles:
+only the operations, none of the properties. -/
+class FallbackConsensusSafety (party mb state : Type) where
   input : state → party → mb → state → Prop
   stop : state → party → state → Prop
   step : state → state → Prop
@@ -42,7 +43,7 @@ type fbstate
 instantiate nset : ByzNodeSet node nodeset
 open ByzNodeSet
 instantiate time_ord : TotalOrder time
-instantiate fb : ToyFallback node mb fbstate
+instantiate fb : FallbackConsensusSafety node mb fbstate
 
 /-- The validator that is proposer `p` (rule L6). -/
 immutable function pnode : proposer → node
