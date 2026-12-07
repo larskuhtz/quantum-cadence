@@ -3,15 +3,17 @@ import QuantumCadence.QChorus.Liveness.Halting
 
 /-! # QChorus.Halting — the halting gadget's timed results
 
-The three timed claims about the halting gadget
+The timed claims about the halting gadget
 ([Claims.lean](Claims.lean)), proven for every fallback consensus that meets
 the safety level of the contract:
 
 | Result | Paper |
 |---|---|
-| `QChorus.finalize_after_halt` | Claim 2 (`clm:qv:halting`) |
+| `QChorus.finalize_after_halt` | Claim 2 (`clm:qv:halting`), with "active" for "participating" |
 | `QChorus.halting_by` | Lemma 5 (`lem:qv:eventualhalting`), second part |
 | `QChorus.halting_bound` | Section 4.1 (`sec:qv:description`), "On halting" |
+| `QChorus.halting_totality` | the same, with "active" for "participating" |
+| `QChorus.slot_totality` | none: [FixedSchedule.md](../../docs/FixedSchedule.md) §3.1, §4.2 |
 
 The proofs are in [Liveness/Halting.lean](Liveness/Halting.lean), from three
 safety facts of the model; this file takes those facts from the model's
@@ -46,9 +48,9 @@ theorem safetyFacts
   agreement _ hr i i' x x' hi hi' h h' := QChorus.reachable_agreement hr i i' x x' ⟨hi, hi', h, h'⟩
 
 /-- **Finalization after a halt** (Claim 2 (`clm:qv:halting`)): if a correct
-validator has halted by `H`, every correct validator that participates by
-`S` has finalized by `max(S, H, GST) + Δ`. Premises: (N-delivery),
-(L-eager); finitely many validators; `0 < Δ`. -/
+validator has halted by `H`, every correct validator that is active
+(participates or has declined) by `S` has finalized by `max(S, H, GST) + Δ`.
+Premises: (N-delivery), (L-eager); finitely many validators; `0 < Δ`. -/
 theorem finalize_after_halt
     (th : QChorus.Theory node nodeset proposer val vvec pvec fmb entry mb time fbstate) (Δ : time) :
     FinalizeAfterHaltClaim th Δ :=
@@ -73,6 +75,24 @@ theorem halting_bound
     HaltingBoundClaim th Δ :=
   Liveness.halting_bound_of (safetyFacts th)
 
+/-- **Halting totality** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§3.1): if a correct validator has halted by `H` and every correct validator
+is active (participates or has declined) by `T`, every correct validator has
+halted by `max(T, H, GST) + 2Δ`. Premises: those of the halting bound. -/
+theorem halting_totality
+    (th : QChorus.Theory node nodeset proposer val vvec pvec fmb entry mb time fbstate) (Δ : time) :
+    HaltingTotalityClaim th Δ :=
+  Liveness.halting_totality_of (safetyFacts th)
+
+/-- **Slot totality** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§3.1): under the caller conditions `NoEarlyStart` and `PunctualActivity`, if a
+correct validator has halted by `t`, every correct validator has halted by
+`max(t, GST) + 3Δ`. Premises: those of the halting bound, and (S-clock). -/
+theorem slot_totality
+    (th : QChorus.Theory node nodeset proposer val vvec pvec fmb entry mb time fbstate) (Δ : time) :
+    SlotTotalityClaim th Δ :=
+  Liveness.slot_totality_of (safetyFacts th)
+
 end Halting
 
 end QChorus
@@ -96,3 +116,15 @@ info: 'QChorus.halting_bound' depends on axioms: [propext, Classical.choice, Quo
 -/
 #guard_msgs in
 #print axioms QChorus.halting_bound
+
+/--
+info: 'QChorus.halting_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.halting_totality
+
+/--
+info: 'QChorus.slot_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.slot_totality

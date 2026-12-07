@@ -149,3 +149,124 @@ counterexample.
   `speculation_reachable`, which moved, and passes (16 cases).
 * `scripts/locality.py` on both models, `scripts/links.py`,
   `scripts/paper-cites.sh`: pass.
+
+# Stage C3 (Empty termination, halting while declined): report
+
+The stage is the C3 row of [FixedSchedule.md](../FixedSchedule.md) §9. No
+model file changed; the proof family was not re-solved.
+
+## 1. (N-delivery) in its weaker form
+
+`QChorus.NDelivery` ([Schedule.lean](../../QuantumCadence/QChorus/Schedule.lean))
+has the form of §5.1: for votes and path votes, the delivery step may also
+be one at which the recipient does not participate and the message is not
+owed to it (`VoteNotOwed`: a vote with an entry that is not `⊥`;
+`PathVoteNotOwed`: a path vote with an entry that is not fast for `⊥`). The
+disjunct is folded into the `held` argument of `DeliveryStep`, so
+`DeliveryStep` and `LInstant` keep their statements. Chunks and `Finalized`
+messages are unchanged.
+
+Every timed claim of `master` is re-proven under it with its statement
+unchanged: the run library's `NDelivery.vote_delivered` and
+`pathvote_delivered` take a recipient that participates when the message
+is sent, and the new disjunct contradicts participation at the later
+delivery step. New: `NDelivery.vote_delivered_of_owed`,
+`pathvote_delivered_of_owed`, `votes_all_of_owed`, `pathvotes_all_of_owed`
+([Liveness/Basic.lean](../../QuantumCadence/QChorus/Liveness/Basic.lean)),
+for a recipient that is active and owed the message. The two witnesses of
+`master` ([Witness.lean](../../QuantumCadence/QChorus/Witness.lean),
+[System/Witness/Premises.lean](../../QuantumCadence/System/Witness/Premises.lean))
+meet the weaker form (one `Or.inl` in the second).
+
+## 2. The claims and the theorems
+
+In [Claims.lean](../../QuantumCadence/QChorus/Claims.lean), each with its
+theorem; every pin is `[propext, Classical.choice, Quot.sound]`.
+
+| Claim | Statement | Theorem |
+|---|---|---|
+| `FinalizeAfterHaltClaim` | restated: `ActiveBy` for `ParticipatesBy` (a weaker antecedent) | `QChorus.finalize_after_halt` |
+| `HaltingTotalityClaim` | new: `HaltingBoundClaim` with `ActiveBy`; all halted by `max(T, H, GST) + 2Δ` | `QChorus.halting_totality` |
+| `HaltingBoundClaim` | unchanged; proven as the case of `halting_totality_of` in which all participate | `QChorus.halting_bound` |
+| `EmptyTerminationClaim` | new: all declined by `t`, none participates before `max(t, GST) + 2Δ` ⟹ all finalized the empty meta-block by `max(t, GST) + 2Δ` and halted by `max(t, GST) + 3Δ` | `QChorus.empty_termination` |
+| `SlotTotalityClaim` | new: under `NoEarlyStart` and `PunctualActivity`, one correct halt by `t` ⟹ all halted by `max(t, GST) + 3Δ` | `QChorus.slot_totality` |
+
+The constants proven are those of §3: Claim 2 `+Δ`, halting totality
+`+2Δ`, empty termination `+2Δ` (finalized) and `+3Δ` (halted), and
+`d_tot = 3Δ` for slot totality.
+
+Statement discipline. `FinalizeAfterHaltClaim` keeps its name with the
+stronger reading, as §3.1 names it; the statement of `master` is a
+corollary and is still proven as written by `System.finalize_after_halt`
+and `System.PaperSetting.finalize_after_halt`, whose statements (quoted by
+the guide and pinned on the index page) did not change. `HaltingBoundClaim`
+keeps its statement; the reading with "active" has the new name
+`HaltingTotalityClaim`. No statement was weakened.
+
+New vocabulary in [Schedule.lean](../../QuantumCadence/QChorus/Schedule.lean):
+`DeclinedBy`, `FinalizedEmptyBy`, `NoneParticipatesBefore`, and the two
+caller conditions of §5.2, `NoEarlyStart` ("no start before `D − Δ`") and
+`PunctualActivity` ("every correct validator is active by `max(GST, D)`").
+
+Proofs. [Liveness/Halting.lean](../../QuantumCadence/QChorus/Liveness/Halting.lean):
+`finalize_after_halt_of` now carries an active validator (the echo rule is
+open to it); `halting_totality_of`; `halting_bound_of` from it;
+`slot_totality_of`, which reads "a decline happens at `D` or later" through
+the new reachability fact `declined_after`
+([Liveness/Steps.lean](../../QuantumCadence/QChorus/Liveness/Steps.lean)).
+[Liveness/Empty.lean](../../QuantumCadence/QChorus/Liveness/Empty.lean):
+case B of §4.3. If a correct validator halts by `T + Δ`
+(`T = max(t, GST)`), Claim 2 with "active"; otherwise the decline votes
+are held by `T + Δ`, the path votes, fast for `⊥` everywhere, are sent by
+`T + Δ` (`pathvotes_by_empty`) and held by `T + 2Δ`, and the fast path
+finalizes by `T + 2Δ` (`finalized_by_empty`); the second part of Lemma 5
+gives the halts by `T + 3Δ`. That the meta-block is empty is the model's
+`exclusion_if_unvoted` with `declined_vote_empty` (`finalized_empty`), with
+no timing. The proof uses (N-delivery) only for what a validator that has
+only declined is owed.
+
+## 3. The witnesses
+
+[WitnessDecline.lean](../../QuantumCadence/QChorus/WitnessDecline.lean),
+the closed-form method of [Witness.lean](../../QuantumCadence/QChorus/Witness.lean),
+at `D = 0`, `Δ = 1`, four validators all correct:
+
+* `Empty`: every validator declines at clock 0; the slot ends empty on the
+  fast path and every validator halts (72 steps). `premises_satisfiable`
+  (the premises of `empty_termination`), `run_empty_termination`,
+  `run_ends_empty`, `run_slot_totality`.
+* `DeclinedHalt`: validators 0–2 participate and fast-finalize a non-empty
+  meta-block; validator 3 declines, never participates, receives the three
+  `Finalized` messages and finalizes and halts through the gadget (56
+  steps). `premises_satisfiable` (the premises of `halting_totality` and
+  `slot_totality`, the caller conditions included), `run_declined_halts`,
+  `run_finalize_after_halt` (Claim 2 with "active" for validator 3),
+  `run_halting_totality`, `run_slot_totality`.
+
+## 4. Findings and deviations
+
+* **F-C3-1: `slot_totality` needs (S-clock).** §3.1 lists for it
+  (N-delivery), (L-eager), the configuration and the two caller conditions.
+  The sketch of §4.2 uses "if it only declined, `D ≤ t`", which is the
+  guard `D ≤ now` of `decline` read on the run's clock, so the clock must be
+  the model's `now`: the first field of (S-clock). The claim takes `SClock`.
+  It is a premise of §5 (§5.1, unchanged), and per-slot admissibility of
+  §5.2 includes it, so no new premise; §3.1's list for `slot_totality`
+  needs "(S-clock)" added.
+* `EmptyTerminationClaim`'s antecedent "none participates before
+  `max(t, GST) + 2Δ`" is used only up to `max(t, GST) + Δ` (inclusive): a
+  validator that starts participating after its path vote changes nothing.
+  The theorem could take "none participates by `max(t, GST) + Δ`". The
+  statement keeps §3.1's form.
+* `System.finalize_after_halt` and its `PaperSetting` form keep the
+  participating reading (statements quoted by the guide); X4 may lift them
+  to the reading with "active".
+
+## 5. Build and checks
+
+Full build (`scripts/container.sh build`, the library glob) and the root
+module (`+QuantumCadence`): green, no warning. Markers of the full build:
+✅ 3091, ❌ 0, 💥 0, ⏱ 0, ♻ 186 (all model-level cells and traces replayed;
+no model file changed). The mutation test
+([NoCorroboration.lean](../../QuantumCadence/QChorus/NoCorroboration.lean))
+still finds its trace. `scripts/links.py`, `scripts/paper-cites.sh`: pass.

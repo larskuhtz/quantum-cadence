@@ -195,7 +195,9 @@ theorem finalize_after_halt (hΔ : 0 < Δ) [Fintype node] :
       ∀ h H, Correct h → HaltedBy r h H →
         ∀ i S, Correct i → ParticipatesBy r i S →
           FinalizedBy r i (max (max S H) r.gst + Δ) :=
-  QChorus.finalize_after_halt (fb := fbOf c) (qtheory c) Δ hΔ inferInstance
+  fun r hN hE h H hh hH i S hi hS =>
+    QChorus.finalize_after_halt (fb := fbOf c) (qtheory c) Δ hΔ inferInstance r hN hE h H hh hH
+      i S hi (QChorus.ParticipatesBy.activeBy (fb := fbOf c) hS)
 
 /-- **Termination** (Lemma 4 (`lem:qv:termination`)) — "Quantum Chorus
 satisfies termination: if every correct validator starts participating in

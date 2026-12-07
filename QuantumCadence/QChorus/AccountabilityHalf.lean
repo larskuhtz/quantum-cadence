@@ -190,7 +190,7 @@ theorem accountability_half [Fintype node] (f : Nat) (th : QTheory) (Δ : time) 
       by_contra hc
       exact hnh fun n h hcn hh hhalt => hc ⟨n, h, hh, hcn, hhalt⟩
     have hfin := finalize_after_halt th Δ hpos inferInstance r hN hE h (th.t_dead + Δ) hh
-      ⟨n, hcn, hhalt⟩ i s hi (hpart i hi)
+      ⟨n, hcn, hhalt⟩ i s hi (hpart i hi).activeBy
     rw [max_eq_right (le_trans hsle hDle), max_eq_left hgD, ← h2] at hfin
     exact absurd hfin hnf
   -- every correct validator has sent its path vote by `D + Δ`

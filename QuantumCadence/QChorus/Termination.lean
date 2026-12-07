@@ -84,7 +84,7 @@ theorem termination (th : QTheory) (Δ : time)
   · obtain ⟨nH, h, hhc, hhalt⟩ := hh
     obtain ⟨nS, hpS⟩ := hall i hi
     obtain ⟨m, -, hm⟩ := finalize_after_halt th Δ hpos hfin r hN hE h (r.clk nH) hhc
-      ⟨nH, le_rfl, hhalt⟩ i (r.clk nS) hi ⟨nS, le_rfl, hpS⟩
+      ⟨nH, le_rfl, hhalt⟩ i (r.clk nS) hi ⟨nS, le_rfl, Or.inl hpS⟩
     exact ⟨m, hm⟩
   have hnh : ∀ t, NoHaltBy r t := fun t m j _ hj hhj => hh ⟨m, j, hj, hhj⟩
   -- an index from which every correct validator participates, past GST and the deadlines

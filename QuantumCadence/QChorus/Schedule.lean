@@ -29,8 +29,10 @@ prints the whole list.
   state (`Participating`, `Halted`, `HoldsChunk`, …). Each is one row of the
   model, read off the state.
 * **What a run says** about a validator, by a time: it participates, is
-  active, has halted, has finalized (`ParticipatesBy`, `ActiveBy`,
-  `HaltedBy`, `FinalizedBy`). "By
+  active, has declined, has halted, has finalized, has finalized the empty
+  meta-block (`ParticipatesBy`, `ActiveBy`, `DeclinedBy`, `HaltedBy`,
+  `FinalizedBy`, `FinalizedEmptyBy`); no correct validator participates
+  before a time (`NoneParticipatesBefore`). "By
   time `t`" is "at some step whose clock reads at most `t`"; each of these
   facts stays true once true.
 * **The two label classes** (`IsRule`, `IsReception`), written out as
@@ -40,7 +42,9 @@ prints the whole list.
 ## The premises (Design §7.1)
 
 * **(N-delivery)** `NDelivery`: a message a correct validator sent is, within
-  `Δ` of `max(τ, GST)`, held by every correct recipient that can keep it.
+  `Δ` of `max(τ, GST)`, held by every correct recipient that can keep it;
+  a vote with a positive entry, or a path vote with an entry not fast for
+  `⊥`, only by one that participates (`VoteNotOwed`, `PathVoteNotOwed`).
 * **(L-eager)** `LEager`: the clock does not move past GST while a rule of a
   correct validator is enabled.
 * **(L-instant)** `LInstant`: a chunk or a vote delivered at an instant counts
@@ -65,6 +69,12 @@ about runs, are stated here because the claims need them as hypotheses:
 it is discharged. Lemma 7 also takes `QuantumCadence.QuorumCounts` (the
 quorum predicates are counts), stated in
 [QuorumCounts.lean](../QuorumCounts.lean).
+
+Two caller conditions, antecedents of claims in rely form that the protocol
+running the slot discharges ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§5.2): `NoEarlyStart` (no correct validator participates before the slot's
+starting time `D − Δ`) and `PunctualActivity` (every correct validator is
+active by `max(GST, D)`).
 
 (C-none), (T-punctual) and (L-rotation) are Coda's premises and reach
 Quantum Chorus only through `FbAdmissible`.
@@ -327,6 +337,11 @@ participates or has declined. -/
 def ActiveBy (r : QRun th) (i : node) (S : time) : Prop :=
   ∃ n, r.clk n ≤ S ∧ Active (r.at' n) i
 
+/-- `i` has declined by time `S`: at some step whose clock reads at most `S`,
+it has declined ([FixedSchedule.md](../../docs/FixedSchedule.md) §2.2). -/
+def DeclinedBy (r : QRun th) (i : node) (S : time) : Prop :=
+  ∃ n, r.clk n ≤ S ∧ Declined (r.at' n) i
+
 /-- `i` has halted by time `H`. -/
 def HaltedBy (r : QRun th) (i : node) (H : time) : Prop :=
   ∃ n, r.clk n ≤ H ∧ Halted (r.at' n) i
@@ -334,6 +349,16 @@ def HaltedBy (r : QRun th) (i : node) (H : time) : Prop :=
 /-- `i` has finalized by time `T`. -/
 def FinalizedBy (r : QRun th) (i : node) (T : time) : Prop :=
   ∃ n, r.clk n ≤ T ∧ HasFinalized (r.at' n) i
+
+/-- `i` has finalized the **empty meta-block**, `⊥` at every proposer, by
+time `T`. -/
+def FinalizedEmptyBy (r : QRun th) (i : node) (T : time) : Prop :=
+  ∃ n x, r.clk n ≤ T ∧ FinalizedAs (r.at' n) i x ∧ ∀ p, th.fent x p = th.bot
+
+/-- **No correct validator participates before time `u`**: at no step whose
+clock reads less than `u`. -/
+def NoneParticipatesBefore (r : QRun th) (u : time) : Prop :=
+  ∀ n i, Correct i → r.clk n < u → ¬ Participating (r.at' n) i
 
 /-- **Every correct validator participates** at some point of the run ("every
 correct validator starts participating in the slot", Lemma 4
@@ -351,6 +376,22 @@ def DeliveryStep (Δ : time) [Add time] (r : QRun th) (N : Nat) (held : QState �
     (n : Nat) : Prop :=
   N ≤ n ∧ r.ref N ≤ r.clk n ∧ r.clk n ≤ r.ref N + Δ ∧
     (held (r.at' n) ∨ ¬ Enabled QSys th (r.at' n) recv)
+
+/-- **A vote not owed to a recipient that does not participate**
+([FixedSchedule.md](../../docs/FixedSchedule.md) §5.1): at the state `st`,
+`i` does not participate, and the vote `e` has a positive entry (a root,
+not `⊥`, for some proposer). A validator that has only declined reads, in
+its allowed steps, only the votes of the empty outcome; an implementation
+may drop the others until it participates. -/
+def VoteNotOwed (th : QTheory) (st : QState) (i : node) (e : vvec) : Prop :=
+  ¬ Participating st i ∧ ∃ p, th.vent e p ≠ th.bot
+
+/-- **A path vote not owed to a recipient that does not participate**
+([FixedSchedule.md](../../docs/FixedSchedule.md) §5.1): at the state `st`,
+`i` does not participate, and the path vote `f` has an entry that is not
+fast for `⊥`. -/
+def PathVoteNotOwed (th : QTheory) (st : QState) (i : node) (f : pvec) : Prop :=
+  ¬ Participating st i ∧ ∃ p, ¬ (th.pfast f p = true ∧ th.pval f p = th.bot)
 
 /-- **(N-delivery)** — "After GST, message delays are bounded by the known
 `Δ`: for every time `τ`, a message of a correct validator that remains alive
@@ -371,17 +412,32 @@ it does not participate or time has passed `D`): "A validator keeps no
 message of the slot that arrives before it starts participating" (Section 4.1
 (`sec:qv:description`)), read as "before it participates or declines"
 ([FixedSchedule.md](../../docs/FixedSchedule.md) §2.2). A chunk goes to the one recipient it is addressed
-to; the other three messages are broadcasts. -/
+to; the other three messages are broadcasts.
+
+For votes and path votes the premise is the weaker form of
+[FixedSchedule.md](../../docs/FixedSchedule.md) §5.1: the step may also be
+one at which the recipient does not participate and the message is one a
+validator that has only declined does not read (`VoteNotOwed`,
+`PathVoteNotOwed`). So a validator that has only declined is owed the votes
+with every entry `⊥`, the path votes with every entry fast for `⊥`, and
+every `Finalized` message; a participant is owed everything, counted from
+every time `τ` and so again from the time it starts participating. The
+paper's validator keeps no message that arrives before it participates
+and relies on retransmission; this form holds of an implementation that
+drops the other votes and path votes of a declined slot as well as of one
+that keeps everything. -/
 structure NDelivery [Add time] (Δ : time) (r : QRun th) : Prop where
   /-- A chunk a correct proposer sent to a correct validator. -/
   chunk : ∀ N p i v, Correct (th.pnode p) → Correct i → SentChunk (r.at' N) p i v →
     ∃ n, DeliveryStep Δ r N (fun st => HoldsChunk st i p v) (.recv_chunk i p v) n
   /-- A correct validator's `Vote`. -/
   vote : ∀ N s e i, Correct s → Correct i → SentVote (r.at' N) s e →
-    ∃ n, DeliveryStep Δ r N (fun st => HoldsVote st i s e) (.recv_vote i s e) n
+    ∃ n, DeliveryStep Δ r N (fun st => HoldsVote st i s e ∨ VoteNotOwed th st i e)
+      (.recv_vote i s e) n
   /-- A correct validator's `PathVote`. -/
   pathvote : ∀ N s f i, Correct s → Correct i → SentPathVote (r.at' N) s f →
-    ∃ n, DeliveryStep Δ r N (fun st => HoldsPathVote st i s f) (.recv_pathvote i s f) n
+    ∃ n, DeliveryStep Δ r N (fun st => HoldsPathVote st i s f ∨ PathVoteNotOwed th st i f)
+      (.recv_pathvote i s f) n
   /-- A correct validator's `⟨Finalized, x⟩`. -/
   finalized : ∀ N s x i, Correct s → Correct i → SentFinalized (r.at' N) s x →
     ∃ n, DeliveryStep Δ r N (fun st => HoldsFinalized st i s x) (.recv_finalized i s x) n
@@ -481,6 +537,26 @@ validator starts participating in it by `D − Δ`" (Section 3 (`sec:model`)).
 The starting time `s` is the time with `s + Δ = D`. -/
 def STimely [Add time] (Δ : time) (r : QRun th) : Prop :=
   ∃ s, s + Δ = th.t_dead ∧ r.gst ≤ s ∧ ∀ i, Correct i → ParticipatesBy r i s
+
+/-! ### Caller conditions
+
+Not premises about the environment: antecedents of a claim in rely form,
+which the protocol that runs a slot discharges when it composes Quantum
+Chorus in ([FixedSchedule.md](../../docs/FixedSchedule.md) §5.2). -/
+
+/-- **No start before `D − Δ`** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§5.2) — a correct validator that participates at time `u` has `D ≤ u + Δ`:
+the slot's starting time `D − Δ` is not after `u`. The caller discharges it
+from its rule of opening a slot no earlier than its starting time. -/
+def NoEarlyStart [Add time] (Δ : time) (r : QRun th) : Prop :=
+  ∀ n i, Correct i → Participating (r.at' n) i → th.t_dead ≤ r.clk n + Δ
+
+/-- **Punctual activity** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§5.2, (G-decline)) — every correct validator is active (participates or has
+declined) by `max(GST, D)`. The caller discharges it from declining a slot
+it has not opened when the slot's deadline passes. -/
+def PunctualActivity (r : QRun th) : Prop :=
+  ∀ i, Correct i → ActiveBy r i (max r.gst th.t_dead)
 
 end Runs
 
