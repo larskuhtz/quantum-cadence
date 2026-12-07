@@ -18,7 +18,11 @@ The second is the contract of one slot's consensus instance, which the glue
 `decline`), its outputs (`finalized`, `halted`) and its agreement
 (`SlotConsensusSafety`, at the end of this file). Its implementation is
 Quantum Chorus over any fallback consensus
-([QChorus/Compose.lean](QChorus/Compose.lean)).
+([QChorus/Compose.lean](QChorus/Compose.lean)). Its temporal level
+(`SlotConsensusTemporal`, at the end of this file) has the two timed
+properties the orchestrator's relies consume, slot totality and slot
+halting; Quantum Chorus meets it over a fallback consensus with a latency
+constant ([QChorus/SlotTemporal.lean](QChorus/SlotTemporal.lean)).
 
 This file is apart from [Interfaces.lean](Interfaces.lean), which the model
 of Quantum Chorus imports: an edit here re-checks neither consensus model.

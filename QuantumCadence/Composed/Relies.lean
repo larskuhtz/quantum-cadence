@@ -136,7 +136,8 @@ theorem caller_totality_run (hΔ : 0 < Δ) (hsucc : Coda.ViewsHaveSuccessors vie
   obtain ⟨p, hadm⟩ := slot_admissible hΔ hsucc k cf.schedule cf.rotation hp.slots
     (touched_of_opened hp cf.proposers cf.root hi hop)
   have hb := (scT c hΔ hsucc k cf.schedule).slot_totality (slotRun p) hadm
-    (noEarlyStart (hΔ := hΔ) (hsucc := hsucc) (hsch := cf.schedule) hp p) (punctualActivity (hΔ := hΔ) (hsucc := hsucc) (hsch := cf.schedule) hp cf.proposers cf.root p)
+    (noEarlyStart (hΔ := hΔ) (hsucc := hsucc) (hsch := cf.schedule) hp p)
+    (punctualActivity (hΔ := hΔ) (hsucc := hsucc) (hsch := cf.schedule) hp cf.proposers cf.root p)
     ((slotC c th s).cover r.toLRun m) i hi (by rw [(slotRun_cover p m).1]; exact hh) j hj
   rw [slotRun_byGstBound_iff] at hb
   obtain ⟨m1, hm1, hh1⟩ := hb

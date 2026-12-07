@@ -204,6 +204,19 @@ info: 'Composed.system_log_gapless' depends on axioms: [propext, Classical.choic
 #guard_msgs in
 #print axioms Composed.system_log_gapless
 
+/-- **A log exists**: in every reachable state of the composed system, a
+correct validator's appended meta-blocks form a log (`Glue.IsLog`), so the
+two theorems above are about a list that exists. -/
+theorem system_exists_log (hr : Reachable c th st) {i : node} (hi : QChorus.Correct i) :
+    ∃ L, Glue.IsLog st i L :=
+  Glue.exists_log (orch := orchOf c) (sc := scOf c) hr i hi
+
+/--
+info: 'Composed.system_exists_log' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.system_exists_log
+
 /-! ## Bounded concurrency -/
 
 /-- `i` has halted in slot `s`'s instance of Quantum Chorus. -/
