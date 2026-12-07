@@ -61,12 +61,23 @@ theorem appended_gs (n s : ℕ) (i : Fin 4) (v : Block Unit Unit) :
 /-- The `Fin 4` validator of a position, read back. -/
 theorem nd_val (k : ℕ) : (nd k).val = k % 4 := rfl
 
+/-- The completions do not change at the openings. -/
+theorem rows_frame {n : ℕ} (h : ¬ (93 ≤ n % 102 ∧ n % 102 ≤ 96)) :
+    (gate (n + 1)).local_completed = (gate n).local_completed := by
+  funext j x; show decide _ = decide _; simp only [decide_eq_decide]; have := j.isLt; omega
+
+/-- The openings do not change at the completions. -/
+theorem rows_frame' {n : ℕ} (h : ¬ (4 ≤ n % 102 ∧ n % 102 ≤ 7)) :
+    (gate (n + 1)).local_opened = (gate n).local_opened := by
+  funext j x; show decide _ = decide _; simp only [decide_eq_decide]; have := j.isLt; omega
+
 /-- **The gate steps by its label at every index.** -/
 theorem gate_tr (n : ℕ) :
-    (Gate.relationalTransitionSystem (Fin 4) (ByzNSet 4) ℕ ℕ).tr thO (gate n) (clbl n) (gate (n + 1)) := by
+    (Gate.relationalTransitionSystem (Fin 4) (ByzNSet 4) ℕ ℕ).tr thO (gate n) (clbl n)
+      (gate (n + 1)) := by
   unfold clbl
   split_ifs with h1 h2 h3
-  · refine tr_open_slot (QChorus.Witness.correct _) ?_ ?_ ?_ ?_ ?_ ?_ (by funext j x; show decide _ = decide _; simp only [decide_eq_decide]; have := j.isLt; omega)
+  · refine tr_open_slot (QChorus.Witness.correct _) ?_ ?_ ?_ ?_ ?_ ?_ (rows_frame (by omega))
     · show decide _ = false; simp only [nd_val, decide_eq_false_iff_not]; omega
     · show n / 102 ≤ n / 102; exact le_rfl
     · intro s' hs hne; show decide _ = true; simp only [nd_val, decide_eq_true_eq]
@@ -78,7 +89,7 @@ theorem gate_tr (n : ℕ) :
     · intro j x; show decide _ = true ↔ _ ∨ decide _ = true
       simp only [decide_eq_true_eq, Fin.ext_iff, nd_val]
       have := j.isLt; omega
-  · refine tr_complete_slot (QChorus.Witness.correct _) ?_ ?_ ?_ (by funext j x; show decide _ = decide _; simp only [decide_eq_decide]; have := j.isLt; omega) ?_
+  · refine tr_complete_slot (QChorus.Witness.correct _) ?_ ?_ ?_ (rows_frame' (by omega)) ?_
     · show decide _ = true; simp only [nd_val, decide_eq_true_eq]; omega
     · show decide _ = false; simp only [nd_val, decide_eq_false_iff_not]; omega
     · show (n + 1) / 102 = n / 102; omega
