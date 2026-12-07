@@ -110,10 +110,10 @@ runs that meet its premises. Each premise is a definition of a few lines
 with the paper's sentence in its description
 ({chapter Timed}[chapter 3]). A set of premises that no run can meet would
 make a result empty, so concrete runs are exhibited, which together meet
-every premise of the results about one slot. The antecedents of the two
-accountability results are met by none of them, and no run of the
-composed fixed-schedule system is constructed yet
-({chapter FixedSchedule}[chapter 6]).
+every premise of the results about one slot, and one run of the composed
+fixed-schedule system meets every premise of its claims
+({chapter FixedSchedule}[chapter 6]). The antecedents of the two
+accountability results are met by none of them.
 
 *4. The definitions mean what their names say.* `FinalizedAs`,
 `HoldsVote`, `HaltedBy` and the like. Each is one line that reads a row of

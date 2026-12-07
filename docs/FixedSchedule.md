@@ -1087,6 +1087,9 @@ Open questions for the owner:
 6. **A composed run with a stall** (X3): the regular run shows the premises
    satisfiable; a run in which validators decline exercises the new rules at
    the level of the system and is expensive. Required, or recorded as open?
+   *State:* the regular run is built (`Composed.Witness.premises_satisfiable`);
+   the run with a stall is recorded as open, with what it needs
+   ([dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §5).
 7. **The scope statement.** Answered in [Design.md](Design.md) §0: on this
    branch the formalization corresponds to the paper's one-slot protocol,
    with Algorithm 1 extended by `decline`, and to this document for

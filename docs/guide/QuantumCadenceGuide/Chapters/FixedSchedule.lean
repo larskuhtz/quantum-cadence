@@ -303,9 +303,18 @@ the composed system, a correct validator's decline votes arrive by
   meets every hypothesis of the bound
   ({decl}`Coda.LatencyWitness.bounded_decision_premises_satisfiable`). The
   decision in it comes at once, so the bound is not shown tight.
-* *The composed system*: no run meeting `Composed.Premises` is constructed
-  yet. {decl}`Composed.witness_reachable` shows a configuration and a
-  reachable state, the initial one.
+* *The composed system*: one configuration and one run meet the
+  configuration, the parameter assumption, every premise on the run and
+  (L-instant) on timely slots at once, and the composed claims are applied
+  to it ({decl}`Composed.Witness.premises_satisfiable`). It is a regular
+  run: GST is 0, every slot is opened at its starting time and ends on the
+  fast path, nobody declines, nobody is Byzantine, and Coda receives no
+  input. Its instances take idle steps for ever, which the one-clock
+  reading of an instance asks for.
+* *Coda's bound under Quantum Chorus*: one slot in which every correct
+  validator inputs to Coda meets every premise of bounded halting, with
+  Coda's part admissible for the bound
+  ({decl}`Composed.Witness.Fallback.premises_satisfiable`).
 
 # What to be sceptical about
 
@@ -321,5 +330,6 @@ the composed system, a correct validator's decline votes arrive by
   behind opens and completes them in `K` steps at one instant; the local
   work grows with the backlog, and for a non-empty slot it includes
   retrieving the proposals.
-* *The witnesses are thin*: the composed system has none, and the runs of
-  one slot have no Byzantine validator, no delay, and no fallback path.
+* *The witnesses are thin*: the composed run has no stall, no decline and
+  no fallback path, and the runs of one slot with declining have no
+  Byzantine validator and no delay.

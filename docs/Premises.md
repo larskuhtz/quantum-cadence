@@ -48,17 +48,21 @@ paper's sentence it formalizes.
   (`QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable`); Coda's
   latency constant with a view entered before GST
   (`Coda.LatencyWitness.bounded_decision_premises_satisfiable`); and the
-  gate's claims (`Gate.Witness.premises_satisfiable`). **Not
-  witnessed**: the antecedents of the two accountability lemmas, "some
+  gate's claims (`Gate.Witness.premises_satisfiable`); the composed
+  claims (`Composed.Witness.premises_satisfiable`, a regular run of the
+  composed system: GST 0, every slot opened at its start and ended on the
+  fast path, nobody declines, nobody Byzantine, no input to Coda); and
+  bounded halting with Coda's bound in use
+  (`Composed.Witness.Fallback.premises_satisfiable`, one slot in which every
+  correct validator inputs to Coda). **Not witnessed**: the antecedents of the two accountability lemmas, "some
   correct validator has not finalized by `D + 2Δ`" (Lemma 7
   (`lem:qv:acc-half`)) and "… by `D + 4Δ`" (Lemma 8 (`lem:qv:acc-f`)).
   Every premise of both lemmas is met in a witness; no run exhibited makes
   a correct validator finalize that late. The witnesses of the declining
   runs are at one instant (the clock at `D = GST`) and have no Byzantine
-  validator; in the witness of bounded halting nobody inputs to the
-  fallback consensus, so its part is admissible for the bound for lack of
-  an input, and no run exhibits the term `ℓ_fb`. The gate's witness is the
-  eager run, with no stall.
+  validator; no run exhibits the term `ℓ_fb` in a bound that is reached.
+  The gate's witness is the eager run, and the composed witness has no
+  stall: no run of the composed system has correct validators that decline.
 * *That a premise describes real networks and real validators* is the
   auditor's judgement. The column "Paper" says which sentence of the
   paper's model it formalizes; one premise, (L-instant), formalizes no

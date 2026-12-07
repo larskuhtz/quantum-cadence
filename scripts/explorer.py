@@ -180,8 +180,7 @@ MODELS = [
             "caption": "At the gate and Quantum Chorus over Coda, as",
             "names": {"log_gapless": "system_log_gapless"},
         },
-        # No run of the composed system is a theorem yet.
-        "witnesses": [],
+        "witnesses": ["QuantumCadence/Composed/Witness.lean"],
     },
 ]
 

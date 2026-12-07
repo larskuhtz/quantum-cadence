@@ -12,8 +12,7 @@ of every session.
   `fixed-schedule-x4`) has the protocol on a fixed slot schedule: the gate,
   declining, the glue, range messages, and the composed system with its
   timed claims. Its specification and stage plan is
-  [FixedSchedule.md](FixedSchedule.md); every stage of its §9 is done, the
-  composed witness (X3) as noted under "What is proven".
+  [FixedSchedule.md](FixedSchedule.md); every stage of its §9 is done.
 * **Paper target**: commit `4e799f2` of the paper repository (Design §0).
 * **Design**: written ([Design.md](Design.md)) and reviewed once against
   the paper, action by action and statement by statement
@@ -90,6 +89,17 @@ reports in [dev/](dev/) name the files):
   and its block form, bounded concurrency (at most `B` unhalted instances
   participated in, Coda only in those), the decline window and the
   delivery of decline votes through ranges.
+* **The composed witness**
+  ([Composed/Witness.lean](../QuantumCadence/Composed/Witness.lean);
+  [dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md)): one
+  configuration and one run of the composed system meeting every premise of
+  the composed claims at once, with the claims applied to it. It is a
+  regular run: GST is 0, every slot is opened at its starting time and ends
+  on the fast path, nobody declines, nobody is Byzantine, and Coda never
+  receives an input in it. A second witness
+  ([Composed/Witness/Fallback.lean](../QuantumCadence/Composed/Witness/Fallback.lean))
+  meets the premises of bounded halting on a single slot in which every
+  correct validator inputs to Coda, so Coda's bound is used.
 
 **One slot** (the paper's protocol, as on `master`):
 
@@ -265,17 +275,20 @@ Open on the fixed schedule (the independent reading after C4,
 [dev/ReadingAfterC4.md](dev/ReadingAfterC4.md), found no break and the gaps
 below; the stage reports add the rest):
 
-* **The composed witness** (stage X3): one configuration and one run of the
-  composed system meeting every premise of the composed claims at once.
-  `Composed.witness_reachable` is only an initial state, at a configuration
-  that does not meet `Composed.ProposersAgree`.
-* **The per-slot witnesses run at one instant** (reading G1): clock 0 is
-  `D` and GST, no validator is Byzantine, and nobody inputs to Coda, so the
-  fallback part is admissible for the bound for lack of an input. Not
-  witnessed: the mixed case of FixedSchedule.md §4.3 (a slot that goes to
-  Coda while some correct validators have only declined), a fallback path
-  in which Coda's bound is used, and the run that needs the third `Δ` of
-  slot totality (a halt before `D`).
+* **A composed run with a stall** (FixedSchedule.md §10, question 6): a
+  run before GST in which correct validators fall behind and decline, and
+  the gate catches up at GST. The composed witness is a regular run;
+  [dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §5 lists
+  what the stall run needs (a second trajectory for a declined slot, a
+  layout for the stalled plateaus, delivery measured from GST).
+* **What the witnesses do not exercise** (reading G1, in part): the per-slot
+  witnesses with declining run at one instant (clock 0 is `D` and GST,
+  nobody Byzantine). Not witnessed: the mixed case of FixedSchedule.md §4.3
+  (a slot that goes to Coda while some correct validators have only
+  declined), a run with a view of Coda entered before GST under Quantum
+  Chorus, and the run that needs the third `Δ` of slot totality (a halt
+  before `D`). A fallback path in which Coda's bound is used is witnessed
+  (`Composed.Witness.Fallback`).
 * **The gate's witness is the eager run** (reading G6): no laggard, no
   stall.
 * **Two wording points of the reading** stay as they are: the batching
@@ -636,3 +649,7 @@ repository exists.
   F-C3-1, F-C4-1, F-X2-1; the gate's punctual opening derived (O2). An
   independent reading after C4 found no break; X2 closed four of its gaps
   ([dev/ReadingAfterC4.md](dev/ReadingAfterC4.md)).
+* 2026-12-07, later — the composed witness (X3) merged into X4 and folded
+  into the index page, Status, Premises, Design and the guide: the
+  composed premises are jointly satisfiable in a regular run; the run with
+  a stall stays open.

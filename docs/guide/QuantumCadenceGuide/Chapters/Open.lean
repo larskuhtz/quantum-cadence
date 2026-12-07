@@ -130,15 +130,21 @@ which Coda runs inside Quantum Chorus and decides.
   exercised, but after the decision.
 * The two mutation tests stop before the violation of the safety property
   itself ({chapter Models}[chapter 4]).
-* *The composed fixed-schedule system*: no run that meets
-  `Composed.Premises` is constructed, so the composed claims are not yet
-  shown to apply to any run.
+* *The composed fixed-schedule system*: the run that meets its premises
+  ({decl}`Composed.Witness.premises_satisfiable`) is regular: GST is 0,
+  every slot is opened at its starting time and ends on the fast path, and
+  nobody is Byzantine. Not exercised in it: a decline (the handler
+  `on_deadline` never fires), anything before GST, an input to Coda, a
+  delivery other than to a recipient that has halted. A run with a stall
+  before GST, in which correct validators decline and the gate catches up,
+  is not built.
 * *One slot with declining*: the three runs are at one instant
   (`D = GST = 0`), with no Byzantine validator, and in each a delivery
   premise is met because the recipient has halted. The case in which some
   correct validators have declined and one participates and takes the
-  fallback path, and a run in which the latency constant of Coda enters a
-  bound, are not witnessed; nor is a run in which a validator halts before
+  fallback path is not witnessed (a fallback path with Coda's bound in use
+  is, on one slot without declining:
+  {decl}`Composed.Witness.Fallback.premises_satisfiable`); nor is a run in which a validator halts before
   the deadline and the others are not yet active (the reason
   `slot_totality` has `3Δ`, not `2Δ`).
 * *The gate*: the one run is eager, with no validator behind and no stall.

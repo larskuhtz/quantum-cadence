@@ -71,8 +71,8 @@ fallback action needs `local_participating`; the contract discipline
 
 | | Status |
 |---|---|
-| G1 | **open.** The per-slot witnesses stay at one instant; a run of Quantum Chorus with a fallback path, a Coda part that is admissible for the bound and a correct input, and the third-`Δ` run, are not witnessed. |
-| G2 | **closed** by X2: `Composed.Configured` has `OnSchedule` (`D_s = start(s) + Δ` and (S-config) per slot), `ProposersAgree` and `RootAvailable` (finding F-X2-1), and the composed run has one clock (`Composed.TSysRun`); [ComposedReport.md](ComposedReport.md) §2, §5. `Composed.witness_reachable` stays the initial state at `Composed.witnessConfig`, which does not meet `ProposersAgree`; the witness of the composed premises is stage X3's. |
+| G1 | **closed in part** by X3: `Composed.Witness.Fallback` is a run of Quantum Chorus with a fallback path whose Coda part is admissible for the bound with a correct input, and `QChorus.bounded_halting` is applied to it ([ComposedWitnessReport.md](ComposedWitnessReport.md) §5). Open: the mixed case, a view of Coda entered before GST under Quantum Chorus, the third-`Δ` run; the declining witnesses stay at one instant. |
+| G2 | **closed** by X2: `Composed.Configured` has `OnSchedule` (`D_s = start(s) + Δ` and (S-config) per slot), `ProposersAgree` and `RootAvailable` (finding F-X2-1), and the composed run has one clock (`Composed.TSysRun`); [ComposedReport.md](ComposedReport.md) §2, §5. `Composed.witness_reachable` stays the initial state at `Composed.witnessConfig`; superseded by X3's `Composed.Witness.premises_satisfiable`, a run at a configuration that meets `Composed.Configured`. |
 | G3 | **closed** by X2: `Glue.exists_log`, `Composed.system_exists_log`. |
 | G4 | **closed** by X2: `Composed.LInstantTimely` asks (L-instant) of timely slots only. |
 | G5 | **closed** by X2: the composed premises name (T-bounded) (`Composed.CodaBounded`) and (L-rotation) at `k` (`Composed.Configured.rotation`). |

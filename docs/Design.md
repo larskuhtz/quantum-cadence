@@ -1249,6 +1249,17 @@ them) are over `Composed.Premises` and `Composed.Configured` (§7.1), with
   (L-instant) on timely slots, such a slot has every correct proposer's
   root in every correct log by `T_s + Λ`, and is a block there.
 
+The premises of the composed claims hold together in one run
+(`Composed.Witness.premises_satisfiable`,
+[Composed/Witness.lean](../QuantumCadence/Composed/Witness.lean)): a
+regular run at `Δ = τ = 1`, `k = 2`, `B = 33`, in which GST is 0, every slot
+is opened at its starting time and ends on the fast path, and nobody
+declines. Its instances are stepped forever, through a dovetail, because
+the composed run reads an instance at its own steps and asks for
+infinitely many of them
+([dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §3). A
+composed run with a stall and declines is not built.
+
 Blocks ([Blocks.lean](../QuantumCadence/Blocks.lean)): a block is a log
 entry with an entry other than `⊥`; two correct validators' block lists
 agree position by position (`Composed.system_positional_block_safety`), and

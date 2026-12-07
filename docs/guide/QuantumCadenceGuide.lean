@@ -172,9 +172,9 @@ that the second sentence of {cite}`lem:coda:message_complexity` derives
 from the proven count. Of
 {cite}`lem:qv:complexity`, only that each message is sent at most once.
 The paper's outline of the Conductor is not formalized; the fixed schedule
-takes its place. No run of the composed fixed-schedule system that meets
-all its premises is constructed yet. {chapter Open}[Chapter 8] has the full
-list.
+takes its place. The run that shows the composed premises can hold
+together is a regular one: nobody falls behind or declines, and Coda
+receives no input. {chapter Open}[Chapter 8] has the full list.
 
 Every theorem is checked by Lean's kernel from Lean's three standard
 axioms, and {src}`QuantumCadence.lean` pins the axioms of each.
