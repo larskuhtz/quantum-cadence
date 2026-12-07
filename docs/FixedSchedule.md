@@ -1,7 +1,10 @@
 # Quantum Cadence on a fixed schedule — the protocol change and the formalization plan
 
-**Status: a specification and a plan; nothing in it is implemented or
-proven.** §9 lists the stages. The branch `fixed-schedule` carries a change
+**Status: implemented and proven on the branch `fixed-schedule`.** Every
+claim of §3 is a theorem, with its premises named; the index page
+([QuantumCadence.lean](../QuantumCadence.lean)) lists each with its
+statement and its axiom pin, and [Status.md](Status.md) has what is open.
+§9 lists the stages that built it. The branch `fixed-schedule` carries a change
 to the protocol of the paper: the schedule of slot deadlines is fixed from
 genesis, the orchestration that Section 6 (`sec:conductor`) outlines (windows,
 a signature-free ACS, a cumulative `FinalizedUpTo` message) is replaced by a
@@ -9,12 +12,11 @@ gate with one parameter, and a slot whose deadline passes before a validator
 has opened it is *declined*. `master` keeps the paper's protocol, which is
 one slot of Quantum Chorus over Coda ([Design.md](Design.md) §0).
 
-This document is the authority on the rules of the change and on the claims,
-for every stage of §9, and the Lean models state each rule in its exact
-form. Until stage X4 folds it into [Design.md](Design.md), it is the design
-for everything it changes; outside the change, Design.md holds. Where a
-stage finds a rule here wrong or a claim unprovable as stated, the stage
-stops and reports; the statement is changed here first.
+This document is the authority on the rules of the change, on the claims
+and on the arguments for them, and the Lean models state each rule in its
+exact form. [Design.md](Design.md) records how the models state them (its
+§0, §2–§5, §7 and §8 on the fixed schedule). A rule or a claim is changed
+here first, then in Design.md and in the code.
 
 The change is "proposal A" for the original Cadence, which has a
 formalization of its own in the Cadence verification project. This document
@@ -488,8 +490,9 @@ at `d = d_tot = 3Δ`):
   the parameter assumption;
 * `Composed.recovery` — under `Δ + Λ ≤ B·τ`, every slot with
   `start(s) ≥ GST + Λ` is timely in the sense of Section 3 (`sec:model`);
-* `Composed.censorship` — under `Δ + Λ ≤ B·τ`, (L-instant) and that a
-  correct proposer of `s` proposes when it opens `s`: for every slot with
+* `Composed.censorship` — under `Δ + Λ ≤ B·τ` and (L-instant) on timely
+  slots (a correct proposer proposes when it opens `s`: a theorem, §5.2):
+  for every slot with
   `start(s) ≥ GST + Λ` and every correct proposer `p` of it, every correct
   log has `p`'s root at `p` in the entry of `s` by `T_s + Λ`;
 * blocks — `system_positional_block_safety`, `block_number_agree`, and
@@ -766,7 +769,7 @@ declined, the premise asks those steps of it too.
 | Synchronized participation at tolerance `d` | Once a correct validator participates in the slot at `u`, every correct validator participates by `max(u, GST) + d`. | Caller condition of `slot_halting`. Discharged in the composition from the gate's Totality at `d = d_tot`. |
 | No start before `D − Δ` | A correct validator that participates at time `u` has `D ≤ u + Δ`. | Caller condition of `slot_totality`. Discharged from the gate's first condition and `D_s = start(s) + Δ`. |
 | Per-slot admissibility | For every slot a correct validator is active in: the run of its instance meets (N-delivery), (L-eager), (S-clock), (S-config), and its fallback part is admissible for the bound of §6. | Premise on runs of the composed system: the premises of Design §7.1, for each instance. "Active in", not "participates in": a declined instance takes steps. |
-| Proposing at the opening | A correct proposer of `s` calls `propose` when it opens `s`. | Part of the glue's rule `on_open`; needed by `Composed.censorship` only. |
+| Proposing at the opening | A correct proposer of `s` calls `propose` when it opens `s`. | Part of the glue's rule `on_open`, and a theorem, not a premise: (G-eager) forces the glue's `on_propose`, which is enabled once the configuration has a root that passes the check (`RootAvailable`, a condition on the configuration like `VectorsExist`). Liveness needs it too: a correct proposer participates only through `propose`, and one that has opened a slot cannot decline it (finding F-X2-1, [dev/ComposedReport.md](dev/ComposedReport.md) §4). |
 | (T-bounded) | A view timer of a correct validator that entered its view before GST has expired by `GST + 5Δ`. | Premise on runs of Coda, for the latency constant only. **A finding** (§6). |
 | (L-rotation) at a fixed `k` | Every `k` consecutive views contain one with a correct leader, for the `k` that `ℓ_fb` is stated with. | (L-rotation) of Design §7.1 with its window named; round-robin among `n` validators of which at most `f` are Byzantine gives `k = f+1` (Design §7.1 names the looser `k = n`). |
 
@@ -1045,7 +1048,8 @@ instantiation of one Quantum Chorus configuration per slot over one clock.
 
 ## 10. Choices taken as defaults, and open questions
 
-Each default can be changed before the stage that fixes it.
+Every stage has run: each default below is fixed in the models as stated,
+and changing one now means changing the model and its proofs.
 
 | | Choice | Fixed at |
 |---|---|---|
@@ -1083,9 +1087,11 @@ Open questions for the owner:
 6. **A composed run with a stall** (X3): the regular run shows the premises
    satisfiable; a run in which validators decline exercises the new rules at
    the level of the system and is expensive. Required, or recorded as open?
-7. **The scope statement.** Design §0 puts Section 6 (`sec:conductor`) out of
-   scope. On this branch the orchestrator is in scope and is not the paper's
-   outline. X4 needs the wording of what the branch corresponds to.
+7. **The scope statement.** Answered in [Design.md](Design.md) §0: on this
+   branch the formalization corresponds to the paper's one-slot protocol,
+   with Algorithm 1 extended by `decline`, and to this document for
+   everything above one slot; the gate replaces Section 6
+   (`sec:conductor`)'s outline and is not it. For the owner to confirm.
 8. **Negative votes as evidence** (§2.2): outside timely slots a correct
    validator's `⊥` vote no longer says that its chunk was late. Lemma 7
    (`lem:qv:acc-half`) is stated for timely slots; is any use of negative
