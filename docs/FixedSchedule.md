@@ -428,6 +428,16 @@ configuration):
   validator participates at `u`, every correct validator participates by
   `max(u, GST) + d`): if every correct validator is active by `t`, every
   correct validator has halted by `max(t, GST, D) + 2Δ + d + ℓ_Q`.
+* Both bounded claims take `0 ≤ ℓ_fb`, and `slot_halting` also `0 ≤ d`:
+  sign conditions on constants, like `0 < Δ`, not premises about runs. The
+  claims are generic in the time domain, which may have negative elements
+  (`ℤ`), and without them they are false: a fallback consensus whose
+  bounded-admissible runs are none meets `BoundedDecision` at every `ℓ`, a
+  run that ends on the fast path halts no earlier than `D`, and for
+  `ℓ < −4Δ` the bound lies before `D`; a very negative `d` puts the bound of
+  slot halting before GST. Both hold where the claims are used: Coda's
+  `ℓ_fb = (9k + 5)Δ`, and `d = d_tot = 3Δ` (stage C4,
+  [dev/DeclineReport.md](dev/DeclineReport.md), finding F-C4-1).
 * `slot_totality`, the form the gate's rely needs — in addition (S-clock),
   and under the caller conditions *no start before `D − Δ`* and *punctual
   activity* (every correct validator is active by `max(GST, D)`): if a
