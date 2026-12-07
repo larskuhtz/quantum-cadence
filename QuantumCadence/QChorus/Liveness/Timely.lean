@@ -27,8 +27,9 @@ validator sends nothing more. The proofs that use it settle the other case
 by Claim 2 (`clm:qv:halting`).
 
 Besides these, the transition-level facts they rest on: only `vote s e`
-and `decline s e` make `s` send the vote `e` (`sentVote_new`), only a fallback-entry step
-forms a fallback entry (`entryFb_new`), and their run-level forms
+and `decline s e` make `s` send the vote `e` (`sentVote_new`), only a
+fallback-entry step forms a fallback entry (`entryFb_new`), and their
+run-level forms
 (`vote_step_of_sent`, `entryFb_step`); the index at which (S-clock) stops the
 clock at a deadline (`SClock.exists_clk_eq`).
 
