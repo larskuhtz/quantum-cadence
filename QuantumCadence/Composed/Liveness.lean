@@ -1,9 +1,15 @@
 import QuantumCadence.Composed.Relies
 
-/-! # Composed.Liveness — Liveness and Recovery of the composed system
+/-! # Composed.Liveness — Totality, Liveness and Recovery of the composed system
 
-[FixedSchedule.md](../../docs/FixedSchedule.md) §3, §4.4.
+[FixedSchedule.md](../../docs/FixedSchedule.md) §3, §4.3, §4.4.
 
+* **`Composed.totality`** (`TotalityClaim`): the openings of every slot by
+  correct validators are within `d_tot = 3Δ` of one another after GST, and
+  every correct validator opens every slot by `T_s + Λ`. The gate's
+  Totality and Completion (`Gate.totality`, `Gate.completion`) with their
+  relies discharged ([Relies.lean](Relies.lean)), read back on the
+  composed run.
 * **`Composed.liveness`** (`LivenessClaim`): every slot `s` has its
   meta-block in every correct log, and every correct validator has halted
   in it, by `T_s + Λ`. The gate's Completion (`Gate.completion`), with its
@@ -87,6 +93,24 @@ theorem completed_by (hΔ : 0 < Δ) (hsucc : Coda.ViewsHaveSuccessors view)
   rw [← hg, cf.schedule.dead]
   exact hn
 
+/-- **Totality of the composed system** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§3): the openings of every slot by correct validators are within
+`d_tot = 3Δ` of one another after GST, and every correct validator opens
+every slot `s` by `T_s + Λ`. The gate's Totality and Completion, with their
+relies discharged. -/
+theorem totality (B : ℕ) (Δ start₀ τ : time) (k : ℕ)
+    (c : Config node nodeset ℕ proposer root time view) (hsucc : Coda.ViewsHaveSuccessors view) :
+    TotalityClaim B Δ start₀ τ k c := by
+  intro hΔ th cf r hp s
+  haveI := noMaxOrder_of_pos hΔ
+  obtain ⟨p, rg, he, hs, htot, -⟩ := gate_run hΔ hsucc cf hp
+  have h := Gate.totality B (3 • Δ) c.gate cf.width cf.width_pos (nsmul_nonneg hΔ.le _)
+    rg hs htot s
+  rw [he] at h
+  refine ⟨openSync_of_part p h, fun i hi => ?_⟩
+  obtain ⟨n, hn, hop, -⟩ := completed_by hΔ hsucc cf hp s hi
+  exact ⟨n, hn, hop⟩
+
 /-- The meta-blocks of every slot up to `s` are in a correct validator's
 log by `T_s + Λ`. -/
 theorem appended_upto (hΔ : 0 < Δ) (hsucc : Coda.ViewsHaveSuccessors view)
@@ -157,6 +181,12 @@ theorem recovery (B : ℕ) (Δ start₀ τ : time) (k : ℕ)
 end Composed
 
 /-! ## The pinned trust base -/
+
+/--
+info: 'Composed.totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.totality
 
 /--
 info: 'Composed.liveness' depends on axioms: [propext, Classical.choice, Quot.sound]

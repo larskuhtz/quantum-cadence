@@ -39,6 +39,9 @@ attribute [local instance] System.witnessQuorums System.witnessCounting natViewO
   System.FallbackWitness.fbW System.FallbackWitness.honestW
 attribute [local instance high] Pi.instInhabited
 
+-- The quorum system in scope is `System.witnessQuorums`, and nothing else.
+example : (inferInstance : ByzNodeSet (Fin 4) (ByzNSet 4)) = System.witnessQuorums := rfl
+
 /-- **Coda decides within `(9k + 5)Δ`** at this configuration, read as the
 hypothesis `BoundedDecision` of the bounded claims (`Δ = 1`):
 `Coda.bounded_decision_timed`. -/

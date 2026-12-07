@@ -35,6 +35,9 @@ Each field and what discharges it.
   generated lemmas.
 * **`proposed i v`** — `i` is a proposer `p` of the slot and has sent a
   chunk under the root `v` (`msg_chunk p r v`), which only `propose` writes.
+  At every reachable state such a chunk was sent by a participant
+  (`chunk_participating`), which the glue's enabledness of `on_propose`
+  uses.
 * **`deadline_passed`** — the model's clock has reached the deadline `D`
   (`t_dead ≤ now`), the guard of `decline`.
 * **the effects and frames of the inputs** — the bodies of `participate`,
@@ -258,6 +261,42 @@ theorem proposed_of_chunk_eq (h : st'.msg_chunk = st.msg_chunk) (i : node) (v : 
   unfold Proposed; rw [h]
 
 end StepFacts
+
+/-- **A chunk of proposer `p` is sent only once `p`'s validator
+participates**: only `propose` sends one, and it starts participation. -/
+theorem chunk_participating {th : QChorus.Theory node nodeset proposer val vvec pvec fmb entry mb time fbstate}
+    {st : QChorus.State (QChorus.FieldAbstractType node nodeset proposer val vvec pvec fmb entry mb time fbstate)}
+    (hr : (QSys).reachable th st) :
+    ∀ p R w, st.msg_chunk p R w = true → st.local_participating (th.pnode p) = true := by
+  induction hr with
+  | init st _ hi =>
+    intro p R w h
+    simp [QChorus.msg_chunk.init hi p R w] at h
+  | step st st' _ hn ih =>
+    obtain ⟨l, htr⟩ := hn
+    intro p R w h
+    by_cases hin : QChorus.Label.isInput l
+    · cases l with
+      | participate i =>
+        rw [QChorus.participate.frame_msg_chunk htr] at h
+        exact QChorus.local_participating.mono htr _ (ih p R w h)
+      | decline i e =>
+        rw [QChorus.decline.frame_msg_chunk htr] at h
+        exact QChorus.local_participating.mono htr _ (ih p R w h)
+      | propose i q v =>
+        by_cases hq : p = q ∧ w = v
+        · obtain ⟨rfl, -⟩ := hq
+          rw [(QChorus.propose_chunk_tr htr).1]
+          exact QChorus.propose_participates_tr htr
+        · have hne : p ≠ q ∨ w ≠ v := by
+            by_cases hpq : p = q
+            · exact Or.inr fun hw => hq ⟨hpq, hw⟩
+            · exact Or.inl hpq
+          rw [QChorus.propose_chunk_frame_tr htr p R w hne] at h
+          exact QChorus.local_participating.mono htr _ (ih p R w h)
+      | _ => exact absurd hin id
+    · rw [QChorus.msg_chunk_internal hin htr] at h
+      exact QChorus.local_participating.mono htr _ (ih p R w h)
 
 /-- **`QChorus ⊨ SlotConsensusSafety`.** For every assignment `th` of a
 configuration of Quantum Chorus to each slot (its proposers and its

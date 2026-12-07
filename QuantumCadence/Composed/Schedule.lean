@@ -37,8 +37,14 @@ that run.
   clock at the instance's deadlines until the instance has taken a step
   there. Between its steps an instance's clock may lag: one step of the run
   moves at most one instance, so no premise could ask every instance's
-  `now` to follow the run's clock at every index. An instance is stepped
-  infinitely often (a `tick` to its own time is always enabled).
+  `now` to follow the run's clock at every index.
+* **Every started instance is stepped infinitely often** (`SlotScheduled`).
+  This is assumed, not derived: it is part of per-slot admissibility,
+  since an instance's part is read at its own steps and a run of the part
+  is infinite. A `tick` of an instance to the run's clock is always
+  enabled, so a scheduler meets it by interleaving idle ticks of every
+  started instance; and every conclusion is read at indices of the
+  composed run, so the instances' own step counts appear in none.
 
 [dev/ComposedReport.md](../../docs/dev/ComposedReport.md) records the
 choice.
@@ -46,8 +52,10 @@ choice.
 ## What is assumed of the configuration (`Configured`)
 
 `n = 3f + 1` is carried by the quorum system; besides it: the gate `B ≥ 1`
-slots wide; starting times `τ ≥ 0` apart from slot 1's; the run begins no
-later than `start(1)`; **each slot on the schedule** (`OnSchedule`: its `D`
+slots wide; starting times `τ` apart from slot 1's, `0 ≤ τ` (at `τ = 0` no
+run meets the premises, so the timed claims are vacuous there; the doc
+comment of `Configured` says why); the run begins no later than
+`start(1)`; **each slot on the schedule** (`OnSchedule`: its `D`
 is `start(s) + Δ`, and its `D + Δ`, `D + 2Δ` are (S-config)); **the glue's
 proposers are the instances'** (`ProposersAgree`); **a root passes the
 check** (`RootAvailable`), so that a correct proposer has something to
@@ -63,8 +71,9 @@ which every slot shares.
 * **The gate's part** `OrchAdmissible`: admissible for the gate
   (`Gate.Admissible`: (O-eager) and the gate's (S-clock)).
 * **Every started slot's instance** `SlotAdmissible`: once a correct
-  validator is active in slot `x`, the instance's part is admissible for
-  the slot consensus's timing model (`QChorus.SlotAdmissible`: (N-delivery),
+  validator is active in slot `x`, the instance is stepped infinitely often
+  (`SlotScheduled`, above), and its part is admissible for the slot
+  consensus's timing model (`QChorus.SlotAdmissible`: (N-delivery),
   (L-eager), (S-clock)), with Coda's part admissible and (T-bounded)
   (`CodaBounded`).
 
@@ -77,6 +86,9 @@ punctual activity, synchronized participation) and of the gate ((R-tot),
 
 ## The claims
 
+* `TotalityClaim` — the openings of every slot by correct validators are
+  within `d_tot = 3Δ` of one another after GST, and every correct validator
+  opens every slot `s`, by `T_s + Λ`: no slot is skipped;
 * `LivenessClaim` — every slot is in every correct log, and halted in, by
   `T_s + Λ`;
 * `RecoveryClaim` — under `Δ + Λ ≤ B·τ`, every slot starting at or after
@@ -399,11 +411,15 @@ def RootAvailable (c : Config node nodeset ℕ proposer root time view) : Prop :
 
 /-- **The configuration of the composed claims**
 ([FixedSchedule.md](../../docs/FixedSchedule.md) §5.2): a gate `B ≥ 1`
-slots wide, starting times `τ ≥ 0` apart from slot 1's (`start₀`), a run
+slots wide, starting times `τ` apart from slot 1's (`start₀`), `0 ≤ τ`, a run
 that begins no later than slot 1's start, every slot on the schedule, the
 glue's proposers the instances', a root that passes the check, and
 (L-rotation) at the window `k` of Coda's leader schedule (shared by every
-slot). -/
+slot). `τ = 0` is admitted, but no run then meets `Premises`: (G-decline)
+would have a correct validator open or decline every slot by one time, and
+since the clock is unbounded only finitely many steps come before it. The
+timed claims are vacuous at `τ = 0`; Recovery and Censorship resistance
+also by their parameter assumption, as `Δ + Λ ≤ B·0` fails for `0 < Δ`. -/
 structure Configured (B : ℕ) (Δ start₀ τ : time) (k : ℕ)
     (c : Config node nodeset ℕ proposer root time view)
     (th : GTheory node nodeset ℕ proposer root time view) : Prop where
@@ -490,15 +506,30 @@ def CodaBounded (Δ : time)
     (∀ n, tr.at' n = r.at' n) ∧ (∀ n, tr.clk n = r.clk n) ∧ tr.gst = r.gst ∧
       Coda.Admissible Δ r ∧ Coda.TimerBounded Δ r
 
+/-- **Every started instance is stepped infinitely often**
+([FixedSchedule.md](../../docs/FixedSchedule.md) §5.2, per-slot
+admissibility) — once a correct validator is active in slot `x`, for every
+index of the run some later step of the run is a step of `x`'s instance
+(its internal step, or one of the three inputs the glue gives it). A
+condition on the run's scheduler, not on the protocol: a `tick` of the
+instance to the run's clock is always enabled, so a run meets it by
+interleaving idle ticks, which change no row but the instance's clock.
+It is part of `SlotAdmissible` (`Composed.SlotAdmissible.scheduled`),
+which reads an instance's part at its own steps, and a run of the part is
+infinite. -/
+def SlotScheduled (r : TSysRun c th) : Prop :=
+  ∀ x, Touched r x → (slotC c th x).Scheduled r.toLRun
+
 /-- **Every started slot's instance meets its timing model**
 ([FixedSchedule.md](../../docs/FixedSchedule.md) §5.2, per-slot
 admissibility) — once a correct validator is active in slot `x`, the
-instance's part of the run (`slotRun`, at the instance's own steps, which
-are infinitely many) is admissible for the slot consensus
-(`QChorus.SlotAdmissible`: a labelling by Quantum Chorus's actions under
-which (N-delivery), (L-eager) and (S-clock) hold), with Coda's part
-`CodaBounded`. "Active", not "participates": a declined instance takes
-steps. -/
+instance's part of the run (`slotRun`, at the instance's own steps) is
+admissible for the slot consensus (`QChorus.SlotAdmissible`: a labelling by
+Quantum Chorus's actions under which (N-delivery), (L-eager) and (S-clock)
+hold), with Coda's part `CodaBounded`. The part is a `Projection`, which
+includes that the instance is stepped infinitely often: `SlotScheduled` is
+part of this premise. "Active", not "participates": a declined instance
+takes steps. -/
 def SlotAdmissible (Δ : time) (r : TSysRun c th) : Prop :=
   ∀ x, Touched r x →
     ∃ p : (slotC c th x).Projection r.toLRun,
@@ -522,7 +553,9 @@ starting time is at or after GST and every correct validator participates
 by it; Section 3 (`sec:model`)), its instance's part of the run has a
 labelling by Quantum Chorus's actions that meets (L-instant)
 (`QChorus.LInstant`). Asked of timely slots only: there it is the premise
-Lemma 3 (`lem:qv:censorship`) takes. Used only by censorship resistance. -/
+Lemma 3 (`lem:qv:censorship`) takes. Used only by censorship resistance.
+The labelling is a `Projection`, and so includes that the instance is
+stepped infinitely often, as `SlotAdmissible` already asks of it. -/
 def LInstantTimely (Δ : time) (r : TSysRun c th) : Prop :=
   ∀ s, r.gst ≤ c.gate.start_time s →
     (∀ i, QChorus.Correct i → ∃ n, r.clk n ≤ c.gate.start_time s ∧
@@ -536,7 +569,7 @@ end Premises
 
 /-! ## The composed claims, stated
 
-Four `Prop`-valued definitions, asserted nowhere. `T_s = max(GST, D_s)`. -/
+Five `Prop`-valued definitions, asserted nowhere. `T_s = max(GST, D_s)`. -/
 
 section Claims
 
@@ -544,6 +577,25 @@ variable {node nodeset proposer root time view : Type}
   [Inhabited node] [Inhabited nodeset] [Inhabited proposer] [Inhabited time] [Inhabited view]
   [nset : ByzNodeSet node nodeset] [cnt : ByzNodeSetCounting node nodeset nset]
   [LinearOrder time] [AddCommMonoid time] [vord : TotalOrderWithMinimum view]
+
+/-- **Totality, the claim** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§3; Section 6 (`sec:conductor`) expects that correct validators "open each
+slot within a constant time of one another after GST") — with `0 < Δ`, in
+every composed run of a configured system that meets the premises, for
+every slot `s`: once a correct validator has opened `s` at index `n`, every
+correct validator opens `s` by `max(clk n, GST) + d_tot` with
+`d_tot = 3Δ`; and every correct validator opens `s` by `T_s + Λ`, so no
+slot is skipped. The gate's Totality and Completion with their relies
+discharged. No parameter assumption. -/
+def TotalityClaim (B : ℕ) (Δ start₀ τ : time) (k : ℕ)
+    (c : Config node nodeset ℕ proposer root time view) : Prop :=
+  0 < Δ → ∀ th, Configured B Δ start₀ τ k c th →
+  ∀ r : TSysRun c th, Premises Δ r →
+    ∀ s, (∀ n i, QChorus.Correct i → Gate.Opened (r.at' n).os i s →
+        ∀ j, QChorus.Correct j →
+          ∃ m, r.clk m ≤ max (r.clk n) r.gst + 3 • Δ ∧ Gate.Opened (r.at' m).os j s) ∧
+      ∀ i, QChorus.Correct i →
+        ∃ n, r.clk n ≤ max r.gst (c.t_dead s) + Lam Δ k ∧ Gate.Opened (r.at' n).os i s
 
 /-- **Liveness, the claim** ([FixedSchedule.md](../../docs/FixedSchedule.md)
 §3) — with `0 < Δ`, in every composed run of a configured system that meets
