@@ -74,7 +74,7 @@ model is in neither until someone puts it there.
 * `BoundedDecisionClaim` — the decision with a constant: if every correct
   validator starts by `t ≥ GST` and none stops by `t + ℓ`, every correct
   validator decides by `t + ℓ`. The constant `ℓ` is a parameter; the
-  theorem `Coda.bounded_decision` fixes it.
+  theorem `Coda.bounded_decision` ([Latency.lean](Latency.lean)) fixes it.
 * `UnanimousFastClaim` — the contract's field `unanimous_fast`
   ([Interfaces.lean](../Interfaces.lean)) over Coda's runs.
 * `EagerFiresOnceClaim` — every rule action disables itself, which is what
