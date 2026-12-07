@@ -32,7 +32,9 @@ correct validator and no correct validator ever enters a view above `V`
    accepted `VOTE2`s are the same at every correct validator: its lock if
    one of them has a lock (no two correct validators lock different
    meta-blocks in a view, `lock_agree`), otherwise the guard entry shared by
-   `f+1` of them, or `ALLSAFE`.
+   `f+1` of them, or `ALLSAFE`. The argument is `echo_common`, at one clock
+   reading, which the timed view change ([Timed.lean](Timed.lean)) uses
+   too.
 5. These echoes reach every correct validator, which enters the view above
    `V` (`stuck_false`): a contradiction.
 
@@ -183,6 +185,146 @@ theorem sentVote2_run (r : TCodaRun th time) {i : node} {V : view} {m n : Nat}
   rcases h with ⟨x, g, h⟩ | ⟨g, h⟩
   · exact Or.inl ⟨x, g, sent_run r h hmn⟩
   · exact Or.inr ⟨g, sent_run r h hmn⟩
+
+/-- **A common echo, before the clock advances** (proof of Claim 13
+(`clm:coda:all_enter`), Step 3). Let `N₁` be an index at or after GST at
+which every correct validator has broadcast a `VOTE2` of `V`, and suppose
+that at every index from `N₁` on at which the clock still reads `r.clk N₁`,
+every correct validator is in view `V` with its timer of `V` expired, has
+not stopped, and has accepted the `VOTE2` of `V` of every correct
+validator. Then all correct validators echo, for every proposer, one common
+entry `w p` in `V`, at that clock reading: its lock if a member of the
+honest quorum has one (no two correct validators lock different meta-blocks
+in a view, `lock_agree`), otherwise an entry shared by `f+1` guards of the
+honest quorum, or `ALLSAFE`. Every correct validator sees the same accepted
+`VOTE2`s of the honest quorum, so all of them pick the same `w`. -/
+theorem echo_common [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQuorum node nodeset nset]
+    {r : TCodaRun th time} (he : Eager r) {V : view} {N₁ : Nat} (hg : r.gst ≤ r.clk N₁)
+    (hT : ∃ T, r.clk N₁ < T)
+    (hnostop : ∀ i k, ¬ nset.is_byz i = true → N₁ ≤ k → r.clk k = r.clk N₁ →
+      ¬ HasStopped (r.at' k) i)
+    (hin : ∀ i k, ¬ nset.is_byz i = true → N₁ ≤ k → r.clk k = r.clk N₁ → InView (r.at' k) i V)
+    (htm : ∀ i k, ¬ nset.is_byz i = true → N₁ ≤ k → r.clk k = r.clk N₁ →
+      TimerExpired (r.at' k) i V)
+    (hvote : ∀ i, ¬ nset.is_byz i = true → SentVote2 (r.at' N₁) i V)
+    (hacc : ∀ i s k, ¬ nset.is_byz i = true → ¬ nset.is_byz s = true → N₁ ≤ k →
+      r.clk k = r.clk N₁ →
+      (∃ x g, Sent (r.at' k) s (.vote2Lock V x g) ∧ AccLock (r.at' k) i s V x g) ∨
+        (∃ g, Sent (r.at' k) s (.vote2None V g) ∧ AccNone (r.at' k) i s V g)) :
+    ∃ w : proposer → entry, ∀ i, ¬ nset.is_byz i = true → ∃ n, N₁ ≤ n ∧ r.clk n = r.clk N₁ ∧
+      ∀ k, n ≤ k → ∀ p, Sent (r.at' k) i (.echo V p (w p)) := by
+  have hHQ : ∀ S, nset.member S hhq.honestQuorum = true → ¬ nset.is_byz S = true :=
+    hhq.honestQuorum_correct
+  -- One proposer at a time, settled at `N₁`: the common entry is echoed from
+  -- some index on, for every proposer.
+  have hcommon : ∀ (w : proposer → entry) (rule : node → proposer → Coda.Label node nodeset proposer entry mb view),
+      (∀ i p, (rule i p).IsRule ∧ (rule i p).actor = i) →
+      (∀ i p j, ¬ nset.is_byz i = true → N₁ ≤ j → r.clk j = r.clk N₁ →
+        ¬ Sent (r.at' j) i (.echo V p (w p)) →
+        Enabled (Coda.relationalTransitionSystem node nodeset proposer entry mb view) th (r.at' j)
+          (rule i p)) →
+      ∀ i, ¬ nset.is_byz i = true → ∃ n, N₁ ≤ n ∧ r.clk n = r.clk N₁ ∧
+        ∀ k, n ≤ k → ∀ p, Sent (r.at' k) i (.echo V p (w p)) := by
+    intro w rule hrule hen i hi
+    obtain ⟨n, hNn, hcn, hn⟩ := exists_common_from_fintype r (α := proposer) (fun _ => True)
+      (fun p k => Sent (r.at' k) i (.echo V p (w p))) N₁ (r.clk N₁) le_rfl (fun p _ => by
+        obtain ⟨j, hj, hcj, hsent⟩ := settles r he hg hT (l := rule i p) (hrule i p).1
+          (by rw [(hrule i p).2]; exact hi)
+          (G := fun st => Sent st i (.echo V p (w p))) (fun j hj hcj => by
+            by_cases hG : Sent (r.at' j) i (.echo V p (w p))
+            · exact Or.inl hG
+            · exact Or.inr (hen i p j hi hj hcj hG))
+        exact ⟨j, hj, le_of_eq hcj, fun k hk => sent_run r hsent hk⟩)
+    exact ⟨n, hNn, le_antisymm hcn (r.clk_le_of_le hNn), fun k hk p => hn p trivial k hk⟩
+  by_cases hA : ∃ s, nset.member s hhq.honestQuorum = true ∧ ∃ x g,
+      Sent (r.at' N₁) s (.vote2Lock V x g)
+  · -- Some member of the honest quorum has a lock `ℓ`: every correct
+    -- validator echoes `ℓ`'s entries (Algorithm 2, line 48
+    -- (`ln:vc:on_vote2_quorum_set_approved_lock`)).
+    obtain ⟨s₀, hs₀, ℓ, g₀, hℓ⟩ := hA
+    refine ⟨fun p => th.ent ℓ p, hcommon _ (fun i p => .vc_lock i V hhq.honestQuorum ℓ p)
+      (fun _ _ => ⟨trivial, rfl⟩) (fun i p j hi hj hcj hG => ?_)⟩
+    have hℓj := sent_run r hℓ hj
+    refine (vc_lock_enabled_iff _ i V _ ℓ p).mpr ⟨hi, hnostop i j hi hj hcj, hin i j hi hj hcj,
+      htm i j hi hj hcj, ⟨hhq.honestQuorum_supermajority, fun S hS => ?_, ?_⟩, hG⟩
+    · rcases hacc i S j hi (hHQ S hS) hj hcj with ⟨x, g, hx, ha⟩ | ⟨g, -, ha⟩
+      · obtain rfl := lock_agree r (hHQ S hS) (hHQ s₀ hs₀) hx hℓj
+        exact Or.inl ⟨g, ha⟩
+      · exact Or.inr ⟨g, ha⟩
+    · rcases hacc i s₀ j hi (hHQ s₀ hs₀) hj hcj with ⟨x, g, hx, ha⟩ | ⟨g, hg, -⟩
+      · obtain rfl := lock_agree r (hHQ s₀ hs₀) (hHQ s₀ hs₀) hx hℓj
+        exact ⟨s₀, g, hs₀, ha⟩
+      · exact absurd hg ((Coda.reachable_one_vote2 (r.reachable j) s₀ V ℓ ℓ g₀ g (hHQ s₀ hs₀)).2.2 hℓj)
+  · -- No member has a lock: every member's `VOTE2` has none, and its guard
+    -- is the same at every correct validator (Algorithm 2, lines 49–52
+    -- (`ln:vc:on_vote2_quorum_set_approved_allsafe`–`ln:vc:on_vote2_quorum_allsafe_echo`)).
+    have hnone : ∀ S, nset.member S hhq.honestQuorum = true →
+        ∃ g, Sent (r.at' N₁) S (.vote2None V g) := by
+      intro S hS
+      rcases hvote S (hHQ S hS) with ⟨x, g, hx⟩ | hg
+      · exact absurd ⟨S, hS, x, g, hx⟩ hA
+      · exact hg
+    -- The accepted `VOTE2` of a member is its `VOTE2` without a lock.
+    have hmem : ∀ i S k G, ¬ nset.is_byz i = true → nset.member S hhq.honestQuorum = true →
+        N₁ ≤ k → r.clk k = r.clk N₁ →
+          (AccNone (r.at' k) i S V G ↔ Sent (r.at' N₁) S (.vote2None V G)) := by
+      intro i S k G hi hS hk hck
+      obtain ⟨g, hg⟩ := hnone S hS
+      have hgk := sent_run r hg hk
+      constructor
+      · intro ha
+        obtain rfl := (Coda.reachable_one_vote2 (r.reachable k) S V G G g G (hHQ S hS)).2.1 hgk
+          (accNone_sent (r.reachable k) hi (hHQ S hS) ha)
+        exact hg
+      · intro hG
+        obtain rfl := (Coda.reachable_one_vote2 (r.reachable k) S V G G G g (hHQ S hS)).2.1
+          (sent_run r hG hk) hgk
+        rcases hacc i S k hi (hHQ S hS) hk hck with ⟨x, g', hx, -⟩ | ⟨g', hg', ha⟩
+        · exact absurd hgk ((Coda.reachable_one_vote2 (r.reachable k) S V x x g' G (hHQ S hS)).2.2 hx)
+        · obtain rfl := (Coda.reachable_one_vote2 (r.reachable k) S V G G g' G (hHQ S hS)).2.1 hg' hgk
+          exact ha
+    -- An entry is shared by `f+1` guards of the honest quorum.
+    let Share : proposer → entry → Prop := fun p e =>
+      ∃ R, nset.greater_than_third R ∧ ∀ S, nset.member S R = true →
+        nset.member S hhq.honestQuorum = true ∧ ∃ G, Sent (r.at' N₁) S (.vote2None V G) ∧ th.ent G p = e
+    have hshare : ∀ i k p e, ¬ nset.is_byz i = true → N₁ ≤ k → r.clk k = r.clk N₁ →
+        (GuardsShare th (r.at' k) i V hhq.honestQuorum p e ↔ Share p e) := by
+      intro i k p e hi hk hck
+      constructor
+      · rintro ⟨R, hR, hRm⟩
+        refine ⟨R, hR, fun S hS => ⟨(hRm S hS).1, ?_⟩⟩
+        obtain ⟨G, ha, hGe⟩ := (hRm S hS).2
+        exact ⟨G, (hmem i S k G hi (hRm S hS).1 hk hck).mp ha, hGe⟩
+      · rintro ⟨R, hR, hRm⟩
+        refine ⟨R, hR, fun S hS => ⟨(hRm S hS).1, ?_⟩⟩
+        obtain ⟨G, hG, hGe⟩ := (hRm S hS).2
+        exact ⟨G, (hmem i S k G hi (hRm S hS).1 hk hck).mpr hG, hGe⟩
+    have hns : ∀ i k, ¬ nset.is_byz i = true → N₁ ≤ k → r.clk k = r.clk N₁ →
+        NoneSet (r.at' k) i V hhq.honestQuorum :=
+      fun i k hi hk hck => ⟨hhq.honestQuorum_supermajority, fun S hS => by
+        obtain ⟨g, hg⟩ := hnone S hS
+        exact ⟨g, (hmem i S k g hi hS hk hck).mpr hg⟩⟩
+    let w : proposer → entry := fun p => if h : ∃ e, Share p e then h.choose else th.allsafe
+    have hw : ∀ p, (∃ e, Share p e) → Share p (w p) := fun p h => by
+      simp only [w, dif_pos h]
+      exact h.choose_spec
+    have hw' : ∀ p, ¬ (∃ e, Share p e) → w p = th.allsafe := fun p h => by
+      simp only [w, dif_neg h]
+    refine ⟨w, hcommon w (fun i p => if ∃ e, Share p e then .vc_guard i V hhq.honestQuorum p (w p)
+        else .vc_allsafe i V hhq.honestQuorum p) (fun i p => ?_) (fun i p j hi hj hcj hG => ?_)⟩
+    · by_cases h : ∃ e, Share p e
+      · simp only [if_pos h]; exact ⟨trivial, rfl⟩
+      · simp only [if_neg h]; exact ⟨trivial, rfl⟩
+    · by_cases h : ∃ e, Share p e
+      · simp only [if_pos h]
+        exact (vc_guard_enabled_iff _ i V _ p (w p)).mpr ⟨hi, hnostop i j hi hj hcj,
+          hin i j hi hj hcj, htm i j hi hj hcj, hns i j hi hj hcj,
+          (hshare i j p (w p) hi hj hcj).mpr (hw p h), hG⟩
+      · simp only [if_neg h]
+        rw [hw' p h] at hG
+        exact (vc_allsafe_enabled_iff _ i V _ p).mpr ⟨hi, hnostop i j hi hj hcj,
+          hin i j hi hj hcj, htm i j hi hj hcj, hns i j hi hj hcj,
+          fun E hE => h ⟨E, (hshare i j p E hi hj hcj).mp hE⟩, hG⟩
 
 /-! ## The stranded view -/
 
@@ -423,7 +565,7 @@ theorem stuck_accept [Fintype node] [Fintype proposer] [ByzNodeSetHonestQuorum n
 
 /-- **Step 3 of Claim 13 (`clm:coda:all_enter`)**: all correct validators
 eventually echo, for every proposer, one common entry `w p` in `V`. -/
-theorem stuck_echo [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQuorum node nodeset nset]
+theorem stuck_echo [Fintype node] [Fintype proposer] [ByzNodeSetHonestQuorum node nodeset nset]
     (hΔ : 0 < Δ) {r : TCodaRun th time} {V : view} {N₀ : Nat} (hs : Stuck Δ r V N₀) :
     ∃ w : proposer → entry, ∀ i, ¬ nset.is_byz i = true → ∃ n, ∀ k, n ≤ k → ∀ p,
       Sent (r.at' k) i (.echo V p (w p)) := by
@@ -449,112 +591,11 @@ theorem stuck_echo [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQuor
       (∃ x g, Sent (r.at' k) s (.vote2Lock V x g) ∧ AccLock (r.at' k) i s V x g) ∨
         (∃ g, Sent (r.at' k) s (.vote2None V g) ∧ AccNone (r.at' k) i s V g) :=
     fun i s k hi hsc hk => hNc (i, s) ⟨hi, hsc⟩ k (hle k hk).2.2.1
-  have hHQ : ∀ S, nset.member S hhq.honestQuorum = true → ¬ nset.is_byz S = true :=
-    hhq.honestQuorum_correct
-  -- One proposer at a time, settled at `N₁`: the common entry is echoed from
-  -- some index on, for every proposer.
-  have hcommon : ∀ (w : proposer → entry) (rule : node → proposer → Coda.Label node nodeset proposer entry mb view),
-      (∀ i p, (rule i p).IsRule ∧ (rule i p).actor = i) →
-      (∀ i p j, ¬ nset.is_byz i = true → N₁ ≤ j → ¬ Sent (r.at' j) i (.echo V p (w p)) →
-        Enabled (Coda.relationalTransitionSystem node nodeset proposer entry mb view) th (r.at' j)
-          (rule i p)) →
-      ∀ i, ¬ nset.is_byz i = true → ∃ n, ∀ k, n ≤ k → ∀ p, Sent (r.at' k) i (.echo V p (w p)) := by
-    intro w rule hrule hen i hi
-    obtain ⟨n, hn⟩ := exists_common_eventually (α := proposer) (fun _ => True)
-      (fun p k => Sent (r.at' k) i (.echo V p (w p))) (fun p _ => by
-        obtain ⟨j, -, -, hsent⟩ := settles r hs.adm.eager (hs.gst_le_of (hle N₁ le_rfl).2.2.2)
-          (t_above hΔ _) (l := rule i p) (hrule i p).1 (by rw [(hrule i p).2]; exact hi)
-          (G := fun st => Sent st i (.echo V p (w p))) (fun j hj _ => by
-            by_cases hG : Sent (r.at' j) i (.echo V p (w p))
-            · exact Or.inl hG
-            · exact Or.inr (hen i p j hi hj hG))
-        exact ⟨j, fun k hk => sent_run r hsent hk⟩)
-    exact ⟨n, fun k hk p => hn p trivial k hk⟩
-  by_cases hA : ∃ s, nset.member s hhq.honestQuorum = true ∧ ∃ x g,
-      Sent (r.at' N₁) s (.vote2Lock V x g)
-  · -- Some member of the honest quorum has a lock `ℓ`: every correct
-    -- validator echoes `ℓ`'s entries (Algorithm 2, line 48
-    -- (`ln:vc:on_vote2_quorum_set_approved_lock`)).
-    obtain ⟨s₀, hs₀, ℓ, g₀, hℓ⟩ := hA
-    refine ⟨fun p => th.ent ℓ p, hcommon _ (fun i p => .vc_lock i V hhq.honestQuorum ℓ p)
-      (fun _ _ => ⟨trivial, rfl⟩) (fun i p j hi hj hG => ?_)⟩
-    have hℓj := sent_run r hℓ hj
-    refine (vc_lock_enabled_iff _ i V _ ℓ p).mpr ⟨hi, hs.nostop i hi j, hin i j hi hj, htm i j hi hj,
-      ⟨hhq.honestQuorum_supermajority, fun S hS => ?_, ?_⟩, hG⟩
-    · rcases hacc i S j hi (hHQ S hS) hj with ⟨x, g, hx, ha⟩ | ⟨g, -, ha⟩
-      · obtain rfl := lock_agree r (hHQ S hS) (hHQ s₀ hs₀) hx hℓj
-        exact Or.inl ⟨g, ha⟩
-      · exact Or.inr ⟨g, ha⟩
-    · rcases hacc i s₀ j hi (hHQ s₀ hs₀) hj with ⟨x, g, hx, ha⟩ | ⟨g, hg, -⟩
-      · obtain rfl := lock_agree r (hHQ s₀ hs₀) (hHQ s₀ hs₀) hx hℓj
-        exact ⟨s₀, g, hs₀, ha⟩
-      · exact absurd hg ((Coda.reachable_one_vote2 (r.reachable j) s₀ V ℓ ℓ g₀ g (hHQ s₀ hs₀)).2.2 hℓj)
-  · -- No member has a lock: every member's `VOTE2` has none, and its guard
-    -- is the same at every correct validator (Algorithm 2, lines 49–52
-    -- (`ln:vc:on_vote2_quorum_set_approved_allsafe`–`ln:vc:on_vote2_quorum_allsafe_echo`)).
-    have hnone : ∀ S, nset.member S hhq.honestQuorum = true →
-        ∃ g, Sent (r.at' N₁) S (.vote2None V g) := by
-      intro S hS
-      rcases (hNb S (hHQ S hS) N₁ (hle N₁ le_rfl).2.1).1 with ⟨x, g, hx⟩ | hg
-      · exact absurd ⟨S, hS, x, g, hx⟩ hA
-      · exact hg
-    -- The accepted `VOTE2` of a member is its `VOTE2` without a lock.
-    have hmem : ∀ i S k G, ¬ nset.is_byz i = true → nset.member S hhq.honestQuorum = true →
-        N₁ ≤ k → (AccNone (r.at' k) i S V G ↔ Sent (r.at' N₁) S (.vote2None V G)) := by
-      intro i S k G hi hS hk
-      obtain ⟨g, hg⟩ := hnone S hS
-      have hgk := sent_run r hg hk
-      constructor
-      · intro ha
-        obtain rfl := (Coda.reachable_one_vote2 (r.reachable k) S V G G g G (hHQ S hS)).2.1 hgk
-          (accNone_sent (r.reachable k) hi (hHQ S hS) ha)
-        exact hg
-      · intro hG
-        obtain rfl := (Coda.reachable_one_vote2 (r.reachable k) S V G G G g (hHQ S hS)).2.1
-          (sent_run r hG hk) hgk
-        rcases hacc i S k hi (hHQ S hS) hk with ⟨x, g', hx, -⟩ | ⟨g', hg', ha⟩
-        · exact absurd hgk ((Coda.reachable_one_vote2 (r.reachable k) S V x x g' G (hHQ S hS)).2.2 hx)
-        · obtain rfl := (Coda.reachable_one_vote2 (r.reachable k) S V G G g' G (hHQ S hS)).2.1 hg' hgk
-          exact ha
-    -- An entry is shared by `f+1` guards of the honest quorum.
-    let Share : proposer → entry → Prop := fun p e =>
-      ∃ R, nset.greater_than_third R ∧ ∀ S, nset.member S R = true →
-        nset.member S hhq.honestQuorum = true ∧ ∃ G, Sent (r.at' N₁) S (.vote2None V G) ∧ th.ent G p = e
-    have hshare : ∀ i k p e, ¬ nset.is_byz i = true → N₁ ≤ k →
-        (GuardsShare th (r.at' k) i V hhq.honestQuorum p e ↔ Share p e) := by
-      intro i k p e hi hk
-      constructor
-      · rintro ⟨R, hR, hRm⟩
-        refine ⟨R, hR, fun S hS => ⟨(hRm S hS).1, ?_⟩⟩
-        obtain ⟨G, ha, hGe⟩ := (hRm S hS).2
-        exact ⟨G, (hmem i S k G hi (hRm S hS).1 hk).mp ha, hGe⟩
-      · rintro ⟨R, hR, hRm⟩
-        refine ⟨R, hR, fun S hS => ⟨(hRm S hS).1, ?_⟩⟩
-        obtain ⟨G, hG, hGe⟩ := (hRm S hS).2
-        exact ⟨G, (hmem i S k G hi (hRm S hS).1 hk).mpr hG, hGe⟩
-    have hns : ∀ i k, ¬ nset.is_byz i = true → N₁ ≤ k → NoneSet (r.at' k) i V hhq.honestQuorum :=
-      fun i k hi hk => ⟨hhq.honestQuorum_supermajority, fun S hS => by
-        obtain ⟨g, hg⟩ := hnone S hS
-        exact ⟨g, (hmem i S k g hi hS hk).mpr hg⟩⟩
-    let w : proposer → entry := fun p => if h : ∃ e, Share p e then h.choose else th.allsafe
-    have hw : ∀ p, (∃ e, Share p e) → Share p (w p) := fun p h => by
-      simp only [w, dif_pos h]
-      exact h.choose_spec
-    have hw' : ∀ p, ¬ (∃ e, Share p e) → w p = th.allsafe := fun p h => by
-      simp only [w, dif_neg h]
-    refine ⟨w, hcommon w (fun i p => if ∃ e, Share p e then .vc_guard i V hhq.honestQuorum p (w p)
-        else .vc_allsafe i V hhq.honestQuorum p) (fun i p => ?_) (fun i p j hi hj hG => ?_)⟩
-    · by_cases h : ∃ e, Share p e
-      · simp only [if_pos h]; exact ⟨trivial, rfl⟩
-      · simp only [if_neg h]; exact ⟨trivial, rfl⟩
-    · by_cases h : ∃ e, Share p e
-      · simp only [if_pos h]
-        exact (vc_guard_enabled_iff _ i V _ p (w p)).mpr ⟨hi, hs.nostop i hi j, hin i j hi hj,
-          htm i j hi hj, hns i j hi hj, (hshare i j p (w p) hi hj).mpr (hw p h), hG⟩
-      · simp only [if_neg h]
-        rw [hw' p h] at hG
-        exact (vc_allsafe_enabled_iff _ i V _ p).mpr ⟨hi, hs.nostop i hi j, hin i j hi hj,
-          htm i j hi hj, hns i j hi hj, fun E hE => h ⟨E, (hshare i j p E hi hj).mp hE⟩, hG⟩
+  obtain ⟨w, hw⟩ := echo_common hs.adm.eager (hs.gst_le_of (hle N₁ le_rfl).2.2.2) (t_above hΔ _)
+    (fun i k hi hk _ => hs.nostop i hi k) (fun i k hi hk _ => hin i k hi hk)
+    (fun i k hi hk _ => htm i k hi hk) (fun i hi => (hNb i hi N₁ (hle N₁ le_rfl).2.1).1)
+    (fun i s k hi hsc hk _ => hacc i s k hi hsc hk)
+  exact ⟨w, fun i hi => (hw i hi).imp fun _ h => h.2.2⟩
 
 /-- **The contradiction of Claim 13 (`clm:coda:all_enter`)**: the common
 echoes reach a correct validator, which enters the view above `V`. -/

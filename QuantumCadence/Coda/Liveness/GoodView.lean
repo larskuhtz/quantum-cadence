@@ -7,9 +7,15 @@ Lemma 12 (`lem:coda:termination`), for a view `V` other than view 1 that is
 first entered by a correct validator at a state `m` at or after GST, after
 every correct validator has started (`Fresh`); `τ(V)` is `r.clk m`. With a
 correct leader, every correct validator decides by `τ(V) + 5Δ`
-(`good_view_decides`).
+(`good_view_decides`, and `good_view_decides_by` with stops excluded only
+up to that time).
 
 ## The proof, as the paper gives it
+
+No correct validator is assumed to stop by `τ(V) + 5Δ` (`Fresh`); after
+that the proof looks at no state. `entry_by` is Claim 15 from any reference
+time `t ≥ GST`, and `deliver_by` the delivery it and the timed view change
+([Timed.lean](Timed.lean)) use.
 
 Throughout, no correct validator enters a view above `V` before
 `τ(V) + 5Δ`, nor one above `V + 1` before `τ(V) + 10Δ` (Claim 14,
@@ -66,8 +72,164 @@ theorem started_run (r : TCodaRun th time) {i : node} {m n : Nat} (h : Started (
   obtain ⟨W, hW⟩ := h
   exact ⟨W, entered_run r hW hmn⟩
 
+/-- **Delivery by a deadline** (N-delivery, Claim 12
+(`clm:coda:forever_alive`)), measured from a time `t ≥ GST`: a message of a
+correct sender, sent by index `j₀` at a time `t + aΔ` at most, whose view is
+`B` or the one below, is held by a correct recipient from some index on whose
+time is in `[GST, t + cΔ]`, for `a + 1 ≤ c`, provided that up to `t + cΔ`
+neither the sender nor the recipient is above `B` and the recipient has
+started. -/
+theorem deliver_by [AddCommMonoid time] [IsOrderedCancelAddMonoid time] {Δ : time} (hΔ : 0 ≤ Δ)
+    {r : TCodaRun th time} (adm : Admissible Δ r) {t : time} (hgt : r.gst ≤ t) {s i : node}
+    (hs : ¬ nset.is_byz s = true) (hi : ¬ nset.is_byz i = true) {msg : Msg proposer entry mb view}
+    {j₀ : Nat} {B : view} {a c : Nat} (hsent : Sent (r.at' j₀) s msg) (hc₀ : r.clk j₀ ≤ t + a • Δ)
+    (hac : a + 1 ≤ c) (hB : msg.viewOf = B ∨ vord.next msg.viewOf B)
+    (hbound : ∀ n, j₀ ≤ n → r.clk n ≤ t + c • Δ →
+      (∀ W, Entered (r.at' n) s W → vord.le W B) ∧ Started (r.at' n) i ∧
+        ∀ W, Entered (r.at' n) i W → vord.le W B) :
+    ∃ n, j₀ ≤ n ∧ r.gst ≤ r.clk n ∧ r.clk n ≤ t + c • Δ ∧ ∀ k, n ≤ k → Holds (r.at' k) i s msg := by
+  have hwin : r.ref j₀ + Δ ≤ t + c • Δ :=
+    le_trans (t_step (r.ref_le hc₀ (le_trans hgt (t_self hΔ t a)))) (t_le hΔ _ hac)
+  obtain ⟨n, hmn, hlo, hhi, hh⟩ := adm.delivery s i msg j₀ hs hi (fun n hn hc =>
+    alive_of_entered_le (sent_run r hsent hn) hB (hbound n hn (le_trans hc hwin)).1)
+  have hg : r.gst ≤ r.clk n := le_trans (r.gst_le_ref j₀) hlo
+  have hheld : Holds (r.at' n) i s msg := by
+    rcases hh with hh | hdis
+    · exact hh
+    · have hb := hbound n hmn (le_trans hhi hwin)
+      exact absurd ((recv_enabled_iff (th := th) _ i s msg).mpr ⟨hi, Or.inr (sent_run r hsent hmn),
+        keeps_of_entered_le hb.2.1 hB hb.2.2⟩) hdis
+  exact ⟨n, hmn, hg, le_trans hhi hwin, fun k hk => holds_run r adm.noCrash hi hg hheld hk⟩
+
+/-- **Every correct validator enters a view within `2Δ` of a reference
+time** (Claim 15 (`clm:coda:prompt_entry`), from any time `t ≥ GST`). Let
+`V`, a view other than view 1, be entered by a correct validator by index
+`N`, at which every correct validator has started, with `r.clk N ≤ t`. If up
+to `t + 2Δ` no correct validator is above `V` and none stops, every correct
+validator has entered `V` by `t + 2Δ`. The first entry into `V` rests on
+`2f+1` echoes of the view `v` below it for a meta-block `x`, `f+1` of them
+correct (Claim 11 (`clm:coda:entry_downward_closed`)); by `t + Δ` every
+correct validator holds them, catches up to `v` if it is below, and
+amplifies them; by `t + 2Δ` it holds `2f+1` of them and enters `V`. -/
+theorem entry_by [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQuorum node nodeset nset]
+    [AddCommMonoid time] [IsOrderedCancelAddMonoid time] {Δ : time} (hΔ : 0 < Δ)
+    {r : TCodaRun th time} (adm : Admissible Δ r) {V : view} (hV : V ≠ vord.zero) {N : Nat}
+    {t : time} (hgt : r.gst ≤ t) (hN : r.clk N ≤ t)
+    (hent : ∃ j, ¬ nset.is_byz j = true ∧ Entered (r.at' N) j V)
+    (hstart : ∀ i, ¬ nset.is_byz i = true → Started (r.at' N) i)
+    (hnostop : ∀ i, ¬ nset.is_byz i = true → ∀ n, r.clk n ≤ t + 2 • Δ → ¬ HasStopped (r.at' n) i)
+    (htop : ∀ n j W, ¬ nset.is_byz j = true → r.clk n ≤ t + 2 • Δ → Entered (r.at' n) j W →
+      vord.le W V) :
+    ∀ i, ¬ nset.is_byz i = true → ∃ n, N ≤ n ∧ r.clk n ≤ t + 2 • Δ ∧ Entered (r.at' n) i V := by
+  obtain ⟨j₀, hj₀, hE₀⟩ := hent
+  obtain ⟨m, hm⟩ := exists_firstCorrectEntry r ⟨N, j₀, hj₀, hE₀⟩
+  have hmN : m ≤ N := firstCorrectEntry_le r hm hj₀ hE₀
+  obtain ⟨k₀, j, v, x, hmk, hj, -, hnx, hq, -⟩ := entry_downward_closed r hm hV
+  have hk₀N : k₀ ≤ N := by omega
+  have hN0 : r.clk N ≤ t + (0 : Nat) • Δ := by rw [zero_nsmul, add_zero]; exact hN
+  have hst : ∀ i, ¬ nset.is_byz i = true → ∀ k, N ≤ k → Started (r.at' k) i :=
+    fun i hi k hk => started_run r (hstart i hi) hk
+  have h12 : t + 1 • Δ ≤ t + 2 • Δ := t_le hΔ.le _ (by decide)
+  -- A delivery's bound: up to `t + 2Δ`, no correct validator is above `V`.
+  have hbnd : ∀ s i, ¬ nset.is_byz s = true → ¬ nset.is_byz i = true → ∀ n, N ≤ n →
+      r.clk n ≤ t + 2 • Δ → (∀ W, Entered (r.at' n) s W → vord.le W V) ∧ Started (r.at' n) i ∧
+        ∀ W, Entered (r.at' n) i W → vord.le W V :=
+    fun s i hs hi n hn hc =>
+      ⟨fun W hW => htop n s W hs hc hW, hst i hi n hn, fun W hW => htop n i W hi hc hW⟩
+  -- For every proposer, `f+1` correct senders of the echoes of `v` behind the first entry.
+  have hR : ∀ p, ∃ R, nset.greater_than_third R ∧ ∀ S, nset.member S R = true →
+      ¬ nset.is_byz S = true ∧ Sent (r.at' N) S (.echo v p (th.ent x p)) := by
+    intro p
+    obtain ⟨Q, hQ, hall⟩ := hq p
+    obtain ⟨R, hR, hRQ⟩ := cnt.honest_third_in_supermajority Q hQ
+    refine ⟨R, hR, fun S hS => ⟨(hRQ S hS).2, ?_⟩⟩
+    have hk : Sent (r.at' k₀) S (.echo v p (th.ent x p)) :=
+      Coda.reachable_rcv_echo_sent (r.reachable k₀) j S v p _ hj (hRQ S hS).2 (hall S (hRQ S hS).1)
+    exact sent_run r hk hk₀N
+  choose R hRgtt hRmem using hR
+  -- By `t + Δ`, every correct validator holds them.
+  have hhold : ∀ i, ¬ nset.is_byz i = true → ∃ n, N ≤ n ∧ r.clk n ≤ t + 1 • Δ ∧
+      ∀ k, n ≤ k → ∀ p S, nset.member S (R p) = true →
+        Holds (r.at' k) i S (.echo v p (th.ent x p)) := by
+    intro i hi
+    obtain ⟨n, hNn, hc, hn⟩ := exists_common_from_fintype r (α := proposer × node)
+      (fun ps => nset.member ps.2 (R ps.1) = true)
+      (fun ps k => Holds (r.at' k) i ps.2 (.echo v ps.1 (th.ent x ps.1))) N (t + 1 • Δ)
+      (le_trans hN0 (t_le hΔ.le _ (by decide))) (fun ps hps => by
+        obtain ⟨n, hn, -, hc, hh⟩ := deliver_by hΔ.le adm hgt (hRmem ps.1 ps.2 hps).1 hi
+          (hRmem ps.1 ps.2 hps).2 hN0 (by decide : 0 + 1 ≤ 1) (Or.inr hnx) (fun k hk hc =>
+            hbnd _ i (hRmem ps.1 ps.2 hps).1 hi k hk (le_trans hc h12))
+        exact ⟨n, hn, hc, hh⟩)
+    exact ⟨n, hNn, hc, fun k hk p S hS => hn (p, S) hS k hk⟩
+  -- By `t + Δ`, every correct validator has caught up to `v` and amplified the echoes.
+  have hecho : ∀ i, ¬ nset.is_byz i = true → ∃ n, N ≤ n ∧ r.clk n ≤ t + 1 • Δ ∧
+      ∀ k, n ≤ k → ∀ p, Sent (r.at' k) i (.echo v p (th.ent x p)) := by
+    intro i hi
+    obtain ⟨n₁, hNn₁, hc₁, hn₁⟩ := hhold i hi
+    have hr₁ : r.ref n₁ ≤ t + 1 • Δ := r.ref_le hc₁ (le_trans hgt (t_self hΔ.le _ 1))
+    obtain ⟨j₁, hj₁, hcj₁, W₁, hW₁, hvW₁⟩ := settles_ref r adm.eager n₁ (t_above hΔ _)
+      (l := .catch_up i v x) trivial hi (G := fun st => ∃ W, Entered st i W ∧ vord.le v W)
+      (fun j hj hcj => by
+        by_cases hG : ∃ W, Entered (r.at' j) i W ∧ vord.le v W
+        · exact Or.inl hG
+        · right
+          obtain ⟨W, hW⟩ := hst i hi j (le_trans hNn₁ hj)
+          obtain ⟨C, hC⟩ := inView_exists (r.reachable j) i W hW
+          exact (catch_up_enabled_iff _ i v x).mpr ⟨hi,
+            hnostop i hi j (le_trans (le_trans hcj hr₁) h12),
+            ⟨C, hC, (vle_or_lt v C).resolve_left (fun h => hG ⟨C, hC.1, h⟩)⟩,
+            fun P => ⟨R P, hRgtt P, fun S hS => hn₁ j hj P S hS⟩⟩)
+    have hr₂ : r.ref j₁ ≤ t + 1 • Δ :=
+      r.ref_le (le_trans hcj₁ hr₁) (le_trans hgt (t_self hΔ.le _ 1))
+    have hpc : ∀ k, j₁ ≤ k → r.clk k ≤ t + 2 • Δ → InPrevOrCurrent (r.at' k) i v :=
+      fun k hk hck => by
+        obtain ⟨C, hC⟩ := inView_exists (r.reachable k) i W₁ (entered_run r hW₁ hk)
+        have h1 : vord.le v C := vord.le_trans _ _ _ hvW₁ (hC.2 W₁ (entered_run r hW₁ hk))
+        rcases veq_or_eq_of_between hnx h1 (htop k i C hi hck hC.1) with rfl | rfl
+        · exact ⟨_, hC, Or.inl rfl⟩
+        · exact ⟨_, hC, Or.inr hnx⟩
+    obtain ⟨n₃, hNn₃, hc₃, hn₃⟩ := exists_common_from_fintype r (α := proposer) (fun _ => True)
+      (fun p k => Sent (r.at' k) i (.echo v p (th.ent x p))) N (t + 1 • Δ)
+      (le_trans hN0 (t_le hΔ.le _ (by decide))) (fun p _ => by
+        obtain ⟨j₂, hj₂, hcj₂, hsent⟩ := settles_ref r adm.eager j₁ (t_above hΔ _)
+          (l := .amplify i v p (th.ent x p)) trivial hi
+          (G := fun st => Sent st i (.echo v p (th.ent x p))) (fun j hj hcj => by
+            by_cases hG : Sent (r.at' j) i (.echo v p (th.ent x p))
+            · exact Or.inl hG
+            · have hc2 : r.clk j ≤ t + 2 • Δ := le_trans (le_trans hcj hr₂) h12
+              exact Or.inr ((amplify_enabled_iff _ i v p _).mpr ⟨hi, hnostop i hi j hc2,
+                hpc j hj hc2, ⟨R p, hRgtt p, fun S hS => hn₁ j (le_trans hj₁ hj) p S hS⟩, hG⟩))
+        exact ⟨j₂, le_trans hNn₁ (le_trans hj₁ hj₂), le_trans hcj₂ hr₂,
+          fun k hk => sent_run r hsent hk⟩)
+    exact ⟨n₃, hNn₃, hc₃, fun k hk p => hn₃ p trivial k hk⟩
+  -- By `t + 2Δ`, every correct validator holds `2f+1` of them and enters `V`.
+  intro i hi
+  obtain ⟨n₄, hNn₄, hc₄, hn₄⟩ := exists_common_from_fintype r (α := node × proposer)
+    (fun sp => ¬ nset.is_byz sp.1 = true)
+    (fun sp k => Holds (r.at' k) i sp.1 (.echo v sp.2 (th.ent x sp.2))) N (t + 2 • Δ)
+    (le_trans hN0 (t_le hΔ.le _ (by decide))) (fun sp hsp => by
+      obtain ⟨n, hNn, hc, hn⟩ := hecho sp.1 hsp
+      obtain ⟨n', hn', -, hc', hh⟩ := deliver_by hΔ.le adm hgt hsp hi (hn n le_rfl sp.2) hc
+        (by decide : 1 + 1 ≤ 2) (Or.inr hnx) (fun k hk hck => hbnd sp.1 i hsp hi k (le_trans hNn hk) hck)
+      exact ⟨n', le_trans hNn hn', hc', hh⟩)
+  have hr₄ : r.ref n₄ ≤ t + 2 • Δ := r.ref_le hc₄ (le_trans hgt (t_self hΔ.le _ 2))
+  obtain ⟨j₃, hj₃, hcj₃, hE⟩ := settles_ref r adm.eager n₄ (t_above hΔ _)
+    (l := .enter_next i v V x) trivial hi (G := fun st => Entered st i V) (fun j hj hcj => by
+      by_cases hG : Entered (r.at' j) i V
+      · exact Or.inl hG
+      · right
+        have hc2 : r.clk j ≤ t + 2 • Δ := le_trans hcj hr₄
+        obtain ⟨W, hW⟩ := hst i hi j (le_trans hNn₄ hj)
+        obtain ⟨C, hC⟩ := inView_exists (r.reachable j) i W hW
+        have hCV : vord.lt C V := vlt_of_le_of_ne (htop j i C hi hc2 hC.1) (fun h => hG (h ▸ hC.1))
+        exact (enter_next_enabled_iff _ i v V x).mpr ⟨hi, hnostop i hi j hc2,
+          ⟨C, hC, vle_of_lt_next hnx hCV⟩, hnx, fun P => ⟨hhq.honestQuorum,
+            hhq.honestQuorum_supermajority, fun S hS =>
+              hn₄ (S, P) (hhq.honestQuorum_correct S hS) j hj⟩⟩)
+  exact ⟨j₃, le_trans hNn₄ hj₃, le_trans hcj₃ hr₄, hE⟩
+
 /-- **The situation of Claim 15 (`clm:coda:prompt_entry`)**: an admissible
-run in which no correct validator stops; `V`, a view other than view 1 with
+run in which no correct validator stops by `τ(V) + 5Δ`; `V`, a view other than view 1 with
 successor `U`, is first entered by a correct validator at state `m`, at or
 after GST; and from index `M ≥ m`, at the same clock as `m`, every correct
 validator has started. -/
@@ -75,8 +237,9 @@ structure Fresh [AddCommMonoid time] (Δ : time) (r : TCodaRun th time) (V U : v
     Prop where
   /-- The run is admissible. -/
   adm : Admissible Δ r
-  /-- No correct validator stops. -/
-  nostop : ∀ i, ¬ nset.is_byz i = true → ∀ n, ¬ HasStopped (r.at' n) i
+  /-- No correct validator stops by `τ(V) + 5Δ`. -/
+  nostop : ∀ i, ¬ nset.is_byz i = true → ∀ n, r.clk n ≤ r.clk m + 5 • Δ →
+    ¬ HasStopped (r.at' n) i
   /-- `m` is the first correct entry into `V`. -/
   first : FirstCorrectEntryAt r V m
   /-- `V` is not view 1. -/
@@ -156,93 +319,11 @@ theorem prompt_entry [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQu
     (hΔ : 0 < Δ) (hf : Fresh Δ r V U m M) :
     ∀ i, ¬ nset.is_byz i = true →
       ∃ n, M ≤ n ∧ r.clk n ≤ r.clk m + 2 • Δ ∧ Entered (r.at' n) i V := by
-  obtain ⟨k₀, j, v, x, hmk, hj, -, hnx, hq, -⟩ := entry_downward_closed r hf.first hf.ne_zero
-  have hk₀M : k₀ ≤ M := by have := hf.le_M; omega
-  have hM0 : r.clk M ≤ r.clk m + (0 : Nat) • Δ := by rw [t_zero, hf.clk_M]
-  -- For every proposer, `f+1` correct senders of the echoes of `v` behind the first entry.
-  have hR : ∀ p, ∃ R, nset.greater_than_third R ∧ ∀ S, nset.member S R = true →
-      ¬ nset.is_byz S = true ∧ Sent (r.at' M) S (.echo v p (th.ent x p)) := by
-    intro p
-    obtain ⟨Q, hQ, hall⟩ := hq p
-    obtain ⟨R, hR, hRQ⟩ := cnt.honest_third_in_supermajority Q hQ
-    refine ⟨R, hR, fun S hS => ⟨(hRQ S hS).2, ?_⟩⟩
-    have hk : Sent (r.at' k₀) S (.echo v p (th.ent x p)) :=
-      Coda.reachable_rcv_echo_sent (r.reachable k₀) j S v p _ hj (hRQ S hS).2 (hall S (hRQ S hS).1)
-    exact sent_run r hk hk₀M
-  choose R hRgtt hRmem using hR
-  -- By `τ + Δ`, every correct validator holds them.
-  have hhold : ∀ i, ¬ nset.is_byz i = true → ∃ n, M ≤ n ∧ r.clk n ≤ r.clk m + 1 • Δ ∧
-      ∀ k, n ≤ k → ∀ p S, nset.member S (R p) = true → Holds (r.at' k) i S (.echo v p (th.ent x p)) := by
-    intro i hi
-    obtain ⟨n, hMn, hc, hn⟩ := exists_common_from_fintype r (α := proposer × node)
-      (fun ps => nset.member ps.2 (R ps.1) = true)
-      (fun ps k => Holds (r.at' k) i ps.2 (.echo v ps.1 (th.ent x ps.1))) M (r.clk m + 1 • Δ)
-      (le_trans hM0 (t_le hΔ.le _ (by decide))) (fun ps hps =>
-        hf.deliver_le hΔ (hRmem ps.1 ps.2 hps).1 hi (hRmem ps.1 ps.2 hps).2 le_rfl hM0
-          (by decide) (by decide : 1 < 5) (Or.inr hnx) (fun _ _ _ hj hc h => hf.le5 hj hc h))
-    exact ⟨n, hMn, hc, fun k hk p S hS => hn (p, S) hS k hk⟩
-  -- By `τ + Δ`, every correct validator has caught up to `v` and amplified the echoes.
-  have hecho : ∀ i, ¬ nset.is_byz i = true → ∃ n, M ≤ n ∧ r.clk n ≤ r.clk m + 1 • Δ ∧
-      ∀ k, n ≤ k → ∀ p, Sent (r.at' k) i (.echo v p (th.ent x p)) := by
-    intro i hi
-    obtain ⟨n₁, hMn₁, hc₁, hn₁⟩ := hhold i hi
-    have h5 : ∀ k, r.clk k = r.clk n₁ → r.clk k < r.clk m + 5 • Δ := fun k hk =>
-      hk ▸ lt_of_le_of_lt hc₁ (t_lt hΔ _ (by decide))
-    obtain ⟨j₁, hj₁, hcj₁, W₁, hW₁, hvW₁⟩ := settles r hf.adm.eager (hf.gst_le_of hMn₁)
-      (t_above hΔ _) (l := .catch_up i v x) trivial hi
-      (G := fun st => ∃ W, Entered st i W ∧ vord.le v W) (fun j hj _ => by
-        by_cases hG : ∃ W, Entered (r.at' j) i W ∧ vord.le v W
-        · exact Or.inl hG
-        · right
-          obtain ⟨W, hW⟩ := hf.started i hi j (le_trans hMn₁ hj)
-          obtain ⟨C, hC⟩ := inView_exists (r.reachable j) i W hW
-          exact (catch_up_enabled_iff _ i v x).mpr ⟨hi, hf.nostop i hi j,
-            ⟨C, hC, (vle_or_lt v C).resolve_left (fun h => hG ⟨C, hC.1, h⟩)⟩,
-            fun P => ⟨R P, hRgtt P, fun S hS => hn₁ j hj P S hS⟩⟩)
-    have hpc : ∀ k, j₁ ≤ k → r.clk k = r.clk n₁ → InPrevOrCurrent (r.at' k) i v := fun k hk hck => by
-      obtain ⟨C, hC⟩ := inView_exists (r.reachable k) i W₁ (entered_run r hW₁ hk)
-      have h1 : vord.le v C := vord.le_trans _ _ _ hvW₁ (hC.2 W₁ (entered_run r hW₁ hk))
-      rcases veq_or_eq_of_between hnx h1 (hf.le5 hi (h5 k hck) hC.1) with rfl | rfl
-      · exact ⟨_, hC, Or.inl rfl⟩
-      · exact ⟨_, hC, Or.inr hnx⟩
-    obtain ⟨n₃, hMn₃, hc₃, hn₃⟩ := exists_common_from_fintype r (α := proposer) (fun _ => True)
-      (fun p k => Sent (r.at' k) i (.echo v p (th.ent x p))) M (r.clk m + 1 • Δ)
-      (le_trans hM0 (t_le hΔ.le _ (by decide))) (fun p _ => by
-        obtain ⟨j₂, hj₂, hcj₂, hsent⟩ := settles r hf.adm.eager (hf.gst_le_of (le_trans hMn₁ hj₁))
-          (t_above hΔ _) (l := .amplify i v p (th.ent x p)) trivial hi
-          (G := fun st => Sent st i (.echo v p (th.ent x p))) (fun j hj hcj => by
-            by_cases hG : Sent (r.at' j) i (.echo v p (th.ent x p))
-            · exact Or.inl hG
-            · exact Or.inr ((amplify_enabled_iff _ i v p _).mpr ⟨hi, hf.nostop i hi j,
-                hpc j hj (hcj.trans hcj₁), ⟨R p, hRgtt p, fun S hS =>
-                  hn₁ j (le_trans hj₁ hj) p S hS⟩, hG⟩))
-        exact ⟨j₂, le_trans hMn₁ (le_trans hj₁ hj₂), (hcj₂.trans hcj₁).trans_le hc₁,
-          fun k hk => sent_run r hsent hk⟩)
-    exact ⟨n₃, hMn₃, hc₃, fun k hk p => hn₃ p trivial k hk⟩
-  -- By `τ + 2Δ`, every correct validator holds `2f+1` of them and enters `V`.
-  intro i hi
-  obtain ⟨n₄, hMn₄, hc₄, hn₄⟩ := exists_common_from_fintype r (α := node × proposer)
-    (fun sp => ¬ nset.is_byz sp.1 = true)
-    (fun sp k => Holds (r.at' k) i sp.1 (.echo v sp.2 (th.ent x sp.2))) M (r.clk m + 2 • Δ)
-    (le_trans hM0 (t_le hΔ.le _ (by decide))) (fun sp hsp => by
-      obtain ⟨n, hMn, hc, hn⟩ := hecho sp.1 hsp
-      exact hf.deliver_le hΔ hsp hi (hn n le_rfl sp.2) hMn hc (by decide) (by decide : 2 < 5)
-        (Or.inr hnx) (fun _ _ _ hj hc h => hf.le5 hj hc h) |>.imp
-        fun n h => ⟨le_trans hMn h.1, h.2.1, h.2.2⟩)
-  obtain ⟨j₃, hj₃, hcj₃, hE⟩ := settles r hf.adm.eager (hf.gst_le_of hMn₄) (t_above hΔ _)
-    (l := .enter_next i v V x) trivial hi (G := fun st => Entered st i V) (fun j hj hcj => by
-      by_cases hG : Entered (r.at' j) i V
-      · exact Or.inl hG
-      · right
-        obtain ⟨W, hW⟩ := hf.started i hi j (le_trans hMn₄ hj)
-        obtain ⟨C, hC⟩ := inView_exists (r.reachable j) i W hW
-        have hc5 : r.clk j < r.clk m + 5 • Δ :=
-          hcj ▸ lt_of_le_of_lt hc₄ (t_lt hΔ _ (by decide))
-        have hCV : vord.lt C V := vlt_of_le_of_ne (hf.le5 hi hc5 hC.1) (fun h => hG (h ▸ hC.1))
-        exact (enter_next_enabled_iff _ i v V x).mpr ⟨hi, hf.nostop i hi j,
-          ⟨C, hC, vle_of_lt_next hnx hCV⟩, hnx, fun P => ⟨hhq.honestQuorum,
-            hhq.honestQuorum_supermajority, fun S hS => hn₄ (S, P) (hhq.honestQuorum_correct S hS) j hj⟩⟩)
-  exact ⟨j₃, le_trans hMn₄ hj₃, hcj₃ ▸ hc₄, hE⟩
+  obtain ⟨j, hj, hE⟩ := hf.first.1
+  exact entry_by hΔ hf.adm hf.ne_zero hf.gst_le (le_of_eq hf.clk_M)
+    ⟨j, hj, entered_run r hE hf.le_M⟩ (fun i hi => hf.started i hi M le_rfl)
+    (fun i hi n hc => hf.nostop i hi n (le_trans hc (t_le hΔ.le _ (by decide))))
+    (fun n j W hj hc h => hf.le5 hj (lt_of_le_of_lt hc (t_lt hΔ _ (by decide))) h)
 
 /-- **Step 1 of Lemma 12 (`lem:coda:termination`)**: the correct leader `L`
 of `V` has broadcast `PREPARE(V, x)` by `τ(V) + 2Δ`, and by `τ(V) + 3Δ`
@@ -346,7 +427,7 @@ theorem vote1_by [Fintype node] [Fintype proposer] [ByzNodeSetHonestQuorum node 
       · exact Or.inl hG
       · have hc5 : r.clk j < r.clk m + 5 • Δ := hcj ▸ lt_of_le_of_lt hc₃ (t_lt hΔ _ (by decide))
         obtain ⟨hh, hju⟩ := hn₁ j (le_trans (le_max_left _ _) hj)
-        exact Or.inr ((vote1_enabled_iff _ i V x).mpr ⟨hi, hf.nostop i hi j,
+        exact Or.inr ((vote1_enabled_iff _ i V x).mpr ⟨hi, hf.nostop i hi j hc5.le,
           ⟨entered_run r hE₂ (le_trans (le_max_right _ _) hj), fun W hW => hf.le5 hi hc5 hW⟩,
           ⟨L, hL, hh⟩, hju, fun X hX => hG ⟨X, hX⟩⟩))
   obtain rfl := vote1_is_proposal hf hL hLc hprep hi hX
@@ -380,7 +461,7 @@ theorem vote2_by [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQuorum
     (fun j hj hcj => by
       by_cases hG : SentVote2 (r.at' j) i V
       · exact Or.inl hG
-      · exact Or.inr ((lock_enabled_iff _ i V x g).mpr ⟨hi, hf.nostop i hi j,
+      · exact Or.inr ((lock_enabled_iff _ i V x g).mpr ⟨hi, hf.nostop i hi j (hc5 j hcj).le,
           ⟨entered_run r hE₂ (le_trans (le_max_right _ _) hj), fun W hW => hf.le5 hi (hc5 j hcj) hW⟩,
           ⟨hhq.honestQuorum, hhq.honestQuorum_supermajority, fun S hS =>
             hn₁ S (hhq.honestQuorum_correct S hS) j (le_trans (le_max_left _ _) hj)⟩,
@@ -442,7 +523,7 @@ theorem decides_by [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQuor
           rcases veq_or_eq_of_between hf.next (hC.2 V hEj) (hf.le10 hΔ hi hc10 hC.1) with rfl | rfl
           · exact ⟨_, hC, Or.inl rfl⟩
           · exact ⟨_, hC, Or.inr hf.next⟩
-        exact (decide_enabled_iff _ i V x).mpr ⟨hi, hf.nostop i hi j, hpc,
+        exact (decide_enabled_iff _ i V x).mpr ⟨hi, hf.nostop i hi j (hcj.trans_le hc₃), hpc,
           ⟨hhq.honestQuorum, hhq.honestQuorum_supermajority, fun S hS =>
             hn₁ S (hhq.honestQuorum_correct S hS) j (le_trans (le_max_left _ _) hj)⟩,
           fun X hX => hG ⟨X, hX⟩⟩)
@@ -450,17 +531,21 @@ theorem decides_by [Fintype node] [Fintype proposer] [hhq : ByzNodeSetHonestQuor
 
 end Fresh
 
-/-- **The decision in a good view** (Claim 15 (`clm:coda:prompt_entry`) and
-the proof of Lemma 12 (`lem:coda:termination`)): in an admissible run in
-which no correct validator stops, if `V` is not view 1, its leader is
-correct, its first correct entry is at a state `m` at or after GST, and
-every correct validator has started by `τ(V) = r.clk m`, then every correct
-validator has decided by `τ(V) + 5Δ`. -/
-theorem good_view_decides [Fintype node] [Fintype proposer] [ByzNodeSetHonestQuorum node nodeset nset]
+/-- **The decision in a good view, with a horizon on stopping** (Claim 15
+(`clm:coda:prompt_entry`) and the proof of Lemma 12
+(`lem:coda:termination`)): in an admissible run, if `V` is not view 1, its
+leader is correct, its first correct entry is at a state `m` at or after
+GST, every correct validator has started by `τ(V) = r.clk m`, and no correct
+validator has stopped by `τ(V) + 5Δ`, then every correct validator has
+decided by `τ(V) + 5Δ`. -/
+theorem good_view_decides_by [Fintype node] [Fintype proposer]
+    [ByzNodeSetHonestQuorum node nodeset nset]
     [AddCommMonoid time] [IsOrderedCancelAddMonoid time] {Δ : time} (hΔ : 0 < Δ)
     (hsucc : ViewsHaveSuccessors view) {r : TCodaRun th time} (adm : Admissible Δ r)
-    (hnostop : ∀ i, ¬ nset.is_byz i = true → ∀ n, ¬ HasStopped (r.at' n) i)
-    {V : view} {m : Nat} (hfirst : FirstCorrectEntryAt r V m) (hV : V ≠ vord.zero)
+    {V : view} {m : Nat}
+    (hnostop : ∀ i, ¬ nset.is_byz i = true → ∀ n, r.clk n ≤ r.clk m + 5 • Δ →
+      ¬ HasStopped (r.at' n) i)
+    (hfirst : FirstCorrectEntryAt r V m) (hV : V ≠ vord.zero)
     (hg : r.gst ≤ r.clk m) (hL : CorrectLeader th V)
     (hst : ∀ i, ¬ nset.is_byz i = true → ∃ n, r.clk n ≤ r.clk m ∧ Started (r.at' n) i) :
     ∀ i, ¬ nset.is_byz i = true →
@@ -477,6 +562,23 @@ theorem good_view_decides [Fintype node] [Fintype proposer] [ByzNodeSetHonestQuo
   obtain ⟨L, hLl, hLc⟩ := hL
   obtain ⟨x, ⟨n₀, -, -, hprep⟩, hjust⟩ := leader_justified hΔ hf hLl hLc
   exact decides_by hΔ hf (vote2_by hΔ hf (vote1_by hΔ hf hLl hLc hprep hjust))
+
+/-- **The decision in a good view** (Claim 15 (`clm:coda:prompt_entry`) and
+the proof of Lemma 12 (`lem:coda:termination`)): in an admissible run in
+which no correct validator stops, if `V` is not view 1, its leader is
+correct, its first correct entry is at a state `m` at or after GST, and
+every correct validator has started by `τ(V) = r.clk m`, then every correct
+validator has decided by `τ(V) + 5Δ`. -/
+theorem good_view_decides [Fintype node] [Fintype proposer] [ByzNodeSetHonestQuorum node nodeset nset]
+    [AddCommMonoid time] [IsOrderedCancelAddMonoid time] {Δ : time} (hΔ : 0 < Δ)
+    (hsucc : ViewsHaveSuccessors view) {r : TCodaRun th time} (adm : Admissible Δ r)
+    (hnostop : ∀ i, ¬ nset.is_byz i = true → ∀ n, ¬ HasStopped (r.at' n) i)
+    {V : view} {m : Nat} (hfirst : FirstCorrectEntryAt r V m) (hV : V ≠ vord.zero)
+    (hg : r.gst ≤ r.clk m) (hL : CorrectLeader th V)
+    (hst : ∀ i, ¬ nset.is_byz i = true → ∃ n, r.clk n ≤ r.clk m ∧ Started (r.at' n) i) :
+    ∀ i, ¬ nset.is_byz i = true →
+      ∃ n y, r.clk n ≤ r.clk m + 5 • Δ ∧ HasDecided (r.at' n) i y :=
+  good_view_decides_by hΔ hsucc adm (fun i hi n _ => hnostop i hi n) hfirst hV hg hL hst
 
 end GoodView
 
@@ -501,3 +603,15 @@ info: 'Coda.good_view_decides' depends on axioms: [propext, Classical.choice, Qu
 -/
 #guard_msgs in
 #print axioms Coda.good_view_decides
+
+/--
+info: 'Coda.good_view_decides_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.good_view_decides_by
+
+/--
+info: 'Coda.entry_by' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Coda.entry_by
