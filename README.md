@@ -19,8 +19,18 @@ broadcasts (Lemma 9) with the counting form of the view-change rule. Not formali
 Lemma 10, which counts words of an implementation's memory. Four runs
 show that the premises of the timed results can hold together, one of
 them a run of the composed system in which Coda runs.
-Section 6 of the paper (the Conductor) is out of scope.
+On `master`, Section 6 of the paper (the Conductor) is out of scope.
 [docs/Status.md](docs/Status.md) says exactly where the work stands.
+
+**The fixed schedule (branch `fixed-schedule`).** A change to the protocol
+that replaces the Conductor's outline by a gate on a schedule fixed from
+genesis, with validators that are behind *declining* a slot, is formalized
+on its own branch: the gate, declining in Quantum Chorus, the glue and the
+composed system of one Quantum Chorus over Coda per slot, with safety of the
+logs, bounded concurrency, and liveness, recovery and censorship resistance
+within a constant. The constant rests on a premise about Coda's timers that
+the paper does not state. The change, its claims and where it departs from
+the paper: [docs/FixedSchedule.md](docs/FixedSchedule.md).
 
 ## What to read
 

@@ -4,9 +4,16 @@ Read this first when resuming. The design is [Design.md](Design.md); this
 file says where the work stands and what comes next. Update it at the end
 of every session.
 
-## Where things stand (2026-12-05)
+## Where things stand (2026-12-07)
 
-* **Repository**: `github.com/larskuhtz/quantum-cadence`, branch `master`.
+* **Repository**: `github.com/larskuhtz/quantum-cadence`. `master` has the
+  paper's protocol, one slot of Quantum Chorus over Coda. The branch
+  `fixed-schedule` (a stack of stage branches, `fixed-schedule-f0` …
+  `fixed-schedule-x4`) has the protocol on a fixed slot schedule: the gate,
+  declining, the glue, range messages, and the composed system with its
+  timed claims. Its specification and stage plan is
+  [FixedSchedule.md](FixedSchedule.md); every stage of its §9 is done, the
+  composed witness (X3) as noted under "What is proven".
 * **Paper target**: commit `4e799f2` of the paper repository (Design §0).
 * **Design**: written ([Design.md](Design.md)) and reviewed once against
   the paper, action by action and statement by statement
@@ -32,7 +39,59 @@ of every session.
 
 Proven so far, each pinned at `[propext, Classical.choice, Quot.sound]` or
 fewer; the index page [QuantumCadence.lean](../QuantumCadence.lean) lists
-each result with its statement:
+each result with its statement.
+
+**On a fixed schedule** ([FixedSchedule.md](FixedSchedule.md); the stage
+reports in [dev/](dev/) name the files):
+
+* **The gate** ([Gate.lean](../QuantumCadence/Gate.lean) and its family;
+  [dev/GateReport.md](dev/GateReport.md)): the orchestrator's contract
+  (`Gate.orchestratorSafety`), boundedness at `B`, and in rely form
+  totality, completion by `T_s + Λ` and recovery; its full contract instance
+  through the join; a witness run of all its premises at once.
+* **Declining in Quantum Chorus**
+  ([QChorus.lean](../QuantumCadence/QChorus.lean);
+  [dev/DeclineReport.md](dev/DeclineReport.md)): the input `decline`, the
+  guards of FixedSchedule.md §2.2, seven new safety properties (quiescence,
+  no fallback step without participating, the decline vote is empty, only
+  the empty outcome without participating, exclusion, the halted
+  validator's quorum), every cell re-solved cold; every theorem of `master`
+  keeps its statement except Lemma 3, which takes `0 < Δ` (F-C2-1, below).
+  The timed claims with declining: Claim 2 and halting totality with
+  "active", empty termination, slot totality, bounded halting
+  (`4Δ + ℓ_fb`) and slot halting, the last two over any fallback consensus
+  with a latency constant; witnesses with declining validators.
+* **Coda's latency constant** ([Coda/Latency.lean](../QuantumCadence/Coda/Latency.lean);
+  [dev/CodaLatencyReport.md](dev/CodaLatencyReport.md)):
+  `ℓ_fb = (9k + 5)Δ` at the leader-rotation window `k`, under the new
+  premise (T-bounded) (finding P6, below); the contract's temporal level has
+  the constant as a field, and Coda's instance and the ideal fallback's
+  meet it; a witness with a view entered before GST.
+* **The glue and system safety** ([Glue.lean](../QuantumCadence/Glue.lean),
+  [Composed/System.lean](../QuantumCadence/Composed/System.lean);
+  [dev/GlueReport.md](dev/GlueReport.md)): the slot consensus contract and
+  Quantum Chorus's instance; logs agree position by position and have no
+  gap; a log exists at every reachable state; bounded concurrency at the
+  state level; no contract hypothesis.
+* **Range messages, blocks, the certificate**
+  ([Batching.lean](../QuantumCadence/Batching.lean),
+  [Blocks.lean](../QuantumCadence/Blocks.lean),
+  [QChorus/Certificate.lean](../QuantumCadence/QChorus/Certificate.lean);
+  [dev/BlocksReport.md](dev/BlocksReport.md)): the batching lemma in the
+  network shape of (N-delivery); block safety and block numbers, at one
+  state and across two times; a collection of `Finalized` messages from
+  `f+1` validators determines the slot's outcome.
+* **The composed timed claims**
+  ([Composed/](../QuantumCadence/Composed/Liveness.lean);
+  [dev/ComposedReport.md](dev/ComposedReport.md)): the gate's relies
+  discharged at `d_tot = 3Δ` and `Λ = 9Δ + (9k + 5)Δ`; Liveness (every slot
+  in every correct log and halted in by `T_s + Λ`), Recovery (every slot
+  from `GST + Λ` on is timely, under `Δ + Λ ≤ B·τ`), Censorship resistance
+  and its block form, bounded concurrency (at most `B` unhalted instances
+  participated in, Coda only in those), the decline window and the
+  delivery of decline votes through ranges.
+
+**One slot** (the paper's protocol, as on `master`):
 
 * **The composed system, safety**
   ([System.lean](../QuantumCadence/System.lean)): every safety property of
@@ -202,6 +261,37 @@ each result with its statement:
   slowest solver cell took 43 s of the 180 s budget on this machine (16
   cores, 6 jobs). CI's slower machines are the open risk, below.
 
+Open on the fixed schedule (the independent reading after C4,
+[dev/ReadingAfterC4.md](dev/ReadingAfterC4.md), found no break and the gaps
+below; the stage reports add the rest):
+
+* **The composed witness** (stage X3): one configuration and one run of the
+  composed system meeting every premise of the composed claims at once.
+  `Composed.witness_reachable` is only an initial state, at a configuration
+  that does not meet `Composed.ProposersAgree`.
+* **The per-slot witnesses run at one instant** (reading G1): clock 0 is
+  `D` and GST, no validator is Byzantine, and nobody inputs to Coda, so the
+  fallback part is admissible for the bound for lack of an input. Not
+  witnessed: the mixed case of FixedSchedule.md §4.3 (a slot that goes to
+  Coda while some correct validators have only declined), a fallback path
+  in which Coda's bound is used, and the run that needs the third `Δ` of
+  slot totality (a halt before `D`).
+* **The gate's witness is the eager run** (reading G6): no laggard, no
+  stall.
+* **Two wording points of the reading** stay as they are: the batching
+  lemma stops at arrival, and its link to (N-delivery) is
+  `Composed.decline_votes_delivered` (W3); the new `sat trace`s pass a
+  threshold with one reception per validator, as the existing ones do (W4).
+* **One leader schedule for every slot's Coda.** The fallback consensus is
+  one class instance, so Coda's configuration is shared by all slots; a
+  rotation that depends on the slot is not expressible
+  ([dev/GlueReport.md](dev/GlueReport.md) §3, item 2). No claim depends on
+  it.
+* **Antecedents stronger than the proofs use.** Empty termination asks
+  that no correct validator participates before `max(t, GST) + 2Δ`; the
+  proof uses it up to `max(t, GST) + Δ`. The statement keeps
+  FixedSchedule.md's form.
+
 Open after the audit of the Coda model
 ([dev/AuditCoda.md](dev/AuditCoda.md): no place where the model is narrower
 than Algorithm 2, no statement weaker than the paper's lemma):
@@ -307,10 +397,18 @@ Open after S5 ([dev/CodaReport.md](dev/CodaReport.md)):
   proven.
 * The word count of Lemma 10 (`lem:coda:memory_complexity`): its formal
   content here is the two-view window and the echo count.
-* Section 6 (the Conductor), hiding, quiescence, the retrieval mechanism:
-  Design §0.
+* Section 6 (the Conductor) as the paper outlines it (windows, a
+  signature-free ACS, `FinalizedUpTo`): on `master` out of scope; on the
+  fixed-schedule branch replaced by the gate, which is not the paper's
+  outline (Design §0).
+* Hiding and the retrieval mechanism: Design §0. What the fixed schedule
+  leaves unmodelled (local work of catching up, memory for declined slots,
+  retransmission of ranges, when a slot's broadcasts end): FixedSchedule.md
+  §8.
 * Slot safety (Section 4.2: "a finalized block carries the slot's number",
-  which "holds trivially"): the model has one slot and no slot numbers.
+  which "holds trivially"): on `master` the model has one slot and no slot
+  numbers; on the fixed-schedule branch the logs carry slot numbers and
+  agree position by position.
 
 ## Findings about the paper
 
@@ -349,6 +447,62 @@ authors yet.
   Section 5.1 (a timer is constrained only from GST on). The two readings
   differ only before GST, where a drifting validator could vote early; no
   timely-slot result is affected.
+* **P6 (Coda has no latency constant under the paper's premises).** The
+  paper expects a constant grace period after GST (Section 3
+  (`sec:model`), Section 6 (`sec:conductor`)), and every bound with a
+  constant on the fixed schedule contains one for Coda. Under the paper's
+  timer premise, as Design §7.1 states it ((T-punctual): a timer started
+  before GST expires at some time), there is none: in a run in which every
+  correct validator has entered a view with a Byzantine leader before GST
+  and the leader proposes nothing, nothing happens until those timers
+  expire, which may be arbitrarily late after GST; the decision comes, as
+  Lemma 12 (`lem:coda:termination`) says, arbitrarily late. **Led to the
+  premise (T-bounded)** (`Coda.TimerBounded`): a view timer of a correct
+  validator that entered its view before GST has expired by `GST + 5Δ`. It
+  follows from "drift-free clocks after GST" (Section 5.1
+  (`sec:coda:description`)) if a timer running at GST shows a non-negative
+  elapsed time then, which the paper does not say. Under it Coda decides
+  within `(9k + 5)Δ` of the last input after GST (`Coda.bounded_decision`).
+  Only the claims with a constant take it (`Composed.CodaBounded`); the
+  eventual forms do not ([FixedSchedule.md](FixedSchedule.md) §6).
+
+Findings of the fixed-schedule stages, about the rules or the statements
+of [FixedSchedule.md](FixedSchedule.md) (each changed there first):
+
+* **F-C2-1 (Lemma 3 takes `0 < Δ`).** With `decline`, a correct validator
+  of a timely slot at `Δ = 0` can decline at `D` and participate at `D`,
+  and its `⊥` vote can keep a correct proposer's root out of the finalized
+  meta-block (argued, not checked by a trace). **Led to** the hypothesis
+  `0 < Δ` in `QChorus.ProposalInclusionClaim`, `System.proposal_inclusion`
+  and `System.PaperSetting.proposal_inclusion`, as every sibling claim has
+  it ([dev/DeclineReport.md](dev/DeclineReport.md), C2 §3).
+* **F-C3-1 (slot totality takes (S-clock)).** "A decline happens at `D` or
+  later" is the guard of `decline` read on the run's clock, so the clock
+  must be the model's `now`. **Led to** `SClock` among the premises of
+  `QChorus.SlotTotalityClaim`; it is a premise of the per-slot
+  admissibility already, so the composed claims gain nothing (C3 §4).
+* **F-C4-1 (sign conditions).** The bounded claims are generic in a time
+  domain that may have negative elements, and are false at a negative
+  latency or tolerance. **Led to** `0 ≤ ℓ` in `QChorus.BoundedHaltingClaim`
+  and `QChorus.SlotHaltingClaim`, and `0 ≤ d` in the latter: conditions on
+  the constants, like `0 < Δ`, which hold where the claims are used (C4
+  §4).
+* **F-X2-1 (a root passes the check).** A correct proposer participates
+  only through `propose`, which needs a root that passes the decode check;
+  without one, a proposer that opens a slot before its deadline is never
+  active, and Liveness fails. **Led to** the configuration condition
+  `Composed.RootAvailable` in `Composed.Configured`; "proposing at the
+  opening" is then a theorem, not a premise
+  ([dev/ComposedReport.md](dev/ComposedReport.md) §4).
+* **The gate's punctual opening is derived** (stage O2). The Cadence
+  formalization assumed it ((P-open)); here the gate has this project's
+  timing model, (O-eager) (the gate's (L-eager)) and the gate's (S-clock),
+  and punctual opening is `Gate.open_punctual`, weaker before GST, as for
+  the consensus models. **Led to** three sign conditions on the gate's
+  timed claims: a time without a last instant (`NoMaxOrder`; without a
+  later time (O-eager) forces nothing), and `0 ≤ Λ` (with `0 ≤ Δ` for
+  Completion) in place of the Cadence formalization's `0 ≤ Δ + Λ`
+  ([dev/GateReport.md](dev/GateReport.md) §2).
 
 ## Stages
 
@@ -374,16 +528,25 @@ its model edits into one cold re-solve.
 S8 and S10 are the bulk of the effort. S5 and S6 can run in parallel once
 S4 is done; their re-solves are serialised.
 
+The stages of the fixed-schedule branch (F0, O1, O2, C2, C3, C4, K, X1, X2,
+X3, X5, X4), with their content and exit criteria, are
+[FixedSchedule.md](FixedSchedule.md) §9.
+
 ## Open questions for the owner
 
-1. Scope: the Conductor (Section 6) is treated as out of scope because the
-   paper specifies no algorithm and states no lemma for it.
+1. Scope: on `master` the Conductor (Section 6) is out of scope because the
+   paper specifies no algorithm and states no lemma for it; the
+   fixed-schedule branch replaces it by the gate (Design §0).
 2. The premise (L-instant) and finding P1: is the same-instant ordering the
    authors' intent, and should the paper say so?
 
 3. GitHub Pages: the workflow publishes the guide of `master` only once
    Pages is enabled (Settings → Pages → Source: GitHub Actions). Until then
    the rendered guide is an artifact of each run.
+4. The fixed-schedule branch: the questions of
+   [FixedSchedule.md](FixedSchedule.md) §10. The one with the widest
+   consequence is (T-bounded) (P6 above): every constant of the composed
+   claims rests on it.
 
 Answered (2026-12-05): the containerized build stays; the upstream
 repository exists.
@@ -458,3 +621,18 @@ repository exists.
   static HTML, fails closed and reuses the locality check's parser. Not yet
   looked at in a browser by the session that built it: the maps were
   checked as rendered pictures, the pages as text.
+* 2026-12-07 — the fixed schedule, on the branch `fixed-schedule`. The
+  specification [FixedSchedule.md](FixedSchedule.md) written (F0) from the
+  proposal for Cadence and an adversarial reading of its rules; then the
+  stages, each on its own stacked branch and volume: the gate ported from
+  the Cadence formalization with this project's timing model (O1, O2);
+  declining in Quantum Chorus, re-solved cold (C2); the weaker (N-delivery),
+  Claim 2 and halting with "active", empty termination and slot totality
+  (C3); bounded halting and slot halting over a fallback latency (C4);
+  Coda's latency constant under (T-bounded), and the contract field (K);
+  the slot consensus contract, the glue and system safety (X1); batching,
+  blocks and the certificate (X5); the composed timed claims (X2); the
+  documents and the guide (X4). Findings: P6 and (T-bounded) (K); F-C2-1,
+  F-C3-1, F-C4-1, F-X2-1; the gate's punctual opening derived (O2). An
+  independent reading after C4 found no break; X2 closed four of its gaps
+  ([dev/ReadingAfterC4.md](dev/ReadingAfterC4.md)).
