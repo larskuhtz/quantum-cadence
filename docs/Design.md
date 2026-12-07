@@ -1032,7 +1032,7 @@ their own, in the same forms:
 | (S-clock), the gate's | `Gate.SClock`: the run's clock is the gate's `now`, and no `tick` jumps over a slot's starting time | "validators have synchronized clocks" |
 | (G-eager) | `Composed.GEager`: while a handler of the glue of a correct validator is enabled, the next step happens no later than `max(now, GST)` | as (L-eager), over the glue's rules (FixedSchedule.md §2.3) |
 | (G-decline) | `Composed.GDecline`: by `max(GST, D_s)` every correct validator has opened slot `s` or declined it | the glue's rule "when `D_s` passes and `s` is not opened, decline", on synchronized clocks |
-| per-slot admissibility | `Composed.SlotAdmissible`: once a correct validator is active in slot `s`, the run of `s`'s instance meets (N-delivery), (L-eager) and (S-clock), and its Coda part is admissible with (T-bounded) (`Composed.CodaBounded`) | the premises above, for each instance; "active", since a declined instance takes steps |
+| per-slot admissibility | `Composed.SlotAdmissible`: once a correct validator is active in slot `s`, the instance is stepped infinitely often (`Composed.SlotScheduled`), the run of `s`'s instance meets (N-delivery), (L-eager) and (S-clock), and its Coda part is admissible with (T-bounded) (`Composed.CodaBounded`) | the premises above, for each instance; "active", since a declined instance takes steps. The scheduling condition is not the paper's: an instance's part is read at its own steps, and a run of it is infinite. It constrains the scheduler only: a `tick` of the instance to the run's clock is always enabled and changes only the instance's clock, so interleaved idle ticks meet it, and the conclusions are read at indices of the composed run. The witness meets it by a dovetail |
 | (L-instant) on timely slots | `Composed.LInstantTimely`: the instance of a timely slot meets (L-instant); taken by censorship resistance only | as (L-instant) |
 
 `Composed.Premises` is the conjunction of (G-eager), (G-decline), the
@@ -1059,7 +1059,7 @@ so they show in its statement:
 | for Lemma 7 (`lem:qv:acc-half`) only: the quorum predicates are counts at `n = 3f+1` (`QuorumCounts f`), and at most `⌊f/2⌋` validators are Byzantine (`FewFaults f`) | the lemma counts votes; the models keep thresholds first-order |
 | for the bounded claims: `0 ≤ ℓ_fb`, and for `slot_halting` `0 ≤ d` | sign conditions on constants, like `0 < Δ` (below) |
 | for the gate's timed claims: the gate `B ≥ 1` slots wide (`Gate.GateWidth B`, `1 ≤ B`), starting times that do not decrease, a run that begins no later than slot 1's start, `0 ≤ d`, `0 ≤ Λ` (Completion also `0 ≤ Δ`, Recovery also `0 ≤ τ`), a time without a last instant (`NoMaxOrder time`) | the gate's rule and schedule; sign conditions; without a later time (O-eager) forces nothing, as for (L-eager) and `0 < Δ` ([dev/GateReport.md](dev/GateReport.md) §2) |
-| for the composed claims: `Composed.Configured` — a gate `B ≥ 1` wide, starting times `τ ≥ 0` apart, the run beginning no later than slot 1's start, every slot on the schedule (`OnSchedule`: `D_s = start(s) + Δ` and (S-config) at every slot), the glue's proposers the instances' (`ProposersAgree`), a root that passes the check (`RootAvailable`), (L-rotation) at the window `k` of Coda's leader schedule; for Recovery and Censorship resistance `Δ + Λ ≤ B·τ` | the configuration of FixedSchedule.md §5.2. `RootAvailable` is needed by Liveness: a correct proposer participates only through `propose`, which needs a root that passes the check, and a proposer that opens a slot before its deadline cannot decline it (finding F-X2-1 in [Status.md](Status.md)). `NoMaxOrder` follows from `0 < Δ` there |
+| for the composed claims: `Composed.Configured` — a gate `B ≥ 1` wide, starting times `τ` apart with `0 ≤ τ` (at `τ = 0` no run meets `Composed.Premises`, since (G-decline) would ask infinitely many openings or declines by one time on an unbounded clock, and the timed claims are vacuous there), the run beginning no later than slot 1's start, every slot on the schedule (`OnSchedule`: `D_s = start(s) + Δ` and (S-config) at every slot), the glue's proposers the instances' (`ProposersAgree`), a root that passes the check (`RootAvailable`), (L-rotation) at the window `k` of Coda's leader schedule; for Recovery and Censorship resistance `Δ + Λ ≤ B·τ` | the configuration of FixedSchedule.md §5.2. `RootAvailable` is needed by Liveness: a correct proposer participates only through `propose`, which needs a root that passes the check, and a proposer that opens a slot before its deadline cannot decline it (finding F-X2-1 in [Status.md](Status.md)). `NoMaxOrder` follows from `0 < Δ` there |
 
 Notes on the forms.
 
@@ -1240,6 +1240,10 @@ them) are over `Composed.Premises` and `Composed.Configured` (§7.1), with
 * `Composed.boundedConcurrency` — a state property: a correct validator
   participates in at most `B` instances it has not halted in, and has given
   the fallback consensus an input only in instances it participates in;
+* `Composed.totality` — the openings of every slot by correct validators
+  are within `d_tot = 3Δ` of one another after GST, and every correct
+  validator opens every slot by `T_s + Λ`: no slot is skipped; the gate's
+  Totality and Completion with their relies discharged;
 * `Composed.liveness` — every slot `s` is in every correct log, and halted
   in by every correct validator, by `T_s + Λ`; no parameter assumption;
 * `Composed.recovery` — under `Δ + Λ ≤ B·τ`, every slot starting at or
@@ -1256,8 +1260,8 @@ regular run at `Δ = τ = 1`, `k = 2`, `B = 33`, in which GST is 0, every slot
 is opened at its starting time and ends on the fast path, and nobody
 declines. Its instances are stepped forever, through a dovetail, because
 the composed run reads an instance at its own steps and asks for
-infinitely many of them
-([dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §3). A
+infinitely many of them (`Composed.SlotScheduled`, §7.1;
+[dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §3). A
 composed run with a stall and declines is not built.
 
 Blocks ([Blocks.lean](../QuantumCadence/Blocks.lean)): a block is a log
