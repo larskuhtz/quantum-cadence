@@ -12,7 +12,7 @@
 #
 # Before the build, three checks on the checkout that need no Lean: the
 # paper citations against the label map, the relative links, and the
-# locality rules of the two models.
+# locality rules of the model files.
 #
 # After it, the guide (docs/guide/, a Verso document) is built against the
 # modules just verified. That is a check too: the guide resolves every
@@ -71,6 +71,7 @@ jobs:
           scripts/locality-test.sh
           python3 scripts/locality.py QuantumCadence/QChorus.lean
           python3 scripts/locality.py QuantumCadence/Coda.lean
+          python3 scripts/locality.py QuantumCadence/Gate.lean
 
       # The runner ships with about 14 GB free; the image is about 13 GB on
       # disk and the named volume gets a copy of its dependency tree. Remove
