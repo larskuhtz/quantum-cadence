@@ -27,6 +27,8 @@ Each field and what discharges it.
 * **`agreement`, `finalize_once`** — `safety [agreement]` and
   `safety [finalize_once]`, through their reachability projections in
   [Certify.lean](Certify.lean).
+* **`halted_finalized`** — `safety [halted_holds_quorum]`, whose quorum
+  is for the meta-block the halted validator finalized.
 * **`finalized`, `halted`, `participating`, `declined`** — the rows
   `local_finalized`, `local_halted`, `local_participating`,
   `local_declined`; their monotonicity and initial values are Veil's
@@ -287,6 +289,9 @@ noncomputable def slotConsensusSafety (th : slot → QTheory) :
   init_halted _ i h hh := by simp [QChorus.local_halted.init h.2 i] at hh
   agreement _ hr i j x y hi hj hx hy := reachable_agreement hr i j x y ⟨hi, hj, hx, hy⟩
   finalize_once _ hr i x y hi hx hy := reachable_finalize_once hr i x y ⟨hi, hx, hy⟩
+  halted_finalized _ hr i hi hh :=
+    let ⟨x, _, hx, _⟩ := reachable_halted_holds_quorum hr i ⟨hi, hh⟩
+    ⟨x, hx⟩
   participate p i p' := p'.1 = p.1 ∧ (QSys).tr (th p.1) p.2 (.participate i) p'.2
   propose p i v p' := p'.1 = p.1 ∧ ∃ q, (QSys).tr (th p.1) p.2 (.propose i q v) p'.2
   decline p i p' := p'.1 = p.1 ∧ ∃ e, (QSys).tr (th p.1) p.2 (.decline i e) p'.2

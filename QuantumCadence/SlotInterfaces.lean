@@ -375,6 +375,9 @@ instance, and its broadcasts stay alive
   meta-blocks (Lemma 1 (`lem:qv:agreement`));
 * **`finalize_once`** — a correct validator finalizes at most one
   meta-block;
+* **`halted_finalized`** — a correct validator that has halted has
+  finalized (Algorithm 1, line 76 (`ln:qv:halt`): the halting rule finalizes
+  if the validator has not);
 * **the outputs stand** (`finalized_mono`, `halted_mono`) and are empty
   initially (`init_finalized`, `init_halted`);
 * **the inputs' records and frames**: each input is a transition of the
@@ -426,6 +429,11 @@ class SlotConsensusSafety (slot validator proposal mb state : Type)
       (`sec:qv:description`), "finalizes at most once"). -/
   finalize_once : ∀ st, reachable st → ∀ i x y, ¬ byz i →
     finalized st i x → finalized st i y → x = y
+  /-- **A halted validator has finalized** (Algorithm 1, line 76
+      (`ln:qv:halt`)): the halting rule finalizes the meta-block of the
+      `Finalized` messages it counts if the validator has not finalized
+      yet. -/
+  halted_finalized : ∀ st, reachable st → ∀ i, ¬ byz i → halted st i → ∃ x, finalized st i x
 
   /-- Input `participate()` at `i`: a validator that is not a proposer of
       the slot starts participating. -/
@@ -514,3 +522,141 @@ class SlotConsensusSafety (slot validator proposal mb state : Type)
   init_declined : ∀ st i, init st → ¬ declined st i
   /-- Initially nobody has proposed. -/
   init_proposed : ∀ st i P, init st → ¬ proposed st i P
+
+/-! ## The temporal level of the slot consensus
+
+What the gate's relies need of one slot's instance
+([FixedSchedule.md](../docs/FixedSchedule.md) §3.1, §4.2, §4.3): its
+halting is total, and bounded once every correct validator is active. Both
+in rely form, over the fragment's own observables and a deadline per slot,
+with the caller's side stated as conditions on the run that the composition
+discharges (`SlotConsensusSafety.NoEarlyStart`,
+`SlotConsensusSafety.PunctualActivity`,
+`SlotConsensusSafety.SyncParticipationWithin`).
+
+## Obligations of `SlotConsensusTemporal`
+
+Over timed runs ([Run.lean](Run.lean)) of the transition system the
+fragment fixes; consumed in plain Lean only.
+
+* **`slot_totality`, `d_tot`** — if a correct validator has halted at `t`,
+  every correct validator has halted by `max(t, GST) + d_tot`, under *no
+  start before `D − Δ`* and *punctual activity*. The form of (R-tot) the gate
+  consumes ([FixedSchedule.md](../docs/FixedSchedule.md) §4.2);
+* **`slot_halting`, `d_sync`, `ℓ_slot`** — if every correct validator is
+  active by `t`, every correct validator has halted by
+  `max(t, GST, D) + ℓ_slot`, under synchronized participation at tolerance
+  `d_sync`. The form of (R-fin) the gate consumes
+  ([FixedSchedule.md](../docs/FixedSchedule.md) §4.3).
+
+`QChorus.slotConsensusTemporal` ([QChorus/SlotTemporal.lean](QChorus/SlotTemporal.lean))
+proves both for Quantum Chorus, with `d_tot = 3Δ` and
+`ℓ_slot = 2Δ + d_sync + 4Δ + ℓ_fb`, and `QChorus.slotConsensusFull` is the
+full contract, built only by `slotConsensus_of_temporal`. -/
+
+namespace SlotConsensusSafety
+
+section
+variable {slot validator proposal mb state time : Type} [tord : TotalOrder time] [Add time]
+  {byz : validator → Prop}
+
+/-- **No start before `D − Δ`**, the caller condition
+([FixedSchedule.md](../docs/FixedSchedule.md) §5.2): a correct validator
+that participates at index `n` has `D ≤ clk n + Δ`, where `D` is the
+deadline of the slot the instance belongs to. A caller that opens a slot no
+earlier than its starting time `D − Δ` meets it. -/
+def NoEarlyStart (S : SlotConsensusSafety slot validator proposal mb state byz)
+    (deadline : slot → time) (Δ : time) (r : TimedRun state time S.init S.trans) : Prop :=
+  ∀ n i, ¬ byz i → S.participating (r.at' n) i →
+    TotalOrder.le (deadline (S.tag (r.at' n))) (r.clk n + Δ)
+
+/-- **Punctual activity**, the caller condition
+([FixedSchedule.md](../docs/FixedSchedule.md) §5.2, (G-decline)): every
+correct validator participates or has declined by `max(GST, D)`, where `D`
+is the deadline of the slot the instance belongs to. A caller that declines
+a slot it has not opened when the slot's deadline passes meets it. -/
+def PunctualActivity (S : SlotConsensusSafety slot validator proposal mb state byz)
+    (deadline : slot → time) (r : TimedRun state time S.init S.trans) : Prop :=
+  ∀ i, ¬ byz i → ∃ T, OrchestratorSafety.IsLater r.gst (deadline (S.tag (r.at' 0))) T ∧
+    r.byTime T (fun st => S.participating st i ∨ S.declined st i)
+
+/-- **Synchronized participation at tolerance `d`**, the caller condition
+([FixedSchedule.md](../docs/FixedSchedule.md) §5.2): once a correct
+validator participates, at index `n`, every correct validator participates
+by `max(clk n, GST) + d`. A caller whose openings of the slot are
+synchronized within `d` meets it. -/
+def SyncParticipationWithin (S : SlotConsensusSafety slot validator proposal mb state byz)
+    (r : TimedRun state time S.init S.trans) (d : time) : Prop :=
+  ∀ n i, ¬ byz i → S.participating (r.at' n) i →
+    ∀ j, ¬ byz j → r.byGstBound (r.clk n) d (fun st => S.participating st j)
+
+end
+
+end SlotConsensusSafety
+
+/-- **The temporal level of the slot consensus**, over a safety instance
+`S`, at the network's delay bound `Δ`. -/
+class SlotConsensusTemporal (slot validator proposal mb state time : Type)
+    [TotalOrder time] [Add time] (byz : validator → Prop) (Δ : time)
+    [S : SlotConsensusSafety slot validator proposal mb state byz] where
+  /-- The executions under which the temporal guarantees hold, defined by the
+      implementation: its timing model. -/
+  Admissible : TimedRun state time S.init S.trans → Prop
+  /-- The deadline `D` of each slot. A state carries its slot (`S.tag`). -/
+  deadline : slot → time
+
+  /-- The halting totality latency `d_tot`. -/
+  d_tot : time
+  /-- **Slot totality**, in rely form — if a correct validator has halted, at
+      index `n`, every correct validator has halted by
+      `max(clk n, GST) + d_tot`; under the caller's *no start before
+      `D − Δ`* and *punctual activity*. Halting needs no participation: a
+      validator that has only declined finalizes and halts through the
+      `Finalized` messages it counts
+      ([FixedSchedule.md](../docs/FixedSchedule.md) §4.2). -/
+  slot_totality : ∀ r : TimedRun state time S.init S.trans, Admissible r →
+    S.NoEarlyStart deadline Δ r → S.PunctualActivity deadline r →
+    ∀ n h, ¬ byz h → S.halted (r.at' n) h →
+      ∀ i, ¬ byz i → r.byGstBound (r.clk n) d_tot (fun st => S.halted st i)
+
+  /-- The tolerance of synchronized participation at which `slot_halting` is
+      promised. -/
+  d_sync : time
+  /-- The halting latency `ℓ_slot` once every correct validator is active. -/
+  ℓ_slot : time
+  /-- **Slot halting**, in rely form — if every correct validator
+      participates or has declined by `t`, every correct validator has halted
+      by `max(t, GST, D) + ℓ_slot`; under the caller's synchronized
+      participation at tolerance `d_sync`
+      ([FixedSchedule.md](../docs/FixedSchedule.md) §4.3). -/
+  slot_halting : ∀ r : TimedRun state time S.init S.trans, Admissible r →
+    S.SyncParticipationWithin r d_sync →
+    ∀ t, (∀ i, ¬ byz i → r.byTime t (fun st => S.participating st i ∨ S.declined st i)) →
+    ∀ i, ¬ byz i → ∃ u T, OrchestratorSafety.IsLater t r.gst u ∧
+      OrchestratorSafety.IsLater u (deadline (S.tag (r.at' 0))) T ∧
+      r.byTime (T + ℓ_slot) (fun st => S.halted st i)
+
+/-- **The slot consensus in full**: a safety fragment together with a
+temporal level about it. -/
+class SlotConsensus (slot validator proposal mb state time : Type)
+    [TotalOrder time] [Add time] (byz : validator → Prop) (Δ : time) extends
+    SlotConsensusSafety slot validator proposal mb state byz,
+    SlotConsensusTemporal slot validator proposal mb state time byz Δ
+
+/-- **The join**: a proven safety fragment and a temporal level about it
+give the full contract. Nothing is restated: the instance is
+`{ safetyInstance, temporalInstance with }`. -/
+@[implicit_reducible]
+def slotConsensus_of_temporal {slot validator proposal mb state time : Type}
+    [TotalOrder time] [Add time] {byz : validator → Prop} {Δ : time}
+    (S : SlotConsensusSafety slot validator proposal mb state byz)
+    (T : @SlotConsensusTemporal slot validator proposal mb state time _ _ byz Δ S) :
+    SlotConsensus slot validator proposal mb state time byz Δ :=
+  { S, T with }
+
+/-- The join hands back exactly the safety fragment it was given. -/
+theorem slotConsensus_of_temporal_toSafety {slot validator proposal mb state time : Type}
+    [TotalOrder time] [Add time] {byz : validator → Prop} {Δ : time}
+    (S : SlotConsensusSafety slot validator proposal mb state byz)
+    (T : @SlotConsensusTemporal slot validator proposal mb state time _ _ byz Δ S) :
+    (slotConsensus_of_temporal S T).toSlotConsensusSafety = S := rfl
