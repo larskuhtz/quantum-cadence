@@ -50,11 +50,21 @@ Where §3.2 leaves a choice, the checker takes the stricter reading:
     `rcv_<type> i s a…`. A receive action also requires `¬ is_byz i`.
   * `env_*` rows with indices are owned by their first index: a handler
     reads `env_timer i …` of its actor only. `now` is global.
-  * `fb_st := n` needs `n` bound by an unconditional `require` conjunct or a
-    `let n :| …` conjunct that is exactly `fb.input/stop fb_st <actor> … n`
-    (in the sub-protocol step: `fb.step fb_st n`). Contract fields other
-    than the operations (e.g. `fb.reachable`) are unresolved names in an
-    action: a guard does not restate a contract property.
+  * A sub-protocol state (`fb_st`; in the glue `os` and `sc_state s`, one
+    per slot) is read only as the state argument of an operation of its own
+    contract, and `fb_st := n` (`os := n`, `sc_state s := n`) needs `n`
+    bound by an unconditional `require` conjunct or a `let n :| …` conjunct
+    that is exactly an input of that contract at `<actor>` on that state
+    (`fb.input/stop fb_st <actor> … n`, `orch.complete os <actor> … n`,
+    `sc.participate (sc_state s) <actor> n`, …); in the sub-protocol's own
+    internal step, its contract's `step` on that state. Contract fields
+    other than the operations (e.g. `fb.reachable`) are unresolved names in
+    an action: a guard does not restate a contract property.
+  * An observation of a contract is read at the actor's index only, except
+    the observations without a validator index that CONTRACTS lists as
+    global: `sc.deadline_passed (sc_state s)`, that the slot's deadline has
+    passed, is a reading of the clock, which every validator has, as `now`
+    is global.
   * A receive action and an environment action write no `aux_*` row (L2
     and L4 list what they write, and `aux_*` is not in the lists).
 
@@ -101,10 +111,20 @@ from collections import namedtuple
 ENV_ACTIONS = {"tick", "expire_timer", "crash"}
 #: The action allowed the crash exception of L4 (§3.4).
 CRASH_ACTION = "crash"
-#: The sub-protocol's internal step (Design §4.1): reads the sub-protocol
-#: state only through the contract's `step`, writes only that state.
-SUBPROTOCOL_ACTIONS = {"fb_step"}
-#: The sub-protocol state component (§3.1).
+#: The sub-protocols' internal steps (Design §4.1), each with the state
+#: component it moves: it reads that state only through its contract's
+#: `step`, and writes only that state. `orch_step` and `sc_step` are the
+#: glue's (FixedSchedule.md §2.3).
+SUBPROTOCOL_STEPS = {"fb_step": "fb_st", "orch_step": "os", "sc_step": "sc_state"}
+SUBPROTOCOL_ACTIONS = set(SUBPROTOCOL_STEPS)
+#: The sub-protocol state components (§3.1), each with the contract class
+#: whose operations alone read and write it. `fb_st` and `os` are
+#: individuals; `sc_state` is a function of the slot, one instance per slot.
+SUBPROTOCOL_STATES = {"fb_st": "FallbackConsensusSafety",
+                      "os": "OrchestratorSafety",
+                      "sc_state": "SlotConsensusSafety"}
+#: The sub-protocol state of the two consensus models (the model explorer
+#: reads this name).
 SUBPROTOCOL_STATE = "fb_st"
 #: Proposer-indexed messages (L6): row name -> the immutable function that
 #: maps the proposer index to its sender. The recipient is the second index.
@@ -113,14 +133,58 @@ L6_SENDER = {"msg_chunk": "pnode"}
 #: `rcv_<type>`. Empty: every receipt row is `rcv_<type>`.
 RECV_TARGET_OVERRIDE = {}
 
-#: Contract operations by role. A state operation's first argument must be
-#: the sub-protocol state and its second the index it is performed at; an
-#: input's last argument is the successor state.
-CONTRACT_INPUTS = {"input", "stop"}
-CONTRACT_OBSERVATIONS = {"decided", "hasInput", "stopped"}
-CONTRACT_STEP = {"step"}
-#: Pure fields of a contract: functions of their arguments (configuration).
-CONTRACT_PURE = {"ent", "allsafe"}
+#: Contract operations by role, per contract class. A state operation's
+#: first argument must be the sub-protocol state of its class and, unless it
+#: is a global observation, its second the validator index it is performed
+#: at; an input's last argument is the successor state. Pure fields are
+#: functions of their arguments (configuration). These tables must match
+#: QuantumCadence/Interfaces.lean (FallbackConsensusSafety) and
+#: QuantumCadence/SlotInterfaces.lean (OrchestratorSafety,
+#: SlotConsensusSafety).
+CONTRACTS = {
+    "FallbackConsensusSafety": {
+        "inputs": {"input", "stop"},
+        "observations": {"decided", "hasInput", "stopped"},
+        "global": set(),
+        "step": {"step"},
+        "pure": {"ent", "allsafe"},
+    },
+    "OrchestratorSafety": {
+        "inputs": {"complete"},
+        "observations": {"opened", "completed"},
+        "global": set(),
+        "step": {"step"},
+        "pure": {"start_time"},
+    },
+    "SlotConsensusSafety": {
+        "inputs": {"participate", "propose", "decline"},
+        "observations": {"finalized", "halted", "participating", "declined", "proposed"},
+        "global": {"deadline_passed"},
+        "step": {"step"},
+        "pure": set(),
+    },
+}
+#: The fallback consensus's roles, by their old names (the model explorer
+#: reads them; the two consensus models use this contract only).
+CONTRACT_INPUTS = CONTRACTS["FallbackConsensusSafety"]["inputs"]
+CONTRACT_OBSERVATIONS = CONTRACTS["FallbackConsensusSafety"]["observations"]
+CONTRACT_STEP = CONTRACTS["FallbackConsensusSafety"]["step"]
+CONTRACT_PURE = CONTRACTS["FallbackConsensusSafety"]["pure"]
+#: Every input and every step field, over all contracts (for the table).
+ALL_INPUTS = set().union(*(c["inputs"] for c in CONTRACTS.values()))
+ALL_STEPS = set().union(*(c["step"] for c in CONTRACTS.values()))
+
+
+def op_class(model, opname):
+    """The contract class of an operation `inst.field`, or None."""
+    inst = opname.split(".", 1)[0]
+    cls = model.instances.get(inst, (None,))[0]
+    return cls if cls in CONTRACTS else None
+
+
+def op_roles(model, opname):
+    """The role table of an operation's contract (empty if none)."""
+    return CONTRACTS.get(op_class(model, opname), {})
 
 #: Classes whose instances are pure configuration (quorum predicates, orders).
 UTILITY_CLASSES = {"ByzNodeSet", "ByzNodeSetCounting", "TotalOrder",
@@ -303,7 +367,7 @@ KIND_OF_PREFIX = [("msg_", "msg"), ("rcv_", "rcv"), ("local_", "local"),
 def row_kind(name):
     if name == "now":
         return "env"
-    if name == SUBPROTOCOL_STATE:
+    if name in SUBPROTOCOL_STATES:
         return "sub"
     for prefix, kind in KIND_OF_PREFIX:
         if name.startswith(prefix) and len(name) > len(prefix):
@@ -500,6 +564,12 @@ class Model:
         stmts = Block(self, "action %s" % name).parse(lines)
         self.actions.append((name, params, stmts, line))
 
+    def instance_states(self):
+        """The sub-protocol state names whose contract class the model
+        instantiates."""
+        classes = {c for c, _ in self.instances.values()}
+        return {n for n, c in SUBPROTOCOL_STATES.items() if c in classes}
+
     # -- §3.1: every mutable component has a kind --------------------------
 
     def check_declarations(self):
@@ -518,11 +588,24 @@ class Model:
             if r.kind is None:
                 self.find(r.line, "KIND", where,
                           "row of no kind: a mutable component must be named msg_*, rcv_*, "
-                          "local_*, env_*, aux_*, `now` or `%s` (Design §3.1)" % SUBPROTOCOL_STATE)
+                          "local_*, env_*, aux_*, `now` or a sub-protocol state %s (Design §3.1)"
+                          % ", ".join("`%s`" % n for n in sorted(SUBPROTOCOL_STATES)))
                 continue
             if r.kind in ("msg", "rcv") and r.decl != "relation":
                 self.find(r.line, "KIND", where, "%s_* rows must be relations" % r.kind)
-            if r.kind in ("now", "sub") or r.name in ("now", SUBPROTOCOL_STATE):
+            if r.kind == "sub":
+                # A sub-protocol state is an individual, or (one instance
+                # per slot) a function of indices none of which is a validator.
+                if r.decl == "individual" or (r.decl == "function" and types and
+                                              node not in types):
+                    if r.name not in self.instance_states():
+                        self.find(r.line, "KIND", where, "sub-protocol state `%s` without an "
+                                  "`instantiate _ : %s …`" % (r.name, SUBPROTOCOL_STATES[r.name]))
+                    continue
+                self.find(r.line, "KIND", where, "`%s` must be an individual, or a function of "
+                          "indices that are not validators" % r.name)
+                continue
+            if r.name == "now":
                 if r.decl != "individual":
                     self.find(r.line, "KIND", where, "`%s` must be an individual" % r.name)
                 continue
@@ -687,7 +770,7 @@ def analyse(model, toks, scope, where, bulk=()):
     higher-order uses of state are PARSE findings."""
     refs = []
     binders = []                       # [(depth, {name: binding})]
-    consumed = set()                   # positions of `fb_st` used as an op argument
+    consumed = set()                   # positions of a sub-state used as an op argument
     depth, k, fresh = 0, 0, [0]
 
     def bind_of(name):
@@ -758,11 +841,14 @@ def analyse(model, toks, scope, where, bulk=()):
                     model.find(t.line, "PARSE", where,
                                "`%s` used as an argument (higher-order use of state)" % name)
                 if what == "op":
-                    if args and len(args[0]) == 1 and args[0][0].text == SUBPROTOCOL_STATE:
-                        consumed.add(k + 1)
+                    pos = state_arg(model, name, args)
+                    if pos is not None:
+                        consumed.add(k + 1 + pos)
                     else:
-                        model.find(t.line, "L1", where, "contract operation `%s` not applied to `%s`"
-                                   % (name, SUBPROTOCOL_STATE))
+                        model.find(t.line, "L1", where, "contract operation `%s` not applied to "
+                                   "its sub-protocol state %s" % (name, " or ".join(
+                                       "`%s`" % n for n in sorted(states_of(model, name))) or
+                                       "(none declared)"))
                     owner = None
                     if len(args) > 1 and len(args[1]) == 1 and args[1][0].kind == "id":
                         owner = bind_of(args[1][0].text)
@@ -770,6 +856,38 @@ def analyse(model, toks, scope, where, bulk=()):
                 refs.append(Ref(what, name, args, owner, t.line, k, neg))
         k += 1
     return refs
+
+
+def states_of(model, opname):
+    """The declared sub-protocol states of an operation's contract class."""
+    cls = op_class(model, opname)
+    return {n for n, c in SUBPROTOCOL_STATES.items() if c == cls and n in model.rows}
+
+
+def state_arg(model, opname, args):
+    """If the first argument of the operation is a sub-protocol state of its
+    contract — the bare individual (`fb_st`, `os`) or a parenthesised
+    application to one plain name (`(sc_state s)`) — the offset of the
+    state's token from the first argument's start; otherwise None."""
+    if not args:
+        return None
+    a, states = args[0], states_of(model, opname)
+    if len(a) == 1 and a[0].text in states and model.rows[a[0].text].decl == "individual":
+        return 0
+    if (len(a) == 4 and a[0].text == "(" and a[3].text == ")" and a[1].text in states
+            and model.rows[a[1].text].decl == "function" and a[2].kind == "id"):
+        return 1
+    return None
+
+
+def state_of_ref(r):
+    """(state name, index token text or None) of an operation reference."""
+    a = r.args[0] if r.args else []
+    if len(a) == 1:
+        return a[0].text, None
+    if len(a) == 4:
+        return a[1].text, a[2].text
+    return None, None
 
 
 def arity(model, what, name):
@@ -789,7 +907,7 @@ def resolve(model, name, bind_of):
         return "bound"
     if name in BYZ_NAMES and (name != "is_byz" or "is_byz" in model.opened):
         return "byz"
-    if name == SUBPROTOCOL_STATE and name in model.rows:
+    if name in SUBPROTOCOL_STATES and name in model.rows:
         return "sub-state"
     if name in model.rows:
         return "row"
@@ -807,9 +925,12 @@ def resolve(model, name, bind_of):
             cls = model.instances[inst][0]
             if cls in UTILITY_CLASSES:
                 return "pure"
-            if field in CONTRACT_PURE:
+            roles = CONTRACTS.get(cls)
+            if roles is None:
+                return None
+            if field in roles["pure"]:
                 return "pure"
-            if field in CONTRACT_INPUTS | CONTRACT_OBSERVATIONS | CONTRACT_STEP:
+            if field in roles["inputs"] | roles["observations"] | roles["global"] | roles["step"]:
                 return "op"
             return None                # e.g. `fb.reachable`: not an operation
     return None
@@ -1002,16 +1123,27 @@ class Checker:
             return
         if r.what == "op":
             op = r.name.split(".", 1)[1]
+            roles = op_roles(self.m, r.name)
             info["ops"].add(r.name)
             if cls == "sub-protocol step":
-                if op not in CONTRACT_STEP:
+                own = SUBPROTOCOL_STEPS.get(ctx["name"])
+                if op not in roles.get("step", ()):
                     self.find(line, "L4", where, "the sub-protocol step uses `%s`, not `step`" % r.name)
+                elif state_of_ref(r)[0] != own:
+                    self.find(line, "L4", where, "the sub-protocol step `%s` moves `%s`, not `%s`"
+                              % (ctx["name"], own, state_of_ref(r)[0]))
             elif env_like:
                 self.find(line, "L4", where, "environment action reads the sub-protocol (`%s`)%s"
                           % (r.name, tail))
-            elif op in CONTRACT_STEP:
+            elif op in roles.get("step", ()):
                 self.find(line, "L1", where, "a validator's action takes the sub-protocol's "
                           "internal step `%s`%s" % (r.name, tail))
+            elif op in roles.get("global", ()):
+                # A global observation: no validator index (the clock).
+                if len(r.args) != 1:
+                    self.find(line, "L1", where, "global observation `%s` with an index%s"
+                              % (r.name, tail))
+                self.add(info["reads"], "env", r.name)
             elif r.owner is None or r.owner != actor:
                 # L1: the sub-protocol only at the actor's index.
                 self.find(line, "L1", where, "`%s` not at the actor's index%s" % (r.name, tail))
@@ -1156,25 +1288,42 @@ class Checker:
         self.add(info["writes"], "local" if want.startswith("local_") else "rcv", s.target)
 
     def write_sub(self, s, ctx, info, out):
-        """`fb_st := t`: `t` is the successor of an input the actor performs at
-        its own index (L1), or of the contract's `step` (sub-protocol step)."""
+        """`fb_st := t` (`os := t`, `sc_state x := t`): `t` is the successor of
+        an input of the state's contract that the actor performs at its own
+        index on that same state (L1), or of the contract's `step` on it, in
+        that state's own internal step."""
         cls, where = ctx["cls"], ctx["where"]
         if cls in ("environment", "receive"):
             self.find(s.line, "L4" if cls == "environment" else "L2", where,
                       "%s action writes `%s`" % (cls, s.target))
             return
-        if s.args or len(s.rhs) != 1 or s.rhs[0].kind != "id":
-            self.find(s.line, "L1", where, "`%s` is assigned only a successor variable" % s.target)
+        decl = self.m.rows[s.target].decl
+        nargs = 0 if decl == "individual" else 1
+        if (len(s.args) != nargs or any(len(a) != 1 or a[0].kind != "id" for a in s.args)
+                or len(s.rhs) != 1 or s.rhs[0].kind != "id"):
+            self.find(s.line, "L1", where, "`%s` is assigned only a successor variable%s"
+                      % (s.target, ", at one plain index" if nargs else ""))
             return
+        index = s.args[0][0].text if nargs else None
         succ = s.rhs[0].text
-        allowed = CONTRACT_STEP if cls == "sub-protocol step" else CONTRACT_INPUTS
-        found = [r for r in ctx["succ"].get(succ, []) if r.name.split(".", 1)[1] in allowed]
-        tag = "L4" if cls == "sub-protocol step" else "L1"
+        step = cls == "sub-protocol step"
+        if step and SUBPROTOCOL_STEPS.get(ctx["name"]) != s.target:
+            self.find(s.line, "L4", where, "the sub-protocol step `%s` writes `%s`"
+                      % (ctx["name"], s.target))
+            return
+        roles = CONTRACTS[SUBPROTOCOL_STATES[s.target]]
+        allowed = roles["step"] if step else roles["inputs"]
+        found = [r for r in ctx["succ"].get(succ, [])
+                 if r.name.split(".", 1)[1] in allowed and op_class(self.m, r.name) ==
+                 SUBPROTOCOL_STATES[s.target] and state_of_ref(r) == (s.target, index)]
+        tag = "L4" if step else "L1"
         if not found:
+            target = s.target if index is None else "(%s %s)" % (s.target, index)
             self.find(s.line, tag, where, "`%s := %s`, but `%s` is not the successor of an "
-                      "unconditional `require`/`let … :|` conjunct `%s`"
-                      % (s.target, succ, succ, " | ".join("fb.%s fb_st … %s" % (o, succ)
-                                                           for o in sorted(allowed))))
+                      "unconditional `require`/`let … :|` conjunct %s"
+                      % (" ".join([s.target] + ([index] if index else [])), succ, succ,
+                         " | ".join("`<contract>.%s %s … %s`" % (o, target, succ)
+                                    for o in sorted(allowed))))
         elif cls == "handler" and any(r.owner != ctx["actor"] for r in found):
             self.find(s.line, "L1", where, "the sub-protocol input is not at the actor's index")
         else:
@@ -1277,7 +1426,7 @@ def cell(d, order):
 
 def op_role(op):
     field = op.split(".", 1)[1]
-    return "input" if field in CONTRACT_INPUTS else "step" if field in CONTRACT_STEP else "output"
+    return "input" if field in ALL_INPUTS else "step" if field in ALL_STEPS else "output"
 
 
 def table(rows):

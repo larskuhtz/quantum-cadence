@@ -9,8 +9,9 @@ it with tag `KIND` and no other. -/
 
 namespace LocalitySpike
 
-/-- A toy contract with the operations of `FallbackConsensusSafety`. -/
-class ToyFallback (party mb state : Type) where
+/-- A toy stand-in for the contract `FallbackConsensusSafety`, under its
+name: its operations only. -/
+class FallbackConsensusSafety (party mb state : Type) where
   input : state → party → mb → state → Prop
   stop : state → party → state → Prop
   step : state → state → Prop
@@ -35,7 +36,7 @@ type fbstate
 instantiate nset : ByzNodeSet node nodeset
 open ByzNodeSet
 instantiate time_ord : TotalOrder time
-instantiate fb : ToyFallback node mb fbstate
+instantiate fb : FallbackConsensusSafety node mb fbstate
 
 immutable function pnode : proposer → node
 immutable individual t0 : time
