@@ -69,7 +69,7 @@ else
 fi
 
 # Log mutations, all in the run of QChorus's trace [speculation_reachable].
-B='s.index("QChorus.lean:1061:0: ")'
+B='s.index("QChorus.lean:1226:0: ")'
 cp "$LOG" "$TMP/log"; mutate "$TMP/log" "s[:$B] + s[$B:].replace('(via vote(', '(via vote9(', 1)"
 expect_fail "a step names an action the query does not" "are not the query's" "$TMP/root" "$TMP/log"
 
@@ -86,11 +86,11 @@ mutate "$TMP/log" "s[:$B] + s[$B:].replace('msg_chunk = [[[0, 0], 1]]', 'msg_chu
 expect_fail "a tuple's shape does not match the row's arity" "left-nested" "$TMP/root" "$TMP/log"
 
 cp "$LOG" "$TMP/log"
-mutate "$TMP/log" "s.replace('QChorus.lean:1061:0: ✅ Satisfying trace found', 'QChorus.lean:1061:0: (dropped)', 1)"
+mutate "$TMP/log" "s.replace('QChorus.lean:1226:0: ✅ Satisfying trace found', 'QChorus.lean:1226:0: (dropped)', 1)"
 expect_fail "a trace query without a run" "has no run in the build log" "$TMP/root" "$TMP/log"
 
 cp "$LOG" "$TMP/log"
-mutate "$TMP/log" "s.replace('QChorus.lean:1061:0: ✅', 'QChorus.lean:1062:0: ✅', 1)"
+mutate "$TMP/log" "s.replace('QChorus.lean:1226:0: ✅', 'QChorus.lean:1227:0: ✅', 1)"
 expect_fail "a run where no trace query starts" "where no \`sat trace\` starts" "$TMP/root" "$TMP/log"
 
 cp "$LOG" "$TMP/log"

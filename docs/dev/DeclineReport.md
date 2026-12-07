@@ -95,7 +95,8 @@ That is a change of statement, so it was not made.
 
 ## 3a. Findings
 
-* **F-C2-1: Lemma 3 needs `0 < Δ`** (§3 above). Decided by the
+* **F-C2-1: Lemma 3 needs `0 < Δ`** (§3 above; where §3 says the change
+was not made, it is now made). Decided by the
   orchestrator: the hypothesis is added, as every sibling claim has it and
   the paper's `Δ` is a positive delay bound; a strict guard `t_dead < now`
   on `decline` was the alternative and is not taken. Recorded in
@@ -133,11 +134,18 @@ describes; the mutation (`accept_fast` without corroboration) does not
 involve declining. Its doc comment says so. It still finds its
 counterexample.
 
-## 6. Not done
+## 6. Build and checks
 
-* `QChorus/Inclusion.lean` and what imports it (the `System` family, the
-  root module): blocked on §3.
-* `QChorus/Schedule.lean` has `Declined`, `Active`, `ActiveBy`; `decline`
-  is in neither `IsRule` nor `IsReception`, and `eager_fires_once` builds
-  unchanged. Whether every file after `Inclusion.lean` builds is not known.
-* The guide build (it needs the root module) and the explorer pages.
+* Full build (`scripts/container.sh build`, the library glob) and the root
+  module (`+QuantumCadence`): green, no warning. Markers of the full build:
+  ✅ 3091, ❌ 0, 💥 0, ⏱ 0, ♻ 186 (replays of the proof cache stored by the
+  cold run). Every pin on the index page holds as written; no pinned line of
+  the index page changed. Its prose rows for Lemma 3 ("no hypothesis on the
+  configuration") are X4's to update.
+* The guide builds and renders; the explorer writes its pages (9 traces of
+  Quantum Chorus). `scripts/explorer.py` reads an `assert` of a trace that
+  spans several lines (the new traces' asserts do);
+  `scripts/explorer-test.sh` names the trace line of
+  `speculation_reachable`, which moved, and passes (16 cases).
+* `scripts/locality.py` on both models, `scripts/links.py`,
+  `scripts/paper-cites.sh`: pass.
