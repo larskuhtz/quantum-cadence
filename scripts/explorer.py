@@ -2796,12 +2796,18 @@ def render_runs(pg, blocks, logpath):
         start, body = blocks[key]
         run = parse_run(logpath, start, body, mi, c.name)
         query = []
+        in_assert = False
         for ln in c.code.split("\n")[1:-1] if c.code.count("\n") else []:
             w = ln.strip()
             if not w:
                 continue
+            # An `assert` may span several lines, indented under it.
             if w.startswith("assert"):
+                in_assert = True
                 continue
+            if in_assert and ln.startswith("    "):
+                continue
+            in_assert = False
             if w not in mi.actions:
                 fail(mi.path, c.header_line, "trace [%s]: `%s` is not an action" % (c.name, w))
             query.append(w)

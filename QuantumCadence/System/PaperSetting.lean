@@ -330,14 +330,14 @@ proposer `p` has sent its chunks, to every validator, under one root `v` (not
 `⊥`), and every meta-block a correct validator finalizes has the entry `v`
 for `p`.
 
-Premises: (S-timely), (S-clock), (L-instant). -/
-theorem proposal_inclusion :
+Premises: `0 < Δ`, (S-timely), (S-clock), (L-instant). -/
+theorem proposal_inclusion (hΔ : 0 < Δ) :
     ∀ r : TimedRun c, STimely Δ r → SClock r →
       LInstant Δ r →
       ∀ p, Correct (c.pnode p) →
         ∃ v : Option root, v ≠ none ∧ (∃ k, ∀ R, SentChunk (r.at' k) p R v) ∧
           ∀ k i (x : Block proposer root), Correct i → FinalizedAs (r.at' k) i x → x p = v :=
-  System.proposal_inclusion (nset := Q) (cnt := Cnt)
+  System.proposal_inclusion (nset := Q) (cnt := Cnt) hΔ
 
 /-- **Finalization after a halt** (Claim 2 (`clm:qv:halting`)): in every
 timed run of the composed system, if a correct validator has halted by `H`,

@@ -27,8 +27,9 @@ validator sends nothing more. The proofs that use it settle the other case
 by Claim 2 (`clm:qv:halting`).
 
 Besides these, the transition-level facts they rest on: only `vote s e`
-makes `s` send the vote `e` (`sentVote_new`), only a fallback-entry step
-forms a fallback entry (`entryFb_new`), and their run-level forms
+and `decline s e` make `s` send the vote `e` (`sentVote_new`), only a
+fallback-entry step forms a fallback entry (`entryFb_new`), and their
+run-level forms
 (`vote_step_of_sent`, `entryFb_step`); the index at which (S-clock) stops the
 clock at a deadline (`SClock.exists_clk_eq`).
 
@@ -98,11 +99,12 @@ local macro "qchorus_step" l:ident h:ident : tactic =>
 variable {th : QTheory} {st st' : QState}
 
 set_option maxHeartbeats 4000000 in
-/-- **Only `vote s e` sends the vote `e` of `s`** (Algorithm 1, line 46
-(`ln:qv:vote`)): a step after which `s` has sent `e`, and before which it had
-not, is that action. -/
+/-- **Only `vote s e` and `decline s e` send the vote `e` of `s`**
+(Algorithm 1, line 46 (`ln:qv:vote`); [FixedSchedule.md](../../../docs/FixedSchedule.md)
+§2.2): a step after which `s` has sent `e`, and before which it had not, is
+one of these actions. -/
 theorem sentVote_new {l : QLabel} (htr : (QSys).tr th st l st') {s : node} {e : vvec}
-    (h0 : ¬ SentVote st s e) (h1 : SentVote st' s e) : l = .vote s e := by
+    (h0 : ¬ SentVote st s e) (h1 : SentVote st' s e) : l = .vote s e ∨ l = .decline s e := by
   qchorus_step l htr
 
 set_option maxHeartbeats 4000000 in
@@ -165,9 +167,11 @@ theorem enabled_step (r : QRun th) (m : Nat) : Enabled QSys th (r.at' m) (r.lbl 
   ⟨_, r.steps m⟩
 
 /-- **A sent vote was cast at an earlier step**: if `s` has sent the vote `e`
-at index `n`, the action of some step before `n` is `vote s e`. -/
+at index `n`, the action of some step before `n` is `vote s e` or
+`decline s e`. -/
 theorem vote_step_of_sent (r : QRun th) {n : Nat} {s : node} {e : vvec}
-    (h : SentVote (r.at' n) s e) : ∃ m, m < n ∧ r.lbl m = .vote s e := by
+    (h : SentVote (r.at' n) s e) :
+    ∃ m, m < n ∧ (r.lbl m = .vote s e ∨ r.lbl m = .decline s e) := by
   obtain ⟨m, hm, h0, h1⟩ := exists_first_step r (P := fun st => SentVote st s e)
     (fun h' => bool_contra h' (QChorus.msg_vote.init r.starts s e)) h
   exact ⟨m, hm, sentVote_new (r.steps m) h0 h1⟩
@@ -182,11 +186,11 @@ theorem entryFb_step (r : QRun th) {n : Nat} {i : node} {p : proposer} {v : val}
     (fun h' => bool_contra h' (QChorus.local_efb.init r.starts i p v)) h
   exact ⟨m, hm, entryFb_new (r.steps m) h0 h1⟩
 
-/-- At a fallback-entry step of `i` (`IsFallbackEntryOf`), `i` is active and
+/-- At a fallback-entry step of `i` (`IsFallbackEntryOf`), `i` is running and
 time has reached `D + Δ` (`t_path`): the guards of `entry_fb_root` and
 `entry_fb_bot` (Algorithm 1, line 51 (`ln:qv:decode`)). -/
 theorem fallbackEntry_guard (r : QRun th) {i : node} {m : Nat}
-    (hm : IsFallbackEntryOf i (r.lbl m)) : Active (r.at' m) i ∧ th.t_path ≤ Now (r.at' m) := by
+    (hm : IsFallbackEntryOf i (r.lbl m)) : Running (r.at' m) i ∧ th.t_path ≤ Now (r.at' m) := by
   have he := enabled_step r m
   generalize r.lbl m = l at hm he
   cases l with
@@ -407,7 +411,7 @@ theorem timely_votes_before_entry [Finite node] (hΔ : 0 < Δ) (hv : VectorsExis
     have hnot : ∀ E, ¬ HoldsVote (r.at' n) w s E := fun E hE => hno ⟨E,
       QChorus.reachable_rcv_vote_backed (r.reachable m) w s E ⟨hw, hs, holdsVote_mono r hnm hE⟩,
       holdsVote_mono r hnm hE⟩
-    exact hd (enabled_recv_vote_iff.mpr ⟨⟨hw, participating_mono r hNn (hNv w hw).1,
+    exact hd (enabled_recv_vote_iff.mpr ⟨⟨hw, Or.inl (participating_mono r hNn (hNv w hw).1),
       fun hh => hact.2.2 (halted_mono r hnm hh)⟩, Or.inr (sentVote_mono r hNn he), hnot⟩)
 
 /-! ### The path vote -/
@@ -450,7 +454,7 @@ theorem timely_pathvoted [Finite node] (hΔ : 0 < Δ) (hv : VectorsExist th)
       (fun st _ hC hnE => by
         obtain ⟨hnh', hnp'⟩ := not_or.mp hnE
         have hnp : ∀ F, ¬ SentPathVote st j F := fun F hF => hnp' ⟨F, hF⟩
-        have hact : Active st j := ⟨hj, hC.2.1, hnh'⟩
+        have hact : Running st j := ⟨hj, hC.2.1, hnh'⟩
         by_cases hall : ∀ P, ∃ v, EntryFast st j P v ∨ EntryFb st j P v
         · obtain ⟨f, he⟩ := pathvote_enabled_of hv hact hnp hall
           exact RuleEnabled.intro (l := .pathvote j f) hj trivial rfl he
@@ -461,7 +465,7 @@ theorem timely_pathvoted [Finite node] (hΔ : 0 < Δ) (hv : VectorsExist th)
             ∀ S, nset.member S q = true → ∃ E, HoldsVote st j S E ∧ th.vent E P = x
         · obtain ⟨q, x, hq, hqS⟩ := hfq
           exact RuleEnabled.intro (l := .entry_fast j P x) hj trivial rfl
-            (enabled_entry_fast_iff.mpr ⟨hact, hnone, hnp, q, hq, hqS⟩)
+            (enabled_entry_fast_iff.mpr ⟨hact.orDeclined, hnone, hnp, q, hq, hqS⟩)
         have hsup : ∃ q, nset.supermajority q ∧
             ∀ S, nset.member S q = true → ∃ E, HoldsVote st j S E :=
           ⟨q₀, hq₀, fun S hS => hC.2.2 S (hq₀c S hS)⟩
@@ -583,7 +587,7 @@ theorem fast_path_by [Finite node] (hΔ : 0 < Δ) (hv : VectorsExist th)
       fun s hs => QChorus.msg_pathvote.mono htr s _ (hC.2.1 s hs),
       fun s hs => let ⟨F, hF⟩ := hC.2.2 s hs; ⟨F, QChorus.rcv_pathvote.mono htr i s F hF⟩⟩)
     (fun st hr hC hnf => by
-      have hact : Active st i := ⟨hi, hC.1, fun hh => hnf (halted_finalized hr i hi hh)⟩
+      have hact : Running st i := ⟨hi, hC.1, fun hh => hnf (halted_finalized hr i hi hh)⟩
       -- `i`'s own entries are fast, for the values of its path vote
       have hfi : ∀ p, EntryFast st i p (th.pval (pv i) p) := fun p => by
         rcases QChorus.reachable_pathvote_entries hr i (pv i) p ⟨hi, hC.2.1 i hi⟩ with h | h
@@ -603,7 +607,7 @@ theorem fast_path_by [Finite node] (hΔ : 0 < Δ) (hv : VectorsExist th)
         exact RuleEnabled.intro (l := .fast_finalize i x) hi trivial rfl he
       obtain ⟨P, hP⟩ := Classical.not_forall.mp hfq
       refine RuleEnabled.intro (l := .note_fast i P (th.pval (pv i) P)) hi trivial rfl
-        (enabled_note_fast_iff.mpr ⟨hact, fun w hw => hP ⟨w, hw⟩, ⟨q₀, hq₀, fun S hS => ?_⟩, ?_⟩)
+        (enabled_note_fast_iff.mpr ⟨hact.orDeclined, fun w hw => hP ⟨w, hw⟩, ⟨q₀, hq₀, fun S hS => ?_⟩, ?_⟩)
       · obtain ⟨F, hF⟩ := hC.2.2 S (hq₀c S hS)
         exact ⟨F, hF, hagree P S F (hq₀c S hS) hF⟩
       · by_cases hb : th.pval (pv i) P = th.bot

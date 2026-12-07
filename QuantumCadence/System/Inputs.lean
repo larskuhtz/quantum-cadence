@@ -17,7 +17,7 @@ namespace System
 open QuantumCadence
 open scoped QuantumCadence.Timed
 open QChorus (HoldsFinalized)
-open QChorus.Liveness (Active InputGiven Adopted)
+open QChorus.Liveness (Running Listening InputGiven Adopted)
 open Classical
 
 section Inputs
@@ -31,20 +31,21 @@ variable {node nodeset proposer root time view : Type}
 /-- **The input to Coda is enabled exactly where Step 5 inputs**
 (Algorithm 1, line 70 (`ln:qv:input`)): in a reachable state of the composed
 system, validator `i` can input the meta-block `a` to Coda if and only if it
-is active (correct, participating, not halted), has not input yet, and `a`
+is running (correct, participating, not halted), has not input yet, and `a`
 holds, for every proposer, the value `i` adopted. -/
 theorem fb_input_enabled (hr : Reachable c st) {i : node} {a : FbBlock proposer root} :
     Enabled (rts c) (qtheory c) st (.fb_input i a) ↔
-      Active st i ∧ ¬ InputGiven st i ∧ ∀ p, ∃ v, Adopted st i p v ∧ a p = Entry.val v :=
+      Running st i ∧ ¬ InputGiven st i ∧ ∀ p, ∃ v, Adopted st i p v ∧ a p = Entry.val v :=
   QChorus.Liveness.fb_input_enabled_iff_of (fb := fbOf c) (fbAcceptsInputs c) hr
 
 /-- **Halting is enabled exactly where the halting rule holds** (Algorithm 1,
 line 76 (`ln:qv:halt`)): in a reachable state of the composed system,
-validator `i` can halt on `x` if and only if it is active and holds
-`⟨Finalized, x⟩` from every member of some supermajority. -/
+validator `i` can halt on `x` if and only if it is listening (correct,
+participating or declined, not halted) and holds `⟨Finalized, x⟩` from every
+member of some supermajority. -/
 theorem halt_enabled (hr : Reachable c st) {i : node} {x : Block proposer root} :
     Enabled (rts c) (qtheory c) st (.halt i x) ↔
-      Active st i ∧
+      Listening st i ∧
         ∃ q, nset.supermajority q ∧ ∀ s, nset.member s q = true → HoldsFinalized st i s x :=
   QChorus.Liveness.halt_enabled_iff_of (fb := fbOf c) (fbAcceptsInputs c) hr
 

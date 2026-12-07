@@ -11,7 +11,13 @@ votes that Algorithm 1, line 18 (`ln:qv:accept`) requires. The copy is
 generated from the model; it leaves out the proof invariants, the auxiliary
 records (`aux_*`, which no action reads) and the two safety properties stated
 over them (`gadget_backed`, `finalized_available`). Every action and every
-other safety property is the model's.
+other safety property is the model's as it was before declining
+([FixedSchedule.md](../../docs/FixedSchedule.md) §2.2): the copy has no
+`decline` and no row `local_declined`, and every handler requires
+participation. A copy with declining exceeds the trace pipeline's step budget
+on the trace below (the limit described further down); the
+mutation does not depend on declining, since `accept_fast` requires
+participation in both.
 
 **What the trace below shows.** The mutant lets a correct validator adopt,
 for a correct proposer, a value other than the proposer's root although

@@ -81,6 +81,19 @@ are equal. -/
     · rw [hg] at hg'; cases hg'
   · exact h_incl P V hpn R hR hvotes I X hI (hX (fun a b => hnew ⟨a, b⟩))
 
+/- Manual cell. The threshold's supermajority has an honest member whose
+fast entry is `⊥` (`excl_efast`), and `⊥` passes the check. Narrowed to the
+invariants it needs. -/
+#prove_vc QChorus fast_finalize exclusion_if_unvoted by
+  unveil_local
+  veil_inv_have h1 := exclusion_if_unvoted
+  veil_inv_have h2 := fastq_aux
+  veil_inv_have h3 := fastq_backed
+  veil_inv_have h4 := excl_efast
+  clear hinv
+  veil_fol !
+  veil_solve
+
 #prove_action QChorus fast_finalize
 
 end QChorus.Proofs

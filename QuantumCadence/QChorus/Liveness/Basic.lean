@@ -22,7 +22,8 @@ about reachable states, `eager_fires_once`) and [Enabled.lean](Enabled.lean)
   validator is enabled; so a condition that keeps some rule enabled until
   its effect holds has its effect by `t`.
 * **What (N-delivery) gives**, per message (`NDelivery.vote_delivered`, …):
-  a correct recipient that participates when the message has been sent holds
+  a correct recipient that participates (for a `Finalized` message: that is
+  active) when the message has been sent holds
   a message of that type from the sender, or has halted, within `Δ` of
   `max(τ, GST)`; and for a finite set of senders at one state
   (`NDelivery.finalized_all`, `NDelivery.votes_all`,
@@ -91,6 +92,12 @@ variable (r : QRun th) {n m : Nat}
 theorem participating_mono {i : node} (h : n ≤ m) (hp : Participating (r.at' n) i) :
     Participating (r.at' m) i :=
   stable_of_step r (fun _ _ _ htr => QChorus.local_participating.mono htr i) h hp
+
+/-- Being active is never undone. -/
+theorem active_mono {i : node} (h : n ≤ m) (hp : Active (r.at' n) i) : Active (r.at' m) i :=
+  stable_of_step r (P := fun st => Active st i) (fun _ _ _ htr h' => h'.elim
+    (fun hp => Or.inl (QChorus.local_participating.mono htr i hp))
+    (fun hd => Or.inr (QChorus.local_declined.mono htr i hd))) h hp
 
 /-- Halting is never undone. -/
 theorem halted_mono {i : node} (h : n ≤ m) (hp : Halted (r.at' n) i) : Halted (r.at' m) i :=
@@ -385,7 +392,7 @@ theorem _root_.QChorus.NDelivery.vote_delivered {r : QRun th} (hN : NDelivery Δ
   · rw [enabled_recv_vote_iff] at hd
     by_contra hc
     push Not at hc
-    exact hd ⟨⟨hi, participating_mono r hk.1 hpart, hc.1⟩,
+    exact hd ⟨⟨hi, Or.inl (participating_mono r hk.1 hpart), hc.1⟩,
       Or.inr (sentVote_mono r hk.1 hsent), hc.2⟩
 
 /-- **A correct validator's `PathVote` reaches a correct recipient** that
@@ -403,15 +410,15 @@ theorem _root_.QChorus.NDelivery.pathvote_delivered {r : QRun th} (hN : NDeliver
   · rw [enabled_recv_pathvote_iff] at hd
     by_contra hc
     push Not at hc
-    exact hd ⟨⟨hi, participating_mono r hk.1 hpart, hc.1⟩,
+    exact hd ⟨⟨hi, Or.inl (participating_mono r hk.1 hpart), hc.1⟩,
       Or.inr (sentPathVote_mono r hk.1 hsent), hc.2⟩
 
 /-- **A correct validator's `⟨Finalized, x⟩` reaches a correct recipient** that
-participates when it has been sent: within the window the recipient holds a
+is active when it has been sent: within the window the recipient holds a
 `Finalized` message of the sender, or has halted. -/
 theorem _root_.QChorus.NDelivery.finalized_delivered {r : QRun th} (hN : NDelivery Δ r) {N : Nat} {s i : node}
     {x : fmb} (hs : Correct s) (hi : Correct i) (hsent : SentFinalized (r.at' N) s x)
-    (hpart : Participating (r.at' N) i) :
+    (hpart : Active (r.at' N) i) :
     ∃ k, DeliveryStep Δ r N (fun st => HoldsFinalized st i s x) (.recv_finalized i s x) k ∧
       (Halted (r.at' k) i ∨ ∃ X, HoldsFinalized (r.at' k) i s X) := by
   obtain ⟨k, hk⟩ := hN.finalized N s x i hs hi hsent
@@ -421,7 +428,7 @@ theorem _root_.QChorus.NDelivery.finalized_delivered {r : QRun th} (hN : NDelive
   · rw [enabled_recv_finalized_iff] at hd
     by_contra hc
     push Not at hc
-    exact hd ⟨⟨hi, participating_mono r hk.1 hpart, hc.1⟩,
+    exact hd ⟨⟨hi, active_mono r hk.1 hpart, hc.1⟩,
       Or.inr (sentFinalized_mono r hk.1 hsent), hc.2⟩
 
 /-- **A correct proposer's chunk reaches its correct recipient** that
@@ -446,12 +453,12 @@ theorem _root_.QChorus.NDelivery.chunk_delivered {r : QRun th} (hN : NDelivery �
 
 /-- **`Finalized` messages from a finite set of correct senders reach a correct
 recipient together**: if every sender in `Q` is correct and has sent its
-`⟨Finalized, x s⟩` by index `N`, and the recipient participates at `N`, then at
+`⟨Finalized, x s⟩` by index `N`, and the recipient is active at `N`, then at
 one index `≥ N` with clock at most `max(τ,GST)+Δ` the recipient has halted or
 holds a `Finalized` message of every sender in `Q`. -/
 theorem _root_.QChorus.NDelivery.finalized_all [IsOrderedCancelAddMonoid time] [Finite node]
     {r : QRun th} (hN : NDelivery Δ r) {N : Nat}
-    {i : node} (hi : Correct i) (hpart : Participating (r.at' N) i) (hΔ : 0 ≤ Δ)
+    {i : node} (hi : Correct i) (hpart : Active (r.at' N) i) (hΔ : 0 ≤ Δ)
     (Q : node → Prop) (x : node → fmb)
     (hQ : ∀ s, Q s → Correct s ∧ SentFinalized (r.at' N) s (x s)) :
     ∃ k, N ≤ k ∧ r.clk k ≤ r.ref N + Δ ∧

@@ -180,8 +180,16 @@ Three consequences of the table that are not obvious.
   the invariant `vote_chunks` reads the other direction, and the statements
   that reason from "holds a chunk" to "voted for it" (Lemma 3
   (`lem:qv:censorship`), Lemma 7 (`lem:qv:acc-half`)) are for timely slots,
-  in which every correct validator participates before the deadline and
-  none can decline.
+  in which every correct validator participates by `D − Δ` and, for
+  `0 < Δ`, none can decline: a decline needs `now ≥ D` and no
+  participation, and `D − Δ < D`. At `Δ = 0` a correct validator of a
+  timely slot can decline at `D` and participate at `D`, and its `⊥` vote
+  for a correct proposer can then leave that proposer's root out of the
+  finalized meta-block (two correct votes for the root, the decline vote
+  and a Byzantine `⊥` vote, with `n = 4`: a Byzantine fast entry for `⊥` is
+  corroborated by `f+1` votes, enters a clean set, and a correct validator
+  adopts and inputs `⊥`). So Lemma 3 takes `0 < Δ`, as every other timed
+  claim does (stage C2, [dev/DeclineReport.md](dev/DeclineReport.md)).
 
 **What reads differently in the paper's statements.**
 
@@ -189,7 +197,7 @@ Three consequences of the table that are not obvious.
   (Section 4.1 (`sec:qv:description`), Step 2). The `⊥` entries of a
   validator that declined attest that it had not opened the slot at the
   deadline. The accountability lemmas count negative votes as evidence only
-  in timely slots, where no correct validator declines.
+  in timely slots, where no correct validator declines (for `0 < Δ`).
 * Termination (Lemma 4 (`lem:qv:termination`)) and Halting (Lemma 5
   (`lem:qv:eventualhalting`)) keep their premise: every correct validator
   starts participating. Declining does not replace it (§4.3, the mixed
@@ -306,7 +314,7 @@ orchestrator, what Section 6 (`sec:conductor`) expects without proof.
 | Halting (Lemma 5 (`lem:qv:eventualhalting`); Section 4.1 (`sec:qv:description`), "On halting") | all participate by `T`, one halts at `H` ⟹ all halt by `max(T, H, GST) + 2Δ` | the same with "is active by `T`" (stronger: a weaker premise) |
 | Finalizing after a halt (Claim 2 (`clm:qv:halting`)) | a validator participating from `S` finalizes by `max(S, H, GST) + Δ` | the same with "active from `S`" |
 | Bounded halting | none: "finalizing has no such constant bound" | all participate by `t` ⟹ all halt by `max(t, GST, D) + ℓ_Q` |
-| Proposal inclusion (Lemma 3 (`lem:qv:censorship`)), accountability (Lemma 7 (`lem:qv:acc-half`), Lemma 8 (`lem:qv:acc-f`)) | for timely slots | the same, unchanged: in a timely slot no correct validator declines |
+| Proposal inclusion (Lemma 3 (`lem:qv:censorship`)), accountability (Lemma 7 (`lem:qv:acc-half`), Lemma 8 (`lem:qv:acc-f`)) | for timely slots | the same; Lemma 3 gains the hypothesis `0 < Δ` that every other timed claim has (§2.2: at `Δ = 0` a correct validator of a timely slot can decline); with it no correct validator declines in a timely slot |
 | Coda (Appendix B (`app:coda`)) | agreement, strong unanimity, obligation, termination by `τ(V*) + 5Δ` | unchanged; in addition a decision within `ℓ_fb` of the last input after GST (§6) |
 | Open slots | expected bounded | at most `B` opened and uncompleted slots; a correct validator has given the fallback consensus an input in at most `B` slots it has not halted in |
 | Totality of the orchestrator | expected: "open each slot within a constant time of one another after GST" | openings of a slot are within `d_tot` of one another after GST; no slot is skipped |
@@ -327,7 +335,8 @@ composed protocol is the one the proposal for Cadence has: a proposal needs
 `2f+1` validators that have opened the slot on time to be finalized on the
 fast path, and with fewer the slot goes to the fallback path or ends empty.
 The system-level properties are not weaker for it, because Recovery makes
-every slot from `GST + Λ` on timely, and in a timely slot nobody declines:
+every slot from `GST + Λ` on timely, and in a timely slot nobody declines
+(`0 < Δ`, §2.2):
 Proposal inclusion and the accountability lemmas apply to those slots as
 the paper states them.
 

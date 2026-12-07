@@ -68,6 +68,7 @@ noncomputable def st (n : Nat) : S where
   msg_pathvote s f := decide (f = F0 ∧ s.val < 3 ∧ 21 + s.val < n)
   msg_finalized s x := decide (x = Xb ∧ s.val < 3 ∧ 85 + s.val < n)
   local_participating i := decide (i.val < 3 ∧ i.val < n)
+  local_declined _ := false
   local_halted i := decide (i.val < 3 ∧ 97 + i.val < n)
   rcv_chunk i _ v := decide (i.val = 0 ∧ v = some () ∧ 3 < n)
   rcv_vote i s e := decide (i.val < 3 ∧ ((s.val = 0 ∧ e = E1) ∨ (1 ≤ s.val ∧ s.val < 3 ∧ e = E0)) ∧

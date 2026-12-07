@@ -125,7 +125,8 @@ theorem unit_exists (P : Unit → Prop) : (∃ u, P u) ↔ P () := ⟨fun ⟨_, 
 them. -/
 local macro "wq" "[" hs:ident,* "]" : tactic =>
   `(tactic| (
-    simp (config := {decide := true}) only [Active, Correct, Participating, Halted, HoldsChunk,
+    simp (config := {decide := true}) only [Running, Listening, RunningOrDeclined, Active, Declined,
+      Correct, Participating, Halted, HoldsChunk,
       HoldsVote, HoldsPathVote,
       HoldsFinalized, SentChunk, SentVote, SentPathVote, SentFinalized, FinalizedAs,
       SpecFinalized, Now, EntryFast, EntryFb, FastQuorum, AcceptedFast, AcceptedFb,

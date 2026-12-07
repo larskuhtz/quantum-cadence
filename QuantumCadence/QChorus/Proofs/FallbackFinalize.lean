@@ -206,6 +206,18 @@ entry. -/
       first | (rw [e1, e2]; done) | (rw [g1] at g2; cases g2)
   · exact h_spec hH S I X Y hS hI hX (hY (fun a b => hnew ⟨a, b⟩))
 
+/- Manual cell. Every correct input has `⊥` at `p` (`excl_input`), so
+obligation leaves the decision's entry `⊥` or `ALLSAFE`, and both strip to
+`⊥`. Narrowed to the invariants it needs. -/
+#prove_vc QChorus fallback_finalize exclusion_if_unvoted by
+  unveil_local
+  veil_inv_have h1 := exclusion_if_unvoted
+  veil_inv_have h2 := excl_input
+  veil_inv_have h3 := fb_reachable
+  clear hinv
+  veil_fol !
+  veil_solve
+
 #prove_action QChorus fallback_finalize
 
 end QChorus.Proofs

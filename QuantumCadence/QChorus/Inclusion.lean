@@ -52,12 +52,25 @@ has sent has the entry `v` for `p`. The vote rule (Algorithm 1, line 46
 validator holds a chunk of `p` when it votes (`timely_chunk_at_vote`), and
 `p` sends one root to everybody (the model's `rcv_chunk_backed` and
 `chunk_sent`). Premises: (S-timely), (S-clock), (L-instant). -/
-theorem correct_votes_name_root {Δ : time} {r : QRun th} (hT : STimely Δ r) (hS : SClock r)
+theorem correct_votes_name_root {Δ : time} (hΔ : 0 < Δ) {r : QRun th} (hT : STimely Δ r) (hS : SClock r)
     (hI : LInstant Δ r) {p : proposer} (hp : Correct (th.pnode p)) {n₀ : Nat} {R : node} {v : val}
     (hsent : SentChunk (r.at' n₀) p R v) :
     ∀ n s e, Correct s → SentVote (r.at' n) s e → th.vent e p = v := by
   intro n s e hs he
-  obtain ⟨m, -, hm⟩ := vote_step_of_sent r he
+  obtain ⟨m, -, hm | hm⟩ := vote_step_of_sent r he
+  swap
+  · -- a decline: impossible, since `s` participates by `D − Δ < D`
+    exfalso
+    obtain ⟨s0, hsD, -, hpart⟩ := hT
+    obtain ⟨nj, hcj, hpj⟩ := hpart s hs
+    have htr := r.steps m
+    rw [hm] at htr
+    obtain ⟨hnp, hD⟩ := decline_guard htr
+    rcases le_or_gt nj m with h | h
+    · exact hnp (participating_mono r h hpj)
+    · have hDm : th.t_dead ≤ r.clk m := by rw [hS.clock_is_now m]; exact hD
+      have hlt : s0 < th.t_dead := by rw [← hsD]; exact lt_add_of_pos_right _ hΔ
+      exact absurd (le_trans hDm (le_trans (r.clk_le_of_le h.le) hcj)) (not_le.mpr hlt)
   -- the root of a chunk `s` holds from `p` at `m` is `v`
   have hroot : ∀ w, HoldsChunk (r.at' m) s p w → w = v := fun w hw => by
     have h1 : SentChunk (r.at' (max m n₀)) p s w := sentChunk_mono r (le_max_left _ _)
@@ -86,11 +99,11 @@ fallback consensus (the model's `inclusion_if_recorded`).
 Premises: those of the claim, (S-timely), (S-clock) (of it, only that the
 clock is the model's `now`) and (L-instant) (of it, only its chunk part). -/
 theorem proposal_inclusion (th : QTheory) (Δ : time) : ProposalInclusionClaim th Δ := by
-  intro r hT hS hI p hp
+  intro hΔ r hT hS hI p hp
   obtain ⟨s, -, -, hpart⟩ := id hT
   obtain ⟨n₀, -, hpp⟩ := hpart (th.pnode p) hp
   obtain ⟨v, hvb, -, hsent⟩ := proposer_chunks (r.reachable n₀) p hp hpp
-  have hvotes := correct_votes_name_root hT hS hI hp (hsent default)
+  have hvotes := correct_votes_name_root hΔ hT hS hI hp (hsent default)
   refine ⟨v, hvb, ⟨n₀, hsent⟩, fun n i x hi hx => ?_⟩
   have hk := r.reachable (max n n₀)
   exact QChorus.reachable_inclusion_if_recorded hk p v
