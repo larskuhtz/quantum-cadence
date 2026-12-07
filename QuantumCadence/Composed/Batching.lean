@@ -1,4 +1,4 @@
-import QuantumCadence.Composed.System
+import QuantumCadence.Composed.Basic
 import QuantumCadence.Batching
 
 /-! # Composed.Batching — the step that records a decline
@@ -19,16 +19,18 @@ sent. This file proves the part of that which holds of every execution:
 * **the same in an execution of the composed system**
   (`Composed.run_declined_step`).
 
-**What is not here, and why.** `Composed.decline_window` (the decline of `s`
-is sent at a time in `[D_s, max(GST, D_s)]`) and
-`Composed.decline_votes_delivered` (the batching lemma at those declines)
-are timed statements about a composed execution. The lower end `D_s` needs
-the clock of slot `s`'s instance, which guards the decline, tied to the
-execution's clock, and the upper end needs the premise (G-decline); both
-are the timed composed setting of stage X2
-([FixedSchedule.md](../../docs/FixedSchedule.md) §9). With it, the two
-follow from `Composed.run_declined_step` and `Batching.batching` as in the
-Cadence verification project's stage X5. -/
+**In a timed composed run** (stage X2's setting, [Schedule.lean](Schedule.lean)):
+
+* **the decline window** (`Composed.decline_window`): the decline of `s` is
+  sent at a time in `[D_s, max(GST, D_s)]`. The lower end is the guard of
+  `decline` on the instance's clock, which the instance's (S-clock) ties to
+  the run's; the upper end is (G-decline);
+* **the decline votes are delivered** (`Composed.decline_votes_delivered`):
+  for every encoding of a validator's decline votes into wire messages and
+  every network that meets the batching lemma's conditions
+  ([Batching.lean](../Batching.lean)), the decline vote of `s` arrives by
+  `max(GST, D_s) + Δ`.
+-/
 
 open QuantumCadence
 
@@ -183,6 +185,93 @@ theorem run_declined_step (r : LRun (rts c) th) {N : Nat} {i : node} {s : slot}
       (scOf c).deadline_passed ((r.at' N).sc_state s) :=
   Glue.declined_step (orch := orchOf c) (sc := scOf c) (r.steps N) hi h0 h1
 
+
+section Timed
+
+open Classical
+
+attribute [local instance] Gate.natSlotOrder
+
+variable {node nodeset proposer root time view : Type}
+  [Inhabited node] [Inhabited nodeset] [Inhabited proposer] [Inhabited time] [Inhabited view]
+  [nset : ByzNodeSet node nodeset] [cnt : ByzNodeSetCounting node nodeset nset]
+  [LinearOrder time] [AddCommMonoid time] [IsOrderedCancelAddMonoid time]
+  [vord : TotalOrderWithMinimum view]
+  {c : Config node nodeset ℕ proposer root time view}
+  {th : GTheory node nodeset ℕ proposer root time view} {Δ : time}
+
+/-- **`i` sends its decline vote of slot `s` at time `t`**: the step that
+records `i`'s decline of `s` (its `on_deadline`, `run_declined_step`) ends
+at clock `t`. -/
+def DeclineSent (r : TSysRun c th) (i : node) (s : ℕ) (t : time) : Prop :=
+  ∃ N, ¬ (scOf c).declined ((r.at' N).sc_state s) i ∧
+    (scOf c).declined ((r.at' (N + 1)).sc_state s) i ∧ r.clk (N + 1) = t
+
+/-- **The decline window** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§2.4, §5.2): in a composed run that meets the premises, a correct
+validator's decline of slot `s` is sent at a time in `[D_s, max(GST, D_s)]`.
+The step that records it starts at a time at least `D_s` (the guard of
+`decline`, on the instance's clock, which is never ahead of the run's), and
+by `max(GST, D_s)` the validator has opened `s` or declined it
+((G-decline)); having opened it, it never declines. -/
+theorem decline_window {r : TSysRun c th} (hp : Premises Δ r) {i : node} {s : ℕ} {t : time}
+    (hi : QChorus.Correct i) (h : DeclineSent r i s t) :
+    c.t_dead s ≤ t ∧ t ≤ max r.gst (c.t_dead s) := by
+  letI := fbOf c
+  obtain ⟨N, h0, h1, rfl⟩ := h
+  obtain ⟨-, hno, hpass⟩ := run_declined_step r.toLRun hi h0 h1
+  refine ⟨?_, ?_⟩
+  · obtain ⟨p, x, r', heq, hprem⟩ := hp.slots s ⟨N + 1, i, hi, Or.inr h1⟩
+    obtain ⟨hcov, hle⟩ := slotRun_cover p N
+    have hst : ((slotRun p).at' ((slotC c th s).cover r.toLRun N)) =
+        (x, r'.at' ((slotC c th s).cover r.toLRun N)) :=
+      (congrArg (fun R => R.at' ((slotC c th s).cover r.toLRun N)) heq).symm
+    have hck : (slotRun p).clk ((slotC c th s).cover r.toLRun N) =
+        r'.clk ((slotC c th s).cover r.toLRun N) :=
+      (congrArg (fun R => R.clk ((slotC c th s).cover r.toLRun N)) heq).symm
+    have hnow := hprem.clock.clock_is_now ((slotC c th s).cover r.toLRun N)
+    rw [hcov] at hst
+    have hx : x = s := by
+      have := congrArg Prod.fst hst
+      simp only at this
+      rw [← this, tagged]
+    subst hx
+    have hpass' : (System.qtheory (c.slotCfg x)).t_dead ≤ ((r.at' N).sc_state x).2.now := by
+      have ht := tagged (r := r) N x
+      change (System.qtheory (c.slotCfg ((r.at' N).sc_state x).1)).t_dead ≤ _ at hpass
+      rw [ht] at hpass
+      exact hpass
+    rw [hst] at hpass'
+    refine le_trans hpass' (le_trans ?_ (r.clk_mono N))
+    exact (hnow.symm.trans hck.symm).trans_le hle
+  · obtain ⟨m, hm, hod⟩ := hp.decline s i hi
+    by_cases hmN : N + 1 ≤ m
+    · exact le_trans (r.clk_le_of_le hmN) hm
+    · exfalso
+      have hmN' : m ≤ N := by omega
+      rcases hod with hop | hd
+      · exact hno (opened_mono hmN' hop)
+      · exact h0 (declined_mono hmN' hd)
+
+/-- **The decline votes are delivered** ([FixedSchedule.md](../../docs/FixedSchedule.md)
+§2.4): for every encoding of correct `i`'s decline votes into wire messages
+(`Batching.Encodes`, due at the times they are sent) and every network that
+delivers a wire message alive throughout a window within `Δ` of it
+(`Batching.Network`), the decline vote of slot `s` that `i` sends arrives
+at a time at most `max(GST, D_s) + Δ`. The batching lemma at the decline
+window. -/
+theorem decline_votes_delivered {r : TSysRun c th} (hp : Premises Δ r) {i : node}
+    (hi : QChorus.Correct i) {alive delivered : Batching.Wire → time → Prop}
+    (henc : Batching.Encodes r.gst Δ (DeclineSent r i) alive)
+    (hnet : Batching.Network r.gst Δ alive delivered) {s : ℕ} {t : time}
+    (hsent : DeclineSent r i s t) :
+    ∃ t', t' ≤ max r.gst (c.t_dead s) + Δ ∧ Batching.Received delivered s t' := by
+  obtain ⟨-, hup⟩ := decline_window hp hi hsent
+  obtain ⟨t', -, ht', hrec⟩ := (Batching.batching henc hnet).2 s t t hsent le_rfl
+  refine ⟨t', le_trans ht' (add_le_add (max_le hup (le_max_left _ _)) le_rfl), hrec⟩
+
+end Timed
+
 end Composed
 
 /-! ## The pinned trust base -/
@@ -198,3 +287,15 @@ info: 'Composed.run_declined_step' depends on axioms: [propext, Classical.choice
 -/
 #guard_msgs in
 #print axioms Composed.run_declined_step
+
+/--
+info: 'Composed.decline_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.decline_window
+
+/--
+info: 'Composed.decline_votes_delivered' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.decline_votes_delivered
