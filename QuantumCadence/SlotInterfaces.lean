@@ -1,10 +1,10 @@
 import QuantumCadence.Interfaces
 
-/-! # The module contracts above one slot: the orchestrator
+/-! # The module contracts above one slot: the orchestrator and the slot consensus
 
-The contract between the orchestrator, which opens slots, and its caller,
-which completes them, as Lean type classes. The paper outlines the
-orchestrator of Quantum Cadence, the Conductor, in Section 6
+Two contracts, as Lean type classes. The first is between the orchestrator,
+which opens slots, and its caller, which completes them. The paper outlines
+the orchestrator of Quantum Cadence, the Conductor, in Section 6
 (`sec:conductor`) and specifies it no further; the contract here is the one
 of the fixed-schedule proposal, carried over from the Cadence verification
 project, where it states the orchestrator module of the Cadence paper with
@@ -12,6 +12,13 @@ the fixed schedule's changes. Its implementation is the gate
 ([Gate.lean](Gate.lean)); the working notes
 [FixedSchedulePortNotes.md](../docs/dev/FixedSchedulePortNotes.md) §4
 record the port.
+
+The second is the contract of one slot's consensus instance, which the glue
+([Glue.lean](Glue.lean)) drives: its inputs (`participate`, `propose`,
+`decline`), its outputs (`finalized`, `halted`) and its agreement
+(`SlotConsensusSafety`, at the end of this file). Its implementation is
+Quantum Chorus over any fallback consensus
+([QChorus/Compose.lean](QChorus/Compose.lean)).
 
 This file is apart from [Interfaces.lean](Interfaces.lean), which the model
 of Quantum Chorus imports: an edit here re-checks neither consensus model.
@@ -333,3 +340,177 @@ class OrchestratorWithTotality (validator slot state time : Type) [ord : TotalOr
   totality : ∀ (r : TimedRun state time S.init S.trans), T.Admissible r →
     S.CallerTotality r T.caller_d_tot →
     ∀ s, S.OpeningsSyncWithin r s d_tot
+
+/-! ## The slot consensus
+
+One instance of the slot consensus runs per slot: in Quantum Cadence, one
+instance of Quantum Chorus (Algorithm 1 (`alg:qv1`)) with its fallback
+consensus. The glue ([Glue.lean](Glue.lean)) holds one abstract state per
+slot and gives each instance its inputs; it reads the instance's outputs.
+The rules of the glue are those of the fixed schedule
+([FixedSchedule.md](../docs/FixedSchedule.md) §2.3).
+
+**The slot is in the state.** The class is not indexed by the slot: a state
+knows which instance it belongs to through the observable `tag`, and
+`tag_frame` says that transitions stay inside their instance. A consumer
+states once, for its initial states, that the instance it holds for slot `s`
+is tagged `s`; from then on it is an inductive invariant.
+
+**Interface.** Inputs: `participate()`, for a validator that is not a
+proposer of the slot; `propose(P)`, for one that is (it starts participating
+and submits its proposal `P`); and `decline()`, for a validator that has not
+opened the slot when its deadline has passed
+([FixedSchedule.md](../docs/FixedSchedule.md) §2.2). Outputs: the
+validator has finalized a meta-block (`finalized`), and it has halted in the
+slot (`halted`, Algorithm 1, line 76 (`ln:qv:halt`)). The observable
+`deadline_passed` says that the slot's deadline has passed.
+
+There is no input `abandon()`: halting ends a validator's part in the
+instance, and its broadcasts stay alive
+([FixedSchedule.md](../docs/FixedSchedule.md) §2.3).
+
+## Obligations of `SlotConsensusSafety`
+
+* **`agreement`** — no two correct validators finalize different
+  meta-blocks (Lemma 1 (`lem:qv:agreement`));
+* **`finalize_once`** — a correct validator finalizes at most one
+  meta-block;
+* **the outputs stand** (`finalized_mono`, `halted_mono`) and are empty
+  initially (`init_finalized`, `init_halted`);
+* **the inputs' records and frames**: each input is a transition of the
+  instance and sets its record (`participate_effect`, `propose_effect`,
+  `propose_participates`, `decline_effect`); records only ever become true;
+  internal steps leave a correct validator's records alone; an input records
+  itself and nothing else (the other validators' records of the same input,
+  and every validator's records of the other inputs, are unchanged); nothing
+  is recorded initially. The last two are what let a consumer derive a
+  state-level fact about one input from its own calls.
+
+`QChorus.slotConsensusSafety` ([QChorus/Compose.lean](QChorus/Compose.lean))
+proves every field for Quantum Chorus over any fallback consensus. -/
+
+/-- **The state-level fragment of one slot's consensus.** Validators
+(`validator`) finalize meta-blocks (`mb`); a proposer's proposal is a
+`proposal`; the instance belongs to a slot (`slot`), which its states carry
+(`tag`). `byz i` says that validator `i` is Byzantine. -/
+class SlotConsensusSafety (slot validator proposal mb state : Type)
+    (byz : validator → Prop) extends TransitionSystemSafety state where
+
+  /-- The slot whose instance this state belongs to. -/
+  tag : state → slot
+  /-- Transitions stay inside their instance. -/
+  tag_frame : ∀ st st', trans st st' → tag st' = tag st
+
+  /-- Output: `i` has finalized the meta-block `x`. -/
+  finalized : state → validator → mb → Prop
+  /-- Output: `i` has halted in the slot (Algorithm 1, line 76
+      (`ln:qv:halt`)). -/
+  halted : state → validator → Prop
+  /-- The slot's deadline has passed. -/
+  deadline_passed : state → Prop
+
+  /-- A finalization stands. -/
+  finalized_mono : ∀ st st' i x, trans st st' → finalized st i x → finalized st' i x
+  /-- A halt stands. -/
+  halted_mono : ∀ st st' i, trans st st' → halted st i → halted st' i
+  /-- Initially nobody has finalized. -/
+  init_finalized : ∀ st i x, init st → ¬ finalized st i x
+  /-- Initially nobody has halted. -/
+  init_halted : ∀ st i, init st → ¬ halted st i
+
+  /-- **Agreement** (Lemma 1 (`lem:qv:agreement`)) — no two correct
+      validators finalize different meta-blocks. -/
+  agreement : ∀ st, reachable st → ∀ i j x y, ¬ byz i → ¬ byz j →
+    finalized st i x → finalized st j y → x = y
+  /-- A correct validator finalizes at most one meta-block (Section 4.1
+      (`sec:qv:description`), "finalizes at most once"). -/
+  finalize_once : ∀ st, reachable st → ∀ i x y, ¬ byz i →
+    finalized st i x → finalized st i y → x = y
+
+  /-- Input `participate()` at `i`: a validator that is not a proposer of
+      the slot starts participating. -/
+  participate : state → validator → state → Prop
+  /-- Input `propose(P)` at `i`: a proposer of the slot starts participating
+      and submits its proposal `P`. -/
+  propose : state → validator → proposal → state → Prop
+  /-- Input `decline()` at `i`: a validator that has not opened the slot by
+      its deadline declines it ([FixedSchedule.md](../docs/FixedSchedule.md)
+      §2.2). -/
+  decline : state → validator → state → Prop
+  /-- Giving `participate()` is a transition of the instance. -/
+  participate_trans : ∀ st i st', participate st i st' → trans st st'
+  /-- Giving `propose(P)` is a transition of the instance. -/
+  propose_trans : ∀ st i P st', propose st i P st' → trans st st'
+  /-- Giving `decline()` is a transition of the instance. -/
+  decline_trans : ∀ st i st', decline st i st' → trans st st'
+
+  /-- Input record: `i` participates (through `participate()` or
+      `propose(P)`). -/
+  participating : state → validator → Prop
+  /-- Input record: `i` has declined. -/
+  declined : state → validator → Prop
+  /-- Input record: `i` has proposed `P`. -/
+  proposed : state → validator → proposal → Prop
+
+  /-- `participating` only ever becomes true. -/
+  participating_mono : ∀ st st' i, trans st st' → participating st i → participating st' i
+  /-- `declined` only ever becomes true. -/
+  declined_mono : ∀ st st' i, trans st st' → declined st i → declined st' i
+  /-- `proposed` only ever becomes true. -/
+  proposed_mono : ∀ st st' i P, trans st st' → proposed st i P → proposed st' i P
+
+  /-- `participate()` at `i` records that `i` participates. -/
+  participate_effect : ∀ st i st', participate st i st' → participating st' i
+  /-- `propose(P)` at `i` records that `i` has proposed `P`. -/
+  propose_effect : ∀ st i P st', propose st i P st' → proposed st' i P
+  /-- `propose(P)` at `i` records that `i` participates. -/
+  propose_participates : ∀ st i P st', propose st i P st' → participating st' i
+  /-- `decline()` at `i` records that `i` has declined. -/
+  decline_effect : ∀ st i st', decline st i st' → declined st' i
+
+  /-- Internal steps leave a correct validator's participation unchanged. -/
+  participating_step_frame : ∀ st st' i, step st st' → ¬ byz i →
+    (participating st' i ↔ participating st i)
+  /-- Internal steps leave a correct validator's decline unchanged. -/
+  declined_step_frame : ∀ st st' i, step st st' → ¬ byz i →
+    (declined st' i ↔ declined st i)
+  /-- Internal steps leave a correct validator's proposals unchanged. -/
+  proposed_step_frame : ∀ st st' i P, step st st' → ¬ byz i →
+    (proposed st' i P ↔ proposed st i P)
+
+  /-- An input records itself and nothing else: `participate()` at `i`
+      leaves every other correct validator's participation unchanged… -/
+  participate_frame : ∀ st i st' j, participate st i st' → ¬ byz j → j ≠ i →
+    (participating st' j ↔ participating st j)
+  /-- …and so does `propose(P)` at `i`… -/
+  propose_participating_frame : ∀ st i P st' j, propose st i P st' → ¬ byz j → j ≠ i →
+    (participating st' j ↔ participating st j)
+  /-- …`propose(P)` at `i` every correct proposal but `i`'s of `P`… -/
+  propose_frame : ∀ st i P st' j P', propose st i P st' → ¬ byz j →
+    (j ≠ i ∨ P' ≠ P) → (proposed st' j P' ↔ proposed st j P')
+  /-- …and `decline()` at `i` every other correct validator's decline. -/
+  decline_frame : ∀ st i st' j, decline st i st' → ¬ byz j → j ≠ i →
+    (declined st' j ↔ declined st j)
+  /-- No input records another: `participate()` leaves every correct
+      validator's decline unchanged… -/
+  participate_declined_frame : ∀ st i st' j, participate st i st' → ¬ byz j →
+    (declined st' j ↔ declined st j)
+  /-- …and its proposals… -/
+  participate_proposed_frame : ∀ st i st' j P, participate st i st' → ¬ byz j →
+    (proposed st' j P ↔ proposed st j P)
+  /-- …`propose(P)` every correct validator's decline… -/
+  propose_declined_frame : ∀ st i P st' j, propose st i P st' → ¬ byz j →
+    (declined st' j ↔ declined st j)
+  /-- …`decline()` every correct validator's participation… -/
+  decline_participating_frame : ∀ st i st' j, decline st i st' → ¬ byz j →
+    (participating st' j ↔ participating st j)
+  /-- …and its proposals. -/
+  decline_proposed_frame : ∀ st i st' j P, decline st i st' → ¬ byz j →
+    (proposed st' j P ↔ proposed st j P)
+
+  /-- Initially nobody participates. -/
+  init_participating : ∀ st i, init st → ¬ participating st i
+  /-- Initially nobody has declined. -/
+  init_declined : ∀ st i, init st → ¬ declined st i
+  /-- Initially nobody has proposed. -/
+  init_proposed : ∀ st i P, init st → ¬ proposed st i P
