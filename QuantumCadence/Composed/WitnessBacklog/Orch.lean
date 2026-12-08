@@ -8,12 +8,11 @@ Three of the premises of [Composed/Schedule.lean](../Schedule.lean) on the
 run of [Steps.lean](Steps.lean):
 
 * **`OrchAdmissible`**: the gate's part of the run is the composed run read
-  off at the gate. Its labelled run `bgrun` meets the gate's (O-eager): the
-  clock moves before GST with openings enabled (slot 33's from clock 36 on
-  would be, were it not for the width; before that the stalled slots'
-  openings are fired at once, but nothing obliges it), and from GST on only
-  at the end of a block, when every slot that has started is opened. It
-  meets the gate's (S-clock): the clock is `now` and moves by one.
+  off at the gate. Its labelled run `bgrun` meets the gate's (O-eager): a
+  clock move before GST is to a time no later than GST, which the premise
+  allows whatever is enabled; from GST on the clock moves only at the end
+  of a block, when every slot that has started is opened. It meets the
+  gate's (S-clock): the clock is `now` and moves by one.
 * **(G-eager)**: the clock moves past GST only at the end of a block from
   block 70 on, when every opened slot is participated in, completed and
   appended, and no slot that is not opened has passed its deadline on its
