@@ -223,8 +223,8 @@ noncomputable def qlblM (y n : ℕ) : L := if y = 0 then qlbl0 n else qlbl y (xm
 /-- **The composed label of block A.** -/
 noncomputable def lblA (n : ℕ) : GL :=
   if n = 2 then .on_propose 0 0 (some ()) (scM (n + 1) 0)
-  else if n = 3 ∨ n = 14 ∨ n = 15 then
-    .on_open (if n = 3 then 3 else nd (n - 13)) 0 (scM (n + 1) 0)
+  else if n = 3 then .on_open 3 0 (scM (n + 1) 0)
+  else if n = 14 ∨ n = 15 then .on_open (nd (n - 13)) 0 (scM (n + 1) 0)
   else if n = 10 ∨ n = 11 then .on_deadline (nd (n - 9)) 0 (scM (n + 1) 0)
   else if (4 ≤ n ∧ n ≤ 7) ∨ n = 9 ∨ (16 ≤ n ∧ n ≤ 27) then .sc_step 0 (scM (n + 1) 0)
   else .orch_step (mgate (n + 1))
