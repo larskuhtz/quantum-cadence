@@ -147,4 +147,10 @@ Not cheap, so not built. What it would need:
 
 ## Build
 
-See the stage's final report for marker counts of the full library build.
+* The six new modules: `scripts/container.sh build +QuantumCadence.Coda.Witness.ViewChange`,
+  no warnings; elaboration at `CPUS=3`: Steps1 323 s, Steps2 340 s,
+  Period 490 s, Quiet 183 s, ViewChange 127 s.
+* Full library (`scripts/container.sh build`, incremental on a built
+  volume): `Build completed successfully (2091 jobs)`, 0 warnings, markers
+  ✅ 2883, ❌ 0, 💥 0, ⏱ 0, ♻ 554 (replayed output of modules already built).
+* `scripts/paper-cites.sh`: 0 problems; `scripts/links.py`: 0 broken.
