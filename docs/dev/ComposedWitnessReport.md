@@ -115,10 +115,13 @@ many idle `tick`s.
   `on_deadline` before GST, halts in it while only declined, appends the
   empty meta-block and is then opened by the gate; from there on it is this
   stage's run, and every composed claim is applied to it. The shape
-  sketched here (a stall over the gate's width, a backlog of declined
-  slots opened at GST in one plateau, (G-decline) for many slots) is not
-  built; [StallWitnessReport.md](StallWitnessReport.md) §5 lists what the
-  run still does not exercise.
+  sketched here (a stall over the gate's width, a backlog opened at GST in
+  one plateau, (G-decline) for several slots) is built by stage R1,
+  `Composed.Witness.Backlog.premises_satisfiable`
+  ([BacklogWitnessReport.md](BacklogWitnessReport.md)), with the stall made
+  by the network (the stalled slots' `Finalized` messages arrive at GST)
+  rather than by declined slots; [Status.md](../Status.md) lists what the
+  runs still do not exercise.
 
 ## 6. Findings
 

@@ -124,30 +124,39 @@ which Coda runs inside Quantum Chorus and decides.
 
 * The antecedents of the two accountability results: no exhibited run has
   a correct validator that has not finalized by `D + 2Δ`.
-* A decision of Coda in a view above view 1, and a decision with an
-  `ALLSAFE` entry. Every exhibited run decides in view 1. One run of Coda
-  goes on to change views for ever, so the view-change rules are
-  exercised, but after the decision.
+* A decision with an `ALLSAFE` entry, and a lock carried across a view
+  change. One run of Coda decides in view 3, after a view that fails by
+  disagreement and one whose Byzantine leader is silent
+  ({decl}`Coda.ViewChangeWitness.run_view_change`); its view changes find
+  no lock, and it reaches the latency constant only with slack. Every
+  other exhibited run decides in view 1.
 * The two mutation tests stop before the violation of the safety property
   itself ({chapter Models}[chapter 4]).
-* *The composed fixed-schedule system*: two runs meet its premises, a
-  regular one ({decl}`Composed.Witness.premises_satisfiable`) and one with
-  a stall before GST in which every correct validator declines slot 0
-  ({decl}`Composed.Witness.Stall.premises_satisfiable`). Not exercised in
-  either: a stall over the gate's width (slots held behind the gate, a
-  backlog opened at once, declines of many slots); a handler or rule left
-  pending while the clock moves before GST; a slot in which some correct
-  validators decline and others participate; an input to Coda; a
-  Byzantine validator; a delivery other than to a recipient that has
-  halted.
+* *The composed fixed-schedule system*: five runs meet its premises, a
+  regular one ({decl}`Composed.Witness.premises_satisfiable`), one with a
+  stall before GST in which every correct validator declines slot 0
+  ({decl}`Composed.Witness.Stall.premises_satisfiable`), one with a stall
+  over the gate's full width and a backlog opened at GST
+  ({decl}`Composed.Witness.Backlog.premises_satisfiable`), one with a
+  mixed slot in which Coda receives inputs and decides
+  ({decl}`Composed.Witness.Mixed.premises_satisfiable`), and one with a
+  Byzantine validator whose messages are counted
+  ({decl}`Composed.WitnessByz.premises_satisfiable`). Not exercised: a view
+  change of Coda inside a slot, and whether Quantum Chorus can give
+  correct validators different inputs to Coda, which one would need; a
+  Byzantine proposer, or a Byzantine message that differs from the correct
+  ones; a glue handler left pending while the clock moves before GST; a
+  vote delivered to a recipient that has not halted; a slot that cannot
+  finalize before GST without Coda.
 * *One slot with declining*: the runs exercise declining at one instant
   and over time, the mixed case with Coda running, Coda's view entered
-  before GST, the third `Δ` of slot totality and a validator behind. Not
-  exercised: a view change of Coda under Quantum Chorus (every run decides
-  in its first view), a Byzantine validator's positive vote, the
-  condition that nobody starts before `D − Δ` as a real constraint (it
-  holds by arithmetic in every run that takes it), and the term `ℓ_fb` in a bound that
-  is reached. The weaker disjunct of the delivery premise cannot be used
+  before GST, the third `Δ` of slot totality, a validator behind, the
+  condition that nobody starts before `D − Δ` as a real constraint, a
+  Byzantine validator's positive vote, and a late participant that
+  receives a chunk. Not exercised: a view change of Coda under Quantum
+  Chorus (every run decides in its first view), a Byzantine positive vote
+  that counts toward a fallback entry, a fallback entry for a root, and
+  the term `ℓ_fb` in a bound that is reached. The weaker disjunct of the delivery premise cannot be used
   in any run in which every correct validator declines: every correct
   vote there is a decline vote.
 * *The gate*: besides the eager run, one with a stall, a blocking width

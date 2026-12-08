@@ -1269,6 +1269,23 @@ GST is 2, the clock passes slot 0's starting time with its opening
 enabled, every correct validator declines slot 0 through `on_deadline`
 before GST, halts in it while only declined, appends the empty meta-block,
 and is then opened by the gate; from there on the run is the regular one.
+Three more composed runs, at the same configuration, put the rest of the
+fixed schedule to work: a stall over the gate's full width
+(`Composed.Witness.Backlog.premises_satisfiable`,
+[Composed/WitnessBacklog.lean](../QuantumCadence/Composed/WitnessBacklog.lean)),
+GST 36, in which the `Finalized` messages of slots 0–32 are delivered only
+at GST, so that at slot 33's start every correct validator has `B = 33`
+unhalted slots and the gate blocks; slots 33–35 are declined through
+`on_deadline` and the backlog is opened and completed at GST; a mixed slot
+(`Composed.Witness.Mixed.premises_satisfiable`,
+[Composed/WitnessMixed.lean](../QuantumCadence/Composed/WitnessMixed.lean)),
+GST 4, in which two correct validators decline slot 0, two participate,
+the gate opens it late at the decliners, every correct validator inputs to
+Coda, whose view is entered before GST, and Coda decides; and a run with a
+Byzantine validator (`Composed.WitnessByz.premises_satisfiable`,
+[Composed/WitnessByz.lean](../QuantumCadence/Composed/WitnessByz.lean)),
+whose votes, path votes and `Finalized` messages the correct validators
+receive through the disjunct `is_byz` and count.
 The gate alone has, besides the eager run, a run in which an opening stays
 enabled across a clock move before GST, the gate blocks a slot at width
 `B = 2`, and one validator lags the others by `d`
@@ -1276,10 +1293,16 @@ enabled across a clock move before GST, the gate blocks a slot at width
 [Gate/WitnessStall.lean](../QuantumCadence/Gate/WitnessStall.lean)). The
 per-slot rules of declining are witnessed over time, in the mixed case
 with Coda running, and in the run that needs the third `Δ` of slot
-totality ([Premises.md](Premises.md), "What the machine checks about the
-premises"). Not built: a stall over the gate's width, a mixed slot inside
-the composed system, a composed run with a Byzantine validator or an
-input to Coda ([Status.md](Status.md) has the list).
+totality, with `NoEarlyStart` as a real condition, with a Byzantine
+positive vote, and with a late participant that receives a chunk; Coda's
+view changes are witnessed in Coda alone
+(`Coda.ViewChangeWitness.run_view_change`) ([Premises.md](Premises.md),
+"What the machine checks about the premises"). In a timely slot nobody
+declines (`QChorus.timely_none_declines`), so (S-timely) and (L-instant)
+have no witness with declining. Not built: a view change of Coda under
+Quantum Chorus, a Byzantine proposer or Byzantine messages that differ
+from the correct ones in a composed run, a glue handler left enabled
+across a clock move before GST ([Status.md](Status.md) has the list).
 
 Blocks ([Blocks.lean](../QuantumCadence/Blocks.lean)): a block is a log
 entry with an entry other than `⊥`; two correct validators' block lists
