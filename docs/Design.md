@@ -1261,8 +1261,25 @@ is opened at its starting time and ends on the fast path, and nobody
 declines. Its instances are stepped forever, through a dovetail, because
 the composed run reads an instance at its own steps and asks for
 infinitely many of them (`Composed.SlotScheduled`, §7.1;
-[dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §3). A
-composed run with a stall and declines is not built.
+[dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §3). They
+hold together with a stall as well
+(`Composed.Witness.Stall.premises_satisfiable`,
+[Composed/WitnessStall.lean](../QuantumCadence/Composed/WitnessStall.lean)):
+GST is 2, the clock passes slot 0's starting time with its opening
+enabled, every correct validator declines slot 0 through `on_deadline`
+before GST, halts in it while only declined, appends the empty meta-block,
+and is then opened by the gate; from there on the run is the regular one.
+The gate alone has, besides the eager run, a run in which an opening stays
+enabled across a clock move before GST, the gate blocks a slot at width
+`B = 2`, and one validator lags the others by `d`
+(`Gate.WitnessStall.premises_satisfiable`,
+[Gate/WitnessStall.lean](../QuantumCadence/Gate/WitnessStall.lean)). The
+per-slot rules of declining are witnessed over time, in the mixed case
+with Coda running, and in the run that needs the third `Δ` of slot
+totality ([Premises.md](Premises.md), "What the machine checks about the
+premises"). Not built: a stall over the gate's width, a mixed slot inside
+the composed system, a composed run with a Byzantine validator or an
+input to Coda ([Status.md](Status.md) has the list).
 
 Blocks ([Blocks.lean](../QuantumCadence/Blocks.lean)): a block is a log
 entry with an entry other than `⊥`; two correct validators' block lists

@@ -1042,6 +1042,17 @@ readings after C4 and after X3 and X4 are
 [dev/ReadingFinal.md](dev/ReadingFinal.md), each with what was done with
 its points.
 
+**Witnesses beyond the exit criteria.** Stages W1–W4 add runs that put the
+new rules to work, each meeting every premise of the claims applied to it:
+a composed run with a stall before GST in which correct validators decline
+([dev/StallWitnessReport.md](dev/StallWitnessReport.md)); the mixed case
+of §4.3 with Coda running, also with Coda's view entered before GST
+([dev/MixedWitnessReport.md](dev/MixedWitnessReport.md)); declining over
+time, the third `Δ` of §4.2 and a validator behind
+([dev/TimedDeclineWitnessReport.md](dev/TimedDeclineWitnessReport.md));
+a gate run with a blocking width and a laggard
+([dev/GateWitnessReport.md](dev/GateWitnessReport.md)).
+
 **What can run in parallel.** O1 and O2 beside C2 to C4: they touch disjoint
 files until X1, with one exception, `scripts/locality.py`, where O1 and C2
 each add a few lines. K's proof work beside everything: it touches only
@@ -1097,9 +1108,14 @@ Open questions for the owner:
 6. **A composed run with a stall** (X3): the regular run shows the premises
    satisfiable; a run in which validators decline exercises the new rules at
    the level of the system and is expensive. Required, or recorded as open?
-   *State:* the regular run is built (`Composed.Witness.premises_satisfiable`);
-   the run with a stall is recorded as open, with what it needs
-   ([dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §5).
+   *State:* both are built. The regular run is
+   `Composed.Witness.premises_satisfiable`; the run with a stall is
+   `Composed.Witness.Stall.premises_satisfiable`, in its smallest shape: GST
+   2, the clock passes slot 0's start with its opening enabled, every
+   correct validator declines slot 0 before GST and is opened by the gate
+   afterwards ([dev/StallWitnessReport.md](dev/StallWitnessReport.md)). A
+   stall over the gate's width, with a backlog opened at GST, is not built
+   ([Status.md](Status.md) has what the runs still do not exercise).
 7. **The scope statement.** Answered in [Design.md](Design.md) §0: on this
    branch the formalization corresponds to the paper's one-slot protocol,
    with Algorithm 1 extended by `decline`, and to this document for

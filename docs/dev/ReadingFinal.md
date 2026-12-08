@@ -66,3 +66,14 @@ Stage review-x. No theorem statement changed.
 | W-2 | **closed** by documentation; no statement changed. The doc comment of `Composed.Configured`, the header of `Composed/Schedule.lean`, the index page (whose "`τ ≥ 0` apart" now reads "`τ` apart with `0 ≤ τ`"), Premises.md §2, Design §7.1, FixedSchedule.md §5.2 and the guide's "What to be sceptical about" say that at `τ = 0` no run meets the premises ((G-decline) would need infinitely many openings or declines by one time on an unbounded clock), so the timed claims are vacuous there; the witness has `τ = 1`. |
 | W-3 | **closed**, a pure move: `chunk_participating` is now `QChorus.chunk_participating` in [QChorus/Compose.lean](../../QuantumCadence/QChorus/Compose.lean), with its statement and proof unchanged (`tauto` replaced by a two-case proof, since that file does not import Mathlib's tactic). Its one use in `Composed/Basic.lean` names the new home. |
 | W-4 | **closed**. `Composed/Witness/Fallback.lean` has `example : (inferInstance : ByzNodeSet (Fin 4) (ByzNSet 4)) = System.witnessQuorums := rfl`. |
+
+After review-x, the witness stages W1–W4 reopened none of these points.
+The reading's verdict on the witness ("instantiates exactly the end
+theorems' premises") holds for the composed run with a stall as well:
+`Composed.Witness.Stall.premises_satisfiable` takes the same tuple, with
+`0 < GST` and a decline before GST added, and its per-slot admissibility
+(`Composed.Witness.Stall.slotAdmissibleS`) carries the scheduling
+condition of G-2, met by the regular witness's dovetail
+([StallWitnessReport.md](StallWitnessReport.md)). The thinness of the
+witnesses that the reading took as given is narrowed by those stages;
+[Status.md](../Status.md) has what stays open.
