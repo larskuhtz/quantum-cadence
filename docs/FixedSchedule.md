@@ -1051,7 +1051,20 @@ of §4.3 with Coda running, also with Coda's view entered before GST
 time, the third `Δ` of §4.2 and a validator behind
 ([dev/TimedDeclineWitnessReport.md](dev/TimedDeclineWitnessReport.md));
 a gate run with a blocking width and a laggard
-([dev/GateWitnessReport.md](dev/GateWitnessReport.md)).
+([dev/GateWitnessReport.md](dev/GateWitnessReport.md)). Stages R1–R5 add
+more: a composed run with a stall over the gate's full width, three
+declined slots and the backlog opened at GST
+([dev/BacklogWitnessReport.md](dev/BacklogWitnessReport.md)); a mixed slot
+inside the composed system, with Coda receiving inputs and deciding
+([dev/ComposedMixedWitnessReport.md](dev/ComposedMixedWitnessReport.md));
+Coda alone with view changes and a Byzantine-led view
+([dev/ViewChangeWitnessReport.md](dev/ViewChangeWitnessReport.md));
+`NoEarlyStart` as a real condition, a Byzantine positive vote in a
+declined slot, a late participant that receives a chunk, and the theorem
+that in a timely slot nobody declines
+([dev/ExtraWitnessReport.md](dev/ExtraWitnessReport.md)); a composed run
+with a Byzantine validator whose messages are received and counted
+([dev/ByzWitnessReport.md](dev/ByzWitnessReport.md)).
 
 **What can run in parallel.** O1 and O2 beside C2 to C4: they touch disjoint
 files until X1, with one exception, `scripts/locality.py`, where O1 and C2
@@ -1114,8 +1127,12 @@ Open questions for the owner:
    2, the clock passes slot 0's start with its opening enabled, every
    correct validator declines slot 0 before GST and is opened by the gate
    afterwards ([dev/StallWitnessReport.md](dev/StallWitnessReport.md)). A
-   stall over the gate's width, with a backlog opened at GST, is not built
-   ([Status.md](Status.md) has what the runs still do not exercise).
+   stall over the gate's width is built as well,
+   `Composed.Witness.Backlog.premises_satisfiable`: GST 36, the gate blocks
+   slot 33 with `B = 33` unhalted slots, slots 33–35 are declined, and the
+   backlog is opened and completed at GST
+   ([dev/BacklogWitnessReport.md](dev/BacklogWitnessReport.md)).
+   [Status.md](Status.md) has what the runs still do not exercise.
 7. **The scope statement.** Answered in [Design.md](Design.md) §0: on this
    branch the formalization corresponds to the paper's one-slot protocol,
    with Algorithm 1 extended by `decline`, and to this document for

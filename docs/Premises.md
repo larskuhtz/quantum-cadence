@@ -59,9 +59,21 @@ paper's sentence it formalizes.
   correct input and its part is admissible for the bound
   (`QChorus.WitnessMixed.premises_satisfiable`), also with Coda's view
   entered before GST and (T-bounded) in use
-  (`QChorus.WitnessMixed.BeforeGst.premises_satisfiable`); Coda's latency
+  (`QChorus.WitnessMixed.BeforeGst.premises_satisfiable`); slot totality
+  with its caller condition `NoEarlyStart` as a real condition (`D = 2Δ`,
+  a clock that starts before the starting time,
+  `QChorus.WitnessExtra.NoEarlyStart.premises_satisfiable`); empty
+  termination with a Byzantine positive vote received by the validators
+  that declined (`QChorus.WitnessExtra.ByzVote.premises_satisfiable`);
+  halting and slot totality with a validator that declines, participates,
+  receives the proposer's chunk, forms a fast entry and sends a path vote
+  (`QChorus.WitnessExtra.LateChunk.premises_satisfiable`); Coda's latency
   constant with a view entered before GST
-  (`Coda.LatencyWitness.bounded_decision_premises_satisfiable`). For the
+  (`Coda.LatencyWitness.bounded_decision_premises_satisfiable`), and
+  Coda's termination and latency constant in a run with view changes, a
+  Byzantine-led view, and views entered before GST
+  (`Coda.ViewChangeWitness.run_boundedAdmissible`,
+  `runG_boundedAdmissible`). For the
   gate: the eager run (`Gate.Witness.premises_satisfiable`) and a run with
   an opening left enabled across a clock move before GST, a blocking
   width and a laggard (`Gate.WitnessStall.premises_satisfiable`). For the
@@ -70,8 +82,16 @@ paper's sentence it formalizes.
   declines, nobody Byzantine, no input to Coda), a run with a stall before
   GST in which every correct validator declines slot 0 through
   `on_deadline` and is opened by the gate afterwards
-  (`Composed.Witness.Stall.premises_satisfiable`), and bounded halting
-  with Coda's bound in use
+  (`Composed.Witness.Stall.premises_satisfiable`), a run with a stall over
+  the gate's full width before GST, in which the gate blocks a slot, three
+  slots are declined and the backlog is opened at GST
+  (`Composed.Witness.Backlog.premises_satisfiable`), a run with a mixed
+  slot in which correct validators decline and participate, every correct
+  validator inputs to Coda and Coda decides
+  (`Composed.Witness.Mixed.premises_satisfiable`), a run with a Byzantine
+  validator whose votes, path votes and `Finalized` messages the correct
+  validators receive and count (`Composed.WitnessByz.premises_satisfiable`),
+  and bounded halting with Coda's bound in use
   (`Composed.Witness.Fallback.premises_satisfiable`, one slot in which every
   correct validator inputs to Coda). **Not witnessed**: the antecedents of the two accountability lemmas, "some
   correct validator has not finalized by `D + 2Δ`" (Lemma 7
@@ -79,16 +99,20 @@ paper's sentence it formalizes.
   Every premise of both lemmas is met in a witness; no run exhibited makes
   a correct validator finalize that late. No run exhibits the term `ℓ_fb`
   in a bound that is reached, nor a view change of Coda under Quantum
-  Chorus. In the composed runs nobody is Byzantine, Coda receives no
-  input, no slot is held behind the gate, and every message is delivered
-  to a recipient that has halted; the "before GST" clauses of (G-eager)
-  and (L-eager) are never needed there. In every per-slot
-  witness that takes `NoEarlyStart` it holds by arithmetic (`D ≤ Δ`), so
-  none shows it as a real condition. The weaker disjunct of
+  Chorus (Coda's view changes are witnessed in Coda alone). In the composed
+  runs the one Byzantine validator sends what a correct one would and the
+  proposer is correct; no glue handler is left enabled across a clock move
+  before GST, so the "before GST" clause of (G-eager) is never needed; and
+  every vote and path vote of Quantum Chorus is delivered to a recipient
+  that has halted, so (N-delivery) and (L-instant) are met there without a
+  receipt. (S-timely) and (L-instant) have no witness with declining, and
+  cannot have one: in a timely slot nobody declines
+  (`QChorus.timely_none_declines`). The weaker disjunct of
   (N-delivery) cannot be used in a run of empty termination: every
   correct vote there is a decline vote
   ([dev/TimedDeclineWitnessReport.md](dev/TimedDeclineWitnessReport.md)
-  §4).
+  §4). [Status.md](Status.md) has the full list of what the runs do not
+  exercise.
 * *That a premise describes real networks and real validators* is the
   auditor's judgement. The column "Paper" says which sentence of the
   paper's model it formalizes; one premise, (L-instant), formalizes no

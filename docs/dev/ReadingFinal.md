@@ -75,5 +75,9 @@ theorems' premises") holds for the composed run with a stall as well:
 (`Composed.Witness.Stall.slotAdmissibleS`) carries the scheduling
 condition of G-2, met by the regular witness's dovetail
 ([StallWitnessReport.md](StallWitnessReport.md)). The thinness of the
-witnesses that the reading took as given is narrowed by those stages;
+witnesses that the reading took as given is narrowed by those stages,
+and further by R1–R5: the backlog, mixed and Byzantine composed runs
+(`Composed.Witness.Backlog`, `Composed.Witness.Mixed`,
+`Composed.WitnessByz`) take the same tuple, at
+`System.witnessQuorums` for the last, each with its quorum-system guard;
 [Status.md](../Status.md) has what stays open.

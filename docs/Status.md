@@ -136,6 +136,58 @@ reports in [dev/](dev/) name the files):
     GST 12): an opening left enabled across a clock move before GST,
     completions withheld until GST, the gate blocking a slot at width
     `B = 2`, and a validator lagging the others by `d`.
+* **More witnesses** (stage reports
+  [dev/BacklogWitnessReport.md](dev/BacklogWitnessReport.md),
+  [dev/ComposedMixedWitnessReport.md](dev/ComposedMixedWitnessReport.md),
+  [dev/ViewChangeWitnessReport.md](dev/ViewChangeWitnessReport.md),
+  [dev/ExtraWitnessReport.md](dev/ExtraWitnessReport.md),
+  [dev/ByzWitnessReport.md](dev/ByzWitnessReport.md)), each a run meeting
+  every premise of the claims applied to it:
+  * a composed run with a stall over the gate's full width
+    (`Composed.Witness.Backlog.premises_satisfiable`, GST 36): slots 0–32
+    finalize on the fast path, but their `Finalized` messages, sent before
+    GST, arrive at GST, so at slot 33's start every correct validator has
+    `B = 33` unhalted slots, the gate blocks and bounded concurrency is
+    reached with equality; slots 33–35 are declined through `on_deadline`
+    (two before GST, one at GST), each by every correct validator; at GST
+    the 33 stalled slots are halted in and completed and the three
+    declined ones opened, participated in and completed, at one clock
+    reading; every composed claim is applied to it;
+  * a mixed slot inside the composed system
+    (`Composed.Witness.Mixed.premises_satisfiable`, GST 4): two correct
+    validators participate in slot 0, two decline it through `on_deadline`
+    and are opened late by the gate; every validator forms the fallback
+    entry `⊥` and inputs to Coda, whose view is entered before GST; Coda
+    decides; the later slots' appends wait for slot 0's. The fallback part
+    of the slot's premises holds with a correct input, (T-bounded) has an
+    instance, and an instance's rule is enabled across a clock move before
+    GST (by inspection: no lemma pins it); every composed claim is applied;
+  * a composed run with a Byzantine validator that sends
+    (`Composed.WitnessByz.premises_satisfiable`, at
+    `System.witnessQuorums`): in every slot the correct validators receive
+    validator 3's vote, path vote and `Finalized` message through the
+    disjunct `is_byz` and count them (`run_byz_sends`, `run_byz_counted`);
+    every composed claim is applied;
+  * Coda with view changes (`Coda.ViewChangeWitness`): the correct
+    validators' inputs differ, view 1 fails, view 2's leader is Byzantine
+    and silent, every correct validator decides in view 3 (`V*`) within
+    `τ(V*) + 5Δ`; (L-rotation) at `k = 3`; termination and the latency
+    constant applied, also with GST 10, so that both failed views are
+    entered before GST and (T-bounded) has instances;
+  * three runs of one slot (`QChorus.WitnessExtra.NoEarlyStart`,
+    `ByzVote`, `LateChunk`): `NoEarlyStart` as a real condition (`D = 2Δ`,
+    a clock that starts before the starting time); a Byzantine positive
+    vote received by validators that declined, with no fallback step ever
+    enabled; a validator that declines, participates, receives the
+    proposer's chunk, forms a fast entry and sends a path vote. A chunk
+    reaches a validator that declined only at `D` exactly: `recv_chunk`
+    needs `now ≤ D` and `decline` needs `now ≥ D`
+    (`QChorus.WitnessExtra.LateChunk.run_chunk_closed`; an observation,
+    not a defect);
+  * a theorem, not a run: in a timely slot no correct validator declines
+    (`QChorus.timely_none_declines`, with `0 < Δ`), so (S-timely) and
+    (L-instant), which is asked of timely slots, have no witness with
+    declining.
 
 **One slot** (the paper's protocol, as on `master`):
 
@@ -314,24 +366,43 @@ points only two wording points below stay; the final reading,
 are closed; the stage reports add the rest):
 
 * **What the witnesses do not exercise** (the stage reports' lists; the
-  reading's G1 and G6 and the stall run of FixedSchedule.md §10,
-  question 6, are closed in the shapes above):
-  * *in the composed system*: a stall over the gate's width (slots held
-    behind the gate, a backlog of halted slots opened in one plateau,
-    (G-decline) for more than one slot); a glue handler or an instance's
-    rule left pending across a clock move before GST, so that the "before
-    GST" clauses of (G-eager) and (L-eager) are needed; a mixed slot, with
-    the late participation driven by the gate; a delivery to a live
-    recipient, `VoteNotOwed`/`PathVoteNotOwed`, and (L-instant) for a
-    message sent before GST; an input to Coda; a Byzantine validator that
-    sends;
-  * *in one slot*: Coda's view changes and leader rotation under Quantum
-    Chorus (every run decides in its first view); a Byzantine positive
-    vote (in the mixed run the Byzantine validator is silent); (L-instant)
-    and (S-timely) on a run with declining; `NoEarlyStart` as a real
-    condition (at `D = Δ = 1` it holds by arithmetic; `D ≥ 2` would need
-    it); a late participant that receives a chunk or acts beyond receiving
-    votes; the term `ℓ_fb` in a bound that is reached;
+  reading's G1 and G6, the stall run of FixedSchedule.md §10, question 6,
+  the backlog, the mixed slot, Coda's input and a Byzantine sender in the
+  composed system are closed in the shapes above):
+  * *Coda under Quantum Chorus*: a view change or leader rotation of Coda
+    inside a slot (every run under Quantum Chorus decides in Coda's first
+    view), and whether Quantum Chorus can hand correct validators
+    different Coda inputs at all, which a view change inside a slot would
+    need (identical inputs at one clock decide in two delays,
+    `Coda.unanimous_fast`;
+    [dev/ViewChangeWitnessReport.md](dev/ViewChangeWitnessReport.md),
+    "Secondary");
+  * *Coda alone*: locks carried across a view change (both view changes
+    go through `vc_guard` with no lock; `vc_lock` fires only in the
+    periodic tail, `vc_allsafe`, `amplify` and `catch_up` never); the
+    latency constant reached (the run walks two views, not `k`); delivery
+    with slack, or a correct validator that crashes;
+  * *Byzantine behaviour*: a Byzantine proposer, or Byzantine messages
+    that differ from the correct ones (equivocation, a Byzantine chunk, a
+    vote that splits the correct validators), in a composed run; a
+    Byzantine positive vote that counts toward a participant's fallback
+    entry (in the one-slot run it reaches only validators that declined);
+    a Byzantine validator in the gate or in Coda in a composed run;
+  * *timing in the composed system*: a glue handler left enabled across a
+    clock move before GST, so that the "before GST" clause of (G-eager) is
+    needed (an instance's rule enabled across such a move occurs in the
+    mixed run, by inspection); a Quantum Chorus vote or path vote delivered
+    to a live recipient, so that (N-delivery) and (L-instant) are met by a
+    receipt (the backlog run's `Finalized` messages are received at GST,
+    but the premise is discharged after the last halt); a stall that is not
+    the network's, an instance that cannot finalize before GST and needs
+    Coda; the gate's width and a mixed slot together;
+  * *in one slot*: the term `ℓ_fb` in a bound that is reached; the fallback
+    entry at `D + Δ` (the mixed composed run forms it at `D + 2Δ`), a
+    fallback entry for a root and adoption of a root, a decliner that
+    halts while only declined in a mixed slot; `NoEarlyStart` at `D ≥ 2Δ`
+    with an input to Coda; a late participant that receives path votes or
+    takes a fallback step;
   * *in the gate*: lag after GST (from slot 3 on the stall run is eager),
     and (R-fin)'s bound `T_s + Λ` reached exactly.
 * **Two wording points of the reading** stay as they are: the batching
@@ -531,7 +602,9 @@ of [FixedSchedule.md](FixedSchedule.md) (each changed there first):
   meta-block (argued, not checked by a trace). **Led to** the hypothesis
   `0 < Δ` in `QChorus.ProposalInclusionClaim`, `System.proposal_inclusion`
   and `System.PaperSetting.proposal_inclusion`, as every sibling claim has
-  it ([dev/DeclineReport.md](dev/DeclineReport.md), C2 §3).
+  it ([dev/DeclineReport.md](dev/DeclineReport.md), C2 §3). With
+  `0 < Δ` nobody declines in a timely slot at all
+  (`QChorus.timely_none_declines`).
 * **F-C3-1 (slot totality takes (S-clock)).** "A decline happens at `D` or
   later" is the guard of `decline` read on the run's clock, so the clock
   must be the model's `now`. **Led to** `SClock` among the premises of
@@ -715,3 +788,19 @@ repository exists.
   blocking width and a laggard. Closed: the reading's G1 and G6, the
   stall run of the composed witness's §5 (b) in its smallest shape. No
   premise or statement changed.
+* 2026-12-07, witnesses round two — five more stages (R1–R5), imported by
+  the index page and folded into Premises, Design §7.3, FixedSchedule.md
+  and the guide: a composed run with a stall over the gate's full width,
+  three declined slots and the backlog opened at GST; a mixed slot inside
+  the composed system with Coda receiving inputs and deciding; a composed
+  run with a Byzantine validator whose messages are received and counted;
+  Coda alone with view changes and a Byzantine-led view; `NoEarlyStart`
+  as a real condition, a Byzantine positive vote in a declined slot, a
+  late participant that receives a chunk. New theorem:
+  `QChorus.timely_none_declines`, which turns the open item "(S-timely)
+  and (L-instant) on a run with declining" into an impossibility. Still
+  open: Coda's view change under Quantum Chorus, a Byzantine proposer or
+  Byzantine messages that differ, locks across a view change, a pending
+  glue handler across a clock move before GST, a vote delivered to a live
+  recipient in a composed run, `ℓ_fb` reached. No premise or statement
+  changed.

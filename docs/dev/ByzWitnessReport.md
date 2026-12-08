@@ -7,7 +7,7 @@ correct validators receive and count that validator's messages, meeting
 every premise of the composed claims; the claims applied to it; what it
 still does not exercise; and the rows the documentation stage needs. It
 closes §6 of the mixed-slot report of stage R2
-(`ComposedMixedWitnessReport.md` on branch `fixed-schedule-r2`).
+([ComposedMixedWitnessReport.md](ComposedMixedWitnessReport.md)).
 
 ## 1. What is new
 
