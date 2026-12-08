@@ -130,24 +130,30 @@ which Coda runs inside Quantum Chorus and decides.
   exercised, but after the decision.
 * The two mutation tests stop before the violation of the safety property
   itself ({chapter Models}[chapter 4]).
-* *The composed fixed-schedule system*: the run that meets its premises
-  ({decl}`Composed.Witness.premises_satisfiable`) is regular: GST is 0,
-  every slot is opened at its starting time and ends on the fast path, and
-  nobody is Byzantine. Not exercised in it: a decline (the handler
-  `on_deadline` never fires), anything before GST, an input to Coda, a
-  delivery other than to a recipient that has halted. A run with a stall
-  before GST, in which correct validators decline and the gate catches up,
-  is not built.
-* *One slot with declining*: the three runs are at one instant
-  (`D = GST = 0`), with no Byzantine validator, and in each a delivery
-  premise is met because the recipient has halted. The case in which some
-  correct validators have declined and one participates and takes the
-  fallback path is not witnessed (a fallback path with Coda's bound in use
-  is, on one slot without declining:
-  {decl}`Composed.Witness.Fallback.premises_satisfiable`); nor is a run in which a validator halts before
-  the deadline and the others are not yet active (the reason
-  `slot_totality` has `3Δ`, not `2Δ`).
-* *The gate*: the one run is eager, with no validator behind and no stall.
+* *The composed fixed-schedule system*: two runs meet its premises, a
+  regular one ({decl}`Composed.Witness.premises_satisfiable`) and one with
+  a stall before GST in which every correct validator declines slot 0
+  ({decl}`Composed.Witness.Stall.premises_satisfiable`). Not exercised in
+  either: a stall over the gate's width (slots held behind the gate, a
+  backlog opened at once, declines of many slots); a handler or rule left
+  pending while the clock moves before GST; a slot in which some correct
+  validators decline and others participate; an input to Coda; a
+  Byzantine validator; a delivery other than to a recipient that has
+  halted.
+* *One slot with declining*: the runs exercise declining at one instant
+  and over time, the mixed case with Coda running, Coda's view entered
+  before GST, the third `Δ` of slot totality and a validator behind. Not
+  exercised: a view change of Coda under Quantum Chorus (every run decides
+  in its first view), a Byzantine validator's positive vote, the
+  condition that nobody starts before `D − Δ` as a real constraint (it
+  holds by arithmetic in every run that takes it), and the term `ℓ_fb` in a bound that
+  is reached. The weaker disjunct of the delivery premise cannot be used
+  in any run in which every correct validator declines: every correct
+  vote there is a decline vote.
+* *The gate*: besides the eager run, one with a stall, a blocking width
+  and a validator behind ({decl}`Gate.WitnessStall.premises_satisfiable`).
+  From slot 3 on it is eager, so no validator lags after GST, and no run
+  reaches the completion bound `T_s + Λ` exactly.
 * *The reachability queries* of the declining rules and of the glue are
   met at instances with one validator, where one message meets a
   threshold.

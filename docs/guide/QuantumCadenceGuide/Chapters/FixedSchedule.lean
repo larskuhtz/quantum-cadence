@@ -307,9 +307,13 @@ the composed system, a correct validator's decline votes arrive by
 
 * *The gate*, alone: a run with four validators, one Byzantine, that meets
   all its premises and both relies at once
-  ({decl}`Gate.Witness.premises_satisfiable`). Every opening in it is on
-  time; no validator falls behind.
-* *One slot with declining*, three runs at one instant (`D = GST = 0`, four
+  ({decl}`Gate.Witness.premises_satisfiable`), in which every opening is
+  on time; and a run that is not eager
+  ({decl}`Gate.WitnessStall.premises_satisfiable`): before GST the clock
+  passes an enabled opening and completions are withheld, the gate blocks
+  a slot because `B` slots below it are uncompleted, and one validator
+  completes and opens a `d` later than the others.
+* *One slot with declining*: three runs at one instant (`D = GST = 0`, four
   correct validators): every validator declines and the slot ends empty
   ({decl}`QChorus.WitnessDecline.Empty.premises_satisfiable`); one
   validator declines, never participates, and halts through the gadget
@@ -317,7 +321,23 @@ the composed system, a correct validator's decline votes arrive by
   ({decl}`QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable`); one
   validator declines and then participates, and the bounded claims apply
   ({decl}`QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable`).
-  In none of them does Coda receive an input.
+  Three runs over time: the declines come before GST, every message is
+  received by a validator that has declined and not halted, and both
+  bounds of empty termination are reached
+  ({decl}`QChorus.WitnessTimed.Empty.premises_satisfiable`); two validators
+  halt before the deadline with a Byzantine validator's help and the
+  fourth needs the third `Δ` of slot totality, the messages it does not
+  read being delivered through the weaker (N-delivery)
+  ({decl}`QChorus.WitnessTimed.ThirdDelta.premises_satisfiable`); a
+  validator declines at `D` and participates one `Δ` later
+  ({decl}`QChorus.WitnessTimed.Behind.premises_satisfiable`).
+* *The mixed case*: two correct validators decline, the third forms a
+  fallback entry, the declined ones participate at `D + 2Δ`, every correct
+  validator inputs to Coda and the slot ends through it; bounded and slot
+  halting apply with Coda's part admissible for the bound
+  ({decl}`QChorus.WitnessMixed.premises_satisfiable`). With GST later, the
+  same run enters Coda's view before GST, so the premise on Coda's timers
+  is in use ({decl}`QChorus.WitnessMixed.BeforeGst.premises_satisfiable`).
 * *Coda's latency constant*: a run with a view entered before GST that
   meets every hypothesis of the bound
   ({decl}`Coda.LatencyWitness.bounded_decision_premises_satisfiable`). The
@@ -329,7 +349,13 @@ the composed system, a correct validator's decline votes arrive by
   run: GST is 0, every slot is opened at its starting time and ends on the
   fast path, nobody declines, nobody is Byzantine, and Coda receives no
   input. Its instances take idle steps for ever, which the one-clock
-  reading of an instance asks for.
+  reading of an instance asks for. A second run has a stall
+  ({decl}`Composed.Witness.Stall.premises_satisfiable`): GST is 2, the
+  clock passes slot 0's starting time with its opening enabled, every
+  correct validator declines slot 0 through `on_deadline` before GST,
+  halts in it while it has only declined, appends the empty meta-block,
+  and is opened by the gate afterwards; the composed claims are applied to
+  it too.
 * *Coda's bound under Quantum Chorus*: one slot in which every correct
   validator inputs to Coda meets every premise of bounded halting, with
   Coda's part admissible for the bound
@@ -353,6 +379,8 @@ the composed system, a correct validator's decline votes arrive by
   behind opens and completes them in `K` steps at one instant; the local
   work grows with the backlog, and for a non-empty slot it includes
   retrieving the proposals.
-* *The witnesses are thin*: the composed run has no stall, no decline and
-  no fallback path, and the runs of one slot with declining have no
-  Byzantine validator and no delay.
+* *The witnesses are small*: the composed stall is one slot, not a backlog
+  behind the gate; no composed run has a Byzantine validator or an input
+  to Coda; and the mixed case is witnessed on one slot, with the late
+  participation an input of the run rather than the gate's catch-up
+  ({chapter Open}[chapter 8] has the list).

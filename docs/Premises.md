@@ -28,7 +28,7 @@ paper's sentence it formalizes.
 * *The results follow from the premises listed and nothing else*: each
   proof is kernel-checked and its axioms are pinned.
 * *The premises of a result can hold together*: a witness run meeting all
-  of them at once. Four exist: for Coda's two-delay decision
+  of them at once. On the one-slot protocol: for Coda's two-delay decision
   (`Coda.Witness.unanimous_fast_premises_satisfiable`); for Coda's
   termination (`Coda.TerminationWitness.termination_premises_satisfiable`,
   a run in which no correct validator ever stops); for every premise on
@@ -39,30 +39,56 @@ paper's sentence it formalizes.
   runs (`System.FallbackWitness.premises_satisfiable`, a run of the
   composed system on the fallback path, with a Byzantine proposer, in
   which the correct validators input to Coda and Coda decides). On the
-  fixed schedule: a slot every correct validator declines and that ends
-  empty (`QChorus.WitnessDecline.Empty.premises_satisfiable`); a validator
-  that halts while it has only declined
-  (`QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable`); the
-  premises of bounded and slot halting with a validator that declines and
-  then participates
-  (`QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable`); Coda's
-  latency constant with a view entered before GST
-  (`Coda.LatencyWitness.bounded_decision_premises_satisfiable`); and the
-  gate's claims (`Gate.Witness.premises_satisfiable`); the composed
-  claims (`Composed.Witness.premises_satisfiable`, a regular run of the
-  composed system: GST 0, every slot opened at its start and ended on the
-  fast path, nobody declines, nobody Byzantine, no input to Coda); and
-  bounded halting with Coda's bound in use
+  fixed schedule, for one slot: a slot every correct validator declines
+  and that ends empty (`QChorus.WitnessDecline.Empty.premises_satisfiable`,
+  at one instant, and `QChorus.WitnessTimed.Empty.premises_satisfiable`,
+  with the declines before GST, every delivery to a recipient that has
+  declined and not halted, and both bounds of empty termination reached);
+  a validator that halts while it has only declined
+  (`QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable`); the run
+  that needs the third `Δ` of slot totality, in which a Byzantine
+  validator's messages are received and the weaker (N-delivery) is met
+  through `VoteNotOwed` and `PathVoteNotOwed`
+  (`QChorus.WitnessTimed.ThirdDelta.premises_satisfiable`); a validator
+  that declines at `D` and participates one `Δ` later
+  (`QChorus.WitnessTimed.Behind.premises_satisfiable`); the premises of
+  bounded and slot halting with a validator that declines and then
+  participates
+  (`QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable`), and
+  in the mixed case of FixedSchedule.md §4.3, where Coda runs with a
+  correct input and its part is admissible for the bound
+  (`QChorus.WitnessMixed.premises_satisfiable`), also with Coda's view
+  entered before GST and (T-bounded) in use
+  (`QChorus.WitnessMixed.BeforeGst.premises_satisfiable`); Coda's latency
+  constant with a view entered before GST
+  (`Coda.LatencyWitness.bounded_decision_premises_satisfiable`). For the
+  gate: the eager run (`Gate.Witness.premises_satisfiable`) and a run with
+  an opening left enabled across a clock move before GST, a blocking
+  width and a laggard (`Gate.WitnessStall.premises_satisfiable`). For the
+  composed claims: a regular run (`Composed.Witness.premises_satisfiable`:
+  GST 0, every slot opened at its start and ended on the fast path, nobody
+  declines, nobody Byzantine, no input to Coda), a run with a stall before
+  GST in which every correct validator declines slot 0 through
+  `on_deadline` and is opened by the gate afterwards
+  (`Composed.Witness.Stall.premises_satisfiable`), and bounded halting
+  with Coda's bound in use
   (`Composed.Witness.Fallback.premises_satisfiable`, one slot in which every
   correct validator inputs to Coda). **Not witnessed**: the antecedents of the two accountability lemmas, "some
   correct validator has not finalized by `D + 2Δ`" (Lemma 7
   (`lem:qv:acc-half`)) and "… by `D + 4Δ`" (Lemma 8 (`lem:qv:acc-f`)).
   Every premise of both lemmas is met in a witness; no run exhibited makes
-  a correct validator finalize that late. The witnesses of the declining
-  runs are at one instant (the clock at `D = GST`) and have no Byzantine
-  validator; no run exhibits the term `ℓ_fb` in a bound that is reached.
-  The gate's witness is the eager run, and the composed witness has no
-  stall: no run of the composed system has correct validators that decline.
+  a correct validator finalize that late. No run exhibits the term `ℓ_fb`
+  in a bound that is reached, nor a view change of Coda under Quantum
+  Chorus. In the composed runs nobody is Byzantine, Coda receives no
+  input, no slot is held behind the gate, and every message is delivered
+  to a recipient that has halted; the "before GST" clauses of (G-eager)
+  and (L-eager) are never needed there. In every per-slot
+  witness that takes `NoEarlyStart` it holds by arithmetic (`D ≤ Δ`), so
+  none shows it as a real condition. The weaker disjunct of
+  (N-delivery) cannot be used in a run of empty termination: every
+  correct vote there is a decline vote
+  ([dev/TimedDeclineWitnessReport.md](dev/TimedDeclineWitnessReport.md)
+  §4).
 * *That a premise describes real networks and real validators* is the
   auditor's judgement. The column "Paper" says which sentence of the
   paper's model it formalizes; one premise, (L-instant), formalizes no

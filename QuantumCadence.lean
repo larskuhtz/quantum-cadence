@@ -63,6 +63,13 @@ import QuantumCadence.Batching
 import QuantumCadence.Blocks
 import QuantumCadence.Composed.Witness
 import QuantumCadence.Composed.Witness.Fallback
+import QuantumCadence.Composed.WitnessStall
+import QuantumCadence.Gate.WitnessStall
+import QuantumCadence.QChorus.WitnessMixed
+import QuantumCadence.QChorus.WitnessMixed.BeforeGst
+import QuantumCadence.QChorus.WitnessTimed.Empty
+import QuantumCadence.QChorus.WitnessTimed.ThirdDelta
+import QuantumCadence.QChorus.WitnessTimed.Behind
 
 /-! # Quantum Cadence — machine-checked verification: the index
 
@@ -448,11 +455,18 @@ not state: without it Coda has no latency constant
 | `Coda.Witness.unanimous_fast_premises_satisfiable`, `Coda.Witness.run_decides` | the premises of Coda's two-delay decision can hold together: one configuration (4 validators, one Byzantine) and one run of the Coda model meet every hypothesis and antecedent of `Coda.unanimous_fast` at once, and in that run every correct validator decides ([QuantumCadence/Coda/Witness.lean](QuantumCadence/Coda/Witness.lean)) |
 | `Composed.Witness.premises_satisfiable`, `run_totality`, `run_liveness`, `run_recovery`, `run_censorship`, `run_block_censorship`, `run_boundedConcurrency`, `run_callerTotality`, `run_callerFinalization`, `recovery_applies` | the premises of the composed claims can hold together: one configuration (4 validators, `n = 3f+1`, `f = 1`, nobody Byzantine; one proposer per slot; `Δ = τ = 1`, `k = 2`, `Λ = 32`, `B = 33`, the least width with `Δ + Λ ≤ B·τ`) and one run of the composed system meet `Composed.Configured`, the parameter assumption, `Composed.Premises` and `Composed.LInstantTimely` at once, and Totality, Liveness, Recovery, Censorship resistance, its block form, bounded concurrency and the gate's two relies are applied to it, Recovery's antecedent holding from slot 32 on. It is a regular run: GST is 0, every slot is opened at its starting time and ends on the fast path, nobody declines, and Coda receives no input, so its part is admissible for lack of one ([QuantumCadence/Composed/Witness.lean](QuantumCadence/Composed/Witness.lean)) |
 | `Composed.Witness.Fallback.premises_satisfiable`, `Composed.Witness.Fallback.run_bounded_halting` | the premises of bounded halting can hold together with Coda's bound in use: on the run of `System.FallbackWitness` (one slot, the correct validators input to Coda at `D + 2Δ`), the fallback part is admissible for Coda's bound at `k = 2` with a correct input, and `QChorus.bounded_halting` is applied to it ([QuantumCadence/Composed/Witness/Fallback.lean](QuantumCadence/Composed/Witness/Fallback.lean)) |
+| `Composed.Witness.Stall.premises_satisfiable`, `run_stall`, `run_totality`, `run_liveness`, `run_recovery`, `run_censorship`, `run_block_censorship`, `run_boundedConcurrency`, `run_callerTotality`, `run_callerFinalization`, `recovery_appliesS` | the premises of the composed claims can hold together with a stall before GST in which correct validators decline: at the configuration of `Composed.Witness`, a run with GST 2 in which the clock passes slot 0's starting time with its opening enabled, every correct validator declines slot 0 through the glue's `on_deadline` at its deadline (before GST), halts in it while it has only declined, appends the empty meta-block, and is then opened by the gate and participates in it; from there on the run is the regular one. Totality, Liveness, Recovery, Censorship resistance, its block form, bounded concurrency and the gate's two relies are applied to it, Recovery's antecedent holding from slot 34 on ([QuantumCadence/Composed/WitnessStall.lean](QuantumCadence/Composed/WitnessStall.lean)) |
 | `QChorus.WitnessDecline.Empty.premises_satisfiable`, `run_empty_termination`, `run_ends_empty`, `run_slot_totality` | the premises of empty termination can hold together: a run (4 validators, all correct) in which every validator declines at the deadline, the slot ends empty on the fast path and every validator halts ([QuantumCadence/QChorus/WitnessDecline.lean](QuantumCadence/QChorus/WitnessDecline.lean)) |
 | `QChorus.WitnessDecline.DeclinedHalt.premises_satisfiable`, `run_declined_halts`, `run_finalize_after_halt`, `run_halting_totality`, `run_slot_totality` | the premises of halting totality and slot totality, the caller conditions included, can hold together: a run in which three validators finalize a non-empty meta-block on the fast path and the fourth, which only declined, finalizes it and halts through the halting gadget |
 | `QChorus.WitnessBounded.DeclineParticipate.premises_satisfiable`, `run_decline_participate`, `run_bounded_halting`, `run_slot_halting`, `run_bounded_halting_temporal`; `QChorus.WitnessBounded.codaBoundedDecision` | the premises of bounded halting and slot halting can hold together, with Coda's bounded decision: a run in which a validator declines and then participates, and all four finalize on the fast path and halt. Nobody inputs to Coda in it, so the fallback part is admissible for the bound for lack of an input ([QuantumCadence/QChorus/WitnessBounded.lean](QuantumCadence/QChorus/WitnessBounded.lean)) |
+| `QChorus.WitnessTimed.Empty.premises_satisfiable`, `run_empty_termination`, `run_bounds_reached`, `run_receives_live`, `run_slot_totality` | the premises of empty termination can hold together with time passing: a run (4 validators, all correct, `D = 1`, GST 2) in which every validator declines at the deadline, before GST, every message is received after GST at the end of its window by a recipient that has declined and not halted, the slot ends empty on the fast path, and both bounds of empty termination (`max(t, GST) + 2Δ` and `+ 3Δ`) are reached ([QuantumCadence/QChorus/WitnessTimed/Empty.lean](QuantumCadence/QChorus/WitnessTimed/Empty.lean)) |
+| `QChorus.WitnessTimed.ThirdDelta.premises_satisfiable`, `run_slot_totality`, `run_third_delta_reached`, `run_validator3`, `run_not_owed` | the bound of slot totality is reached: a run (4 validators, validator 2 Byzantine, `D = 1`) in which two correct validators open the slot at its starting time and, with the Byzantine validator, finalize on the fast path and halt before `D`, and the fourth declines at `D`, echoes at `D + Δ` and halts at `D + 2Δ = t + 3Δ`; the votes and path votes it does not read are delivered through `VoteNotOwed` and `PathVoteNotOwed` ([QuantumCadence/QChorus/WitnessTimed/ThirdDelta.lean](QuantumCadence/QChorus/WitnessTimed/ThirdDelta.lean)) |
+| `QChorus.WitnessTimed.Behind.premises_satisfiable`, `run_halting_totality`, `run_slot_totality`, `run_behind` | the premises of halting totality and slot totality can hold together with a validator that is behind: it declines at `D`, starts participating one `Δ` later, receives the votes then owed to it, and halts through the halting gadget with the others' meta-block, its vote staying the decline vote ([QuantumCadence/QChorus/WitnessTimed/Behind.lean](QuantumCadence/QChorus/WitnessTimed/Behind.lean)) |
+| `QChorus.WitnessMixed.premises_satisfiable`, `run_bounded_halting`, `run_slot_halting`, `run_mixed`, `run_fallback_entry`, `run_declined_wait`, `run_inputs_at`, `run_halts`, `fbBounded`, `mcrun_admissible` | the premises of bounded halting and slot halting can hold together in the mixed case, with Coda running and the fallback part admissible for the bound with a correct input: a run (4 validators, one Byzantine, the one proposer) in which two correct validators decline, the third holds `2f` votes for `⊥` and one positive vote at `D + Δ` and forms a fallback entry, the declined ones participate at `D + 2Δ`, every correct validator inputs to Coda, and the slot ends through Coda; both theorems are applied (bounds 30 and 33) ([QuantumCadence/QChorus/WitnessMixed.lean](QuantumCadence/QChorus/WitnessMixed.lean)) |
+| `QChorus.WitnessMixed.BeforeGst.premises_satisfiable`, `run_bounded_halting`, `run_slot_halting`, `run_view_before_gst`, `gcrun_boundedAdmissible` | the same run with GST at 4: Coda's view 0 is entered before GST under Quantum Chorus, and (T-bounded) holds with an instance; both theorems are applied (bounds 31 and 36) ([QuantumCadence/QChorus/WitnessMixed/BeforeGst.lean](QuantumCadence/QChorus/WitnessMixed/BeforeGst.lean)) |
 | `Coda.LatencyWitness.bounded_decision_premises_satisfiable`, `runG_boundedAdmissible`, `runG_bounded_decision`, `runG_contract_boundedAdmissible`, `runG_instance_boundedAdmissible` | the premises of Coda's latency constant, (T-bounded) included, can hold together in a run in which view 1 is entered before GST and its timers expire within `GST + 5Δ`; the run is admissible for the bound of Coda's contract instance at `k = 2`. Every correct validator decides at clock 0 in it, so it shows the premises consistent, not the bound tight ([QuantumCadence/Coda/Witness/Latency.lean](QuantumCadence/Coda/Witness/Latency.lean)) |
 | `Gate.Witness.premises_satisfiable`, `Gate.Witness.recovery_applies`; `Gate.run_premises_satisfiable`, `Gate.admissible_exists` | the premises of the gate's timed claims, (R-tot) and (R-fin) included, can hold together: the eager run of the gate (every opening as soon as its condition holds) meets them from every initial state, and one configuration (4 validators, one Byzantine, `B = 2`) has such a run to which Recovery applies ([QuantumCadence/Gate/Witness.lean](QuantumCadence/Gate/Witness.lean)) |
+| `Gate.WitnessStall.premises_satisfiable`, `stall_blocks`, `stall_delays`, `slow_before_gst`, `laggard`, `run_boundedness`, `run_totality`, `run_completion`, `run_recovery`, `recovery_applies` | the premises of the gate's timed claims can hold together in a run that is not eager (the configuration above, GST 12): before GST the clock passes a correct validator's enabled opening, every completion is withheld until GST, and at slot 2's starting time every correct validator has `B = 2` opened, uncompleted slots, so the gate blocks slot 2 and nobody opens it by its start; validator 2 lags, completing slot 0 and opening slot 2 at `GST + d`, after the others. Boundedness, totality, completion and Recovery are applied to it, Recovery's antecedent holding from slot 5 on ([QuantumCadence/Gate/WitnessStall.lean](QuantumCadence/Gate/WitnessStall.lean)) |
 | `Batching.batching`, `Batching.encodes_of_extending`, `Batching.premises_satisfiable` | range messages are an encoding: over a network that delivers a wire message alive throughout `[τ, max(τ, GST) + Δ]` within that window, a per-slot message encoded by wire messages (`Batching.Encodes`; a wire message stands only for messages already sent, and from a message's send on some one wire message covering it is alive throughout every window, `Encodes.covered`) arrives no earlier than it is sent and in every such window from its send on; ranges extended as deadlines pass, and kept alive, are such an encoding ([QuantumCadence/Batching.lean](QuantumCadence/Batching.lean)) |
 | `QuantumCadence.IdealFallback.boundedAdmissible_exists` | the contract's runs admissible for the bound exist at the ideal fallback consensus |
 | `QChorus.Concrete.quorumCounts_halfFaulty`, `QChorus.Concrete.fewFaults_halfFaulty`, `QChorus.Concrete.correctQuorumExists_gen` | the hypotheses on the quorum system that the timed results take hold at the concrete quorum system: with `3f+1` validators, `⌊f/2⌋` of them Byzantine, thresholds are counts (`2f+1`, `f+1`); and for every `n ≥ 3f+1` with at most `f` Byzantine, the correct validators contain a supermajority |
@@ -1833,3 +1847,303 @@ info: 'Composed.Witness.Fallback.run_bounded_halting' depends on axioms: [propex
 -/
 #guard_msgs in
 #print axioms Composed.Witness.Fallback.run_bounded_halting
+
+/--
+info: 'Composed.Witness.Stall.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.premises_satisfiable
+
+/--
+info: 'Composed.Witness.Stall.run_stall' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_stall
+
+/--
+info: 'Composed.Witness.Stall.run_liveness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_liveness
+
+/--
+info: 'Composed.Witness.Stall.run_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_totality
+
+/--
+info: 'Composed.Witness.Stall.run_recovery' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_recovery
+
+/--
+info: 'Composed.Witness.Stall.run_censorship' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_censorship
+
+/--
+info: 'Composed.Witness.Stall.run_block_censorship' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_block_censorship
+
+/--
+info: 'Composed.Witness.Stall.run_boundedConcurrency' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_boundedConcurrency
+
+/--
+info: 'Composed.Witness.Stall.run_callerTotality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_callerTotality
+
+/--
+info: 'Composed.Witness.Stall.run_callerFinalization' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.run_callerFinalization
+
+/--
+info: 'Composed.Witness.Stall.recovery_appliesS' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Composed.Witness.Stall.recovery_appliesS
+
+/--
+info: 'Gate.WitnessStall.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.premises_satisfiable
+
+/--
+info: 'Gate.WitnessStall.stall_blocks' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.stall_blocks
+
+/--
+info: 'Gate.WitnessStall.stall_delays' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.stall_delays
+
+/--
+info: 'Gate.WitnessStall.slow_before_gst' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.slow_before_gst
+
+/--
+info: 'Gate.WitnessStall.laggard' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.laggard
+
+/--
+info: 'Gate.WitnessStall.run_boundedness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.run_boundedness
+
+/--
+info: 'Gate.WitnessStall.run_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.run_totality
+
+/--
+info: 'Gate.WitnessStall.run_completion' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.run_completion
+
+/--
+info: 'Gate.WitnessStall.run_recovery' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.run_recovery
+
+/--
+info: 'Gate.WitnessStall.recovery_applies' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Gate.WitnessStall.recovery_applies
+
+/--
+info: 'QChorus.WitnessMixed.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessMixed.run_bounded_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.run_bounded_halting
+
+/--
+info: 'QChorus.WitnessMixed.run_slot_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.run_slot_halting
+
+/--
+info: 'QChorus.WitnessMixed.run_mixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.run_mixed
+
+/--
+info: 'QChorus.WitnessMixed.run_fallback_entry' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.run_fallback_entry
+
+/--
+info: 'QChorus.WitnessMixed.run_declined_wait' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.run_declined_wait
+
+/--
+info: 'QChorus.WitnessMixed.run_inputs_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.run_inputs_at
+
+/--
+info: 'QChorus.WitnessMixed.run_halts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.run_halts
+
+/--
+info: 'QChorus.WitnessMixed.fbBounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.fbBounded
+
+/--
+info: 'QChorus.WitnessMixed.mcrun_admissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.mcrun_admissible
+
+/--
+info: 'QChorus.WitnessMixed.BeforeGst.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.BeforeGst.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessMixed.BeforeGst.run_bounded_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.BeforeGst.run_bounded_halting
+
+/--
+info: 'QChorus.WitnessMixed.BeforeGst.run_slot_halting' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.BeforeGst.run_slot_halting
+
+/--
+info: 'QChorus.WitnessMixed.BeforeGst.gcrun_boundedAdmissible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.BeforeGst.gcrun_boundedAdmissible
+
+/--
+info: 'QChorus.WitnessMixed.BeforeGst.run_view_before_gst' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessMixed.BeforeGst.run_view_before_gst
+
+/--
+info: 'QChorus.WitnessTimed.Empty.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Empty.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessTimed.Empty.run_empty_termination' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Empty.run_empty_termination
+
+/--
+info: 'QChorus.WitnessTimed.Empty.run_bounds_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Empty.run_bounds_reached
+
+/--
+info: 'QChorus.WitnessTimed.Empty.run_receives_live' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Empty.run_receives_live
+
+/--
+info: 'QChorus.WitnessTimed.Empty.run_slot_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Empty.run_slot_totality
+
+/--
+info: 'QChorus.WitnessTimed.ThirdDelta.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.ThirdDelta.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessTimed.ThirdDelta.run_slot_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.ThirdDelta.run_slot_totality
+
+/--
+info: 'QChorus.WitnessTimed.ThirdDelta.run_third_delta_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.ThirdDelta.run_third_delta_reached
+
+/--
+info: 'QChorus.WitnessTimed.ThirdDelta.run_validator3' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.ThirdDelta.run_validator3
+
+/--
+info: 'QChorus.WitnessTimed.ThirdDelta.run_not_owed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.ThirdDelta.run_not_owed
+
+/--
+info: 'QChorus.WitnessTimed.Behind.premises_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Behind.premises_satisfiable
+
+/--
+info: 'QChorus.WitnessTimed.Behind.run_halting_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Behind.run_halting_totality
+
+/--
+info: 'QChorus.WitnessTimed.Behind.run_slot_totality' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Behind.run_slot_totality
+
+/--
+info: 'QChorus.WitnessTimed.Behind.run_behind' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms QChorus.WitnessTimed.Behind.run_behind

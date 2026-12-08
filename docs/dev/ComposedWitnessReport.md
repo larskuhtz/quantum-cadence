@@ -102,32 +102,23 @@ many idle `tick`s.
   premise of `QChorus.bounded_halting` holds, and the theorem is applied
   (`run_bounded_halting`, bound 28 with `ℓ_fb = 23`; the run halts at 3).
   (T-bounded) holds there because GST is `0`; a run with a view entered
-  before GST and Coda's input is still only Coda's own witness
-  (`Coda.LatencyWitness`), not one under Quantum Chorus. The run is a single
+  before GST under Quantum Chorus, with Coda's input, is
+  `QChorus.WitnessMixed.BeforeGst.premises_satisfiable` (stage W2,
+  [MixedWitnessReport.md](MixedWitnessReport.md)). The run is a single
   instance of Quantum Chorus over Coda, not the composed system.
-* **(b) Open** — a composed run with a stall before GST in which correct
-  validators decline. What it needs, on the structure of this witness:
-  1. a second trajectory for a slot every correct validator declines: the
-     empty outcome of `QChorus.WitnessDecline` (decline, `⊥` votes, empty
-     fast entries and path votes, empty fast finalization, halting while
-     declined), made parametric in the slot and the clock as
-     [Slot.lean](../../QuantumCadence/Composed/Witness/Slot.lean) does for
-     the fast path, with the late `participate`/`propose` after halting that
-     the gate's catch-up gives it;
-  2. a GST `> 0` and a stall: the clock passes the starting times of the
-     first slots with no opening (allowed before GST by (O-eager) and
-     (G-eager)), each correct validator declines those slots at their
-     deadlines, and at GST the gate opens the backlog in one plateau
-     (opened, participated in, completed at once, since each is already
-     halted), so the first plateaus have their own layout;
-  3. (N-delivery) and (L-instant) measured from `max(τ, GST)` for the
-     messages sent before GST, (S-clock) at the declined slots' deadlines,
-     and (G-decline) by its "declined" disjunct.
-  The proof architecture carries over (closed-form states per slot kind,
-  one step lemma per position, the instance's premises from the trajectory
-  facts); the cost is a second trajectory and a case split on the stalled
-  slots throughout `steps`, `gEager` and the instance premises, of the order
-  of this stage's work again.
+* **(b) Done, in its smallest shape**, by stage W1
+  ([StallWitnessReport.md](StallWitnessReport.md)):
+  `Composed.Witness.Stall.premises_satisfiable` and `run_stall`
+  ([WitnessStall.lean](../../QuantumCadence/Composed/WitnessStall.lean)), a
+  composed run with GST 2 in which the clock passes slot 0's start with its
+  opening enabled, every correct validator declines slot 0 through
+  `on_deadline` before GST, halts in it while only declined, appends the
+  empty meta-block and is then opened by the gate; from there on it is this
+  stage's run, and every composed claim is applied to it. The shape
+  sketched here (a stall over the gate's width, a backlog of declined
+  slots opened at GST in one plateau, (G-decline) for many slots) is not
+  built; [StallWitnessReport.md](StallWitnessReport.md) §5 lists what the
+  run still does not exercise.
 
 ## 6. Findings
 

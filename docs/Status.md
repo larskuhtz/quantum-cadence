@@ -101,6 +101,41 @@ reports in [dev/](dev/) name the files):
   ([Composed/Witness/Fallback.lean](../QuantumCadence/Composed/Witness/Fallback.lean))
   meets the premises of bounded halting on a single slot in which every
   correct validator inputs to Coda, so Coda's bound is used.
+* **Witnesses of the fixed schedule's rules at work** (stage reports
+  [dev/StallWitnessReport.md](dev/StallWitnessReport.md),
+  [dev/MixedWitnessReport.md](dev/MixedWitnessReport.md),
+  [dev/TimedDeclineWitnessReport.md](dev/TimedDeclineWitnessReport.md),
+  [dev/GateWitnessReport.md](dev/GateWitnessReport.md)), each a run meeting
+  every premise of the claims applied to it:
+  * a composed run with a stall before GST
+    (`Composed.Witness.Stall.premises_satisfiable`, GST 2): the clock
+    passes slot 0's start with its opening enabled, every correct validator
+    declines slot 0 through `on_deadline` before GST, halts in it while
+    only declined, appends the empty meta-block and is then opened by the
+    gate; every composed claim is applied to it;
+  * the mixed case of FixedSchedule.md §4.3 with Coda running
+    (`QChorus.WitnessMixed.premises_satisfiable`): two correct validators
+    decline, the third forms a fallback entry, the declined ones
+    participate at `D + 2Δ`, everyone inputs to Coda and the slot ends
+    through it; bounded and slot halting applied. A variant with GST 4
+    (`QChorus.WitnessMixed.BeforeGst.premises_satisfiable`) enters Coda's
+    view before GST, with (T-bounded) in use;
+  * three runs of one slot over time
+    (`QChorus.WitnessTimed.Empty`, `ThirdDelta`, `Behind`): declines before
+    GST with every delivery to a live recipient and both bounds of empty
+    termination reached; the run that needs the third `Δ` of slot totality,
+    with the weaker (N-delivery) in use (`VoteNotOwed`, `PathVoteNotOwed`)
+    and a Byzantine validator's messages received; a validator that
+    declines at `D` and participates one `Δ` later. The weaker disjunct of
+    (N-delivery) cannot be used in any run of empty termination: every
+    correct vote there is the decline vote, every correct path vote fast
+    for `⊥` (an observation, not a defect;
+    [dev/TimedDeclineWitnessReport.md](dev/TimedDeclineWitnessReport.md)
+    §4);
+  * a gate run that is not eager (`Gate.WitnessStall.premises_satisfiable`,
+    GST 12): an opening left enabled across a clock move before GST,
+    completions withheld until GST, the gate blocking a slot at width
+    `B = 2`, and a validator lagging the others by `d`.
 
 **One slot** (the paper's protocol, as on `master`):
 
@@ -273,26 +308,32 @@ reports in [dev/](dev/) name the files):
   cores, 6 jobs). CI's slower machines are the open risk, below.
 
 Open on the fixed schedule (the independent reading after C4,
-[dev/ReadingAfterC4.md](dev/ReadingAfterC4.md), found no break and the gaps
-below; so did the final reading, [dev/ReadingFinal.md](dev/ReadingFinal.md),
-whose points are closed; the stage reports add the rest):
+[dev/ReadingAfterC4.md](dev/ReadingAfterC4.md), found no break, and of its
+points only two wording points below stay; the final reading,
+[dev/ReadingFinal.md](dev/ReadingFinal.md), found no break, and its points
+are closed; the stage reports add the rest):
 
-* **A composed run with a stall** (FixedSchedule.md §10, question 6): a
-  run before GST in which correct validators fall behind and decline, and
-  the gate catches up at GST. The composed witness is a regular run;
-  [dev/ComposedWitnessReport.md](dev/ComposedWitnessReport.md) §5 lists
-  what the stall run needs (a second trajectory for a declined slot, a
-  layout for the stalled plateaus, delivery measured from GST).
-* **What the witnesses do not exercise** (reading G1, in part): the per-slot
-  witnesses with declining run at one instant (clock 0 is `D` and GST,
-  nobody Byzantine). Not witnessed: the mixed case of FixedSchedule.md §4.3
-  (a slot that goes to Coda while some correct validators have only
-  declined), a run with a view of Coda entered before GST under Quantum
-  Chorus, and the run that needs the third `Δ` of slot totality (a halt
-  before `D`). A fallback path in which Coda's bound is used is witnessed
-  (`Composed.Witness.Fallback`).
-* **The gate's witness is the eager run** (reading G6): no laggard, no
-  stall.
+* **What the witnesses do not exercise** (the stage reports' lists; the
+  reading's G1 and G6 and the stall run of FixedSchedule.md §10,
+  question 6, are closed in the shapes above):
+  * *in the composed system*: a stall over the gate's width (slots held
+    behind the gate, a backlog of halted slots opened in one plateau,
+    (G-decline) for more than one slot); a glue handler or an instance's
+    rule left pending across a clock move before GST, so that the "before
+    GST" clauses of (G-eager) and (L-eager) are needed; a mixed slot, with
+    the late participation driven by the gate; a delivery to a live
+    recipient, `VoteNotOwed`/`PathVoteNotOwed`, and (L-instant) for a
+    message sent before GST; an input to Coda; a Byzantine validator that
+    sends;
+  * *in one slot*: Coda's view changes and leader rotation under Quantum
+    Chorus (every run decides in its first view); a Byzantine positive
+    vote (in the mixed run the Byzantine validator is silent); (L-instant)
+    and (S-timely) on a run with declining; `NoEarlyStart` as a real
+    condition (at `D = Δ = 1` it holds by arithmetic; `D ≥ 2` would need
+    it); a late participant that receives a chunk or acts beyond receiving
+    votes; the term `ℓ_fb` in a bound that is reached;
+  * *in the gate*: lag after GST (from slot 3 on the stall run is eager),
+    and (R-fin)'s bound `T_s + Λ` reached exactly.
 * **Two wording points of the reading** stay as they are: the batching
   lemma stops at arrival, and its link to (N-delivery) is
   `Composed.decline_votes_delivered` (W3); the new `sat trace`s pass a
@@ -664,3 +705,13 @@ repository exists.
   assumed; `τ = 0`, where no run meets the premises, is documented;
   `chunk_participating` moved to the Quantum Chorus family; the fallback
   witness guards its quorum system.
+* 2026-12-07, witnesses — four runs of the fixed schedule's rules at work
+  (stages W1–W4), imported by the index page and folded into Premises,
+  Design §7.3, FixedSchedule.md and the guide: a composed run with a stall
+  before GST in which every correct validator declines a slot; the mixed
+  case with Coda running, also with Coda's view entered before GST; three
+  runs of one slot over time (empty termination with its bounds reached,
+  the third `Δ` of slot totality, a validator behind); a gate run with a
+  blocking width and a laggard. Closed: the reading's G1 and G6, the
+  stall run of the composed witness's §5 (b) in its smallest shape. No
+  premise or statement changed.
