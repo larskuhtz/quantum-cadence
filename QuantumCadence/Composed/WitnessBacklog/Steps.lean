@@ -49,6 +49,10 @@ theorem scB_dc {y : ℕ} (hy1 : 33 ≤ y) (hy2 : y < 36) (n : ℕ) :
 theorem scB_reg {y : ℕ} (hy : 36 ≤ y) (n : ℕ) : scB n y = scAt (n - 3468) y := by
   unfold scB; rw [if_neg (by omega), if_neg (by omega)]
 
+theorem scB_reg' {y : ℕ} (hy : 36 ≤ y) (n : ℕ) :
+    scB n y = (y, qst (loc y (n - 3468)) (nowOf y (n - 3468))) := by
+  rw [scB_reg hy]; rfl
+
 /-- Slot `y`'s state is tagged `y`. -/
 theorem scB_fst (n y : ℕ) : (scB n y).1 = y := by
   unfold scB; split_ifs <;> rfl
@@ -809,7 +813,7 @@ theorem bsteps (n : ℕ) : (rts cW).tr thG (bgs n) (bglbl n) (bgs (n + 1)) := by
 theorem bgs_zero : bgs 0 = gs 0 := by
   have h1 : bgate 0 = gate 0 := by
     simp only [bgate, gate, Gate.State.mk.injEq]
-    refine ⟨rfl, ?_, ?_⟩ <;> funext i s <;> simp
+    refine ⟨bclk_pre (by decide), ?_, ?_⟩ <;> funext i s <;> simp
   have h2 : ∀ y, scB 0 y = scAt 0 y := by
     intro y
     unfold scB scAt

@@ -75,8 +75,10 @@ example : (inferInstance : ByzNodeSet (Fin 4) (ByzNSet 4)) = QChorus.Witness.nse
 /-! ## The clock -/
 
 /-- **The run's clock at index `n`**: the block on blocks 0–35, `36 = GST`
-on blocks 36–69, the shifted plateau `(n − 3468) / 102` from block 69 on. -/
-def bclk (n : ℕ) : ℕ := if n < 3672 then n / 102 else if n < 7140 then 36 else (n - 3468) / 102
+on blocks 36–69, the shifted plateau `(n − 3468) / 102` from block 69 on.
+Irreducible: its value at an index is read through `bclk_pre`, `bclk_mid`,
+`bclk_reg`, never by unfolding it during unification. -/
+@[irreducible] def bclk (n : ℕ) : ℕ := if n < 3672 then n / 102 else if n < 7140 then 36 else (n - 3468) / 102
 
 theorem bclk_pre {n : ℕ} (h : n < 3672) : bclk n = n / 102 := by unfold bclk; rw [if_pos h]
 
@@ -204,8 +206,9 @@ def bgs (n : ℕ) : GS where
 /-! ## The labels -/
 
 /-- **The gate's label at index `n`**: the openings, the completions, and a
-`tick` to the next index's clock everywhere else. -/
-def bclbl (n : ℕ) : OL :=
+`tick` to the next index's clock everywhere else. Irreducible, like `bclk`:
+it is read by unfolding it in proofs, never during unification. -/
+@[irreducible] def bclbl (n : ℕ) : OL :=
   if n < 3366 ∧ 4 ≤ n % 102 ∧ n % 102 ≤ 7 then .open_slot (nd (n % 102 - 4)) (n / 102)
   else if 3774 ≤ n ∧ n < 4080 ∧ 25 ≤ n % 102 ∧ n % 102 ≤ 28 then
     .open_slot (nd (n % 102 - 25)) (n / 102 - 4)
@@ -225,8 +228,8 @@ def qlblB (y n : ℕ) : L :=
   else if y < 36 then (if TickSp y n then .tick (bclk (n + 1)) else dlbl (locDc y n))
   else qlbl y (n - 3468)
 
-/-- **The composed label at index `n`.** -/
-def bglbl (n : ℕ) : GL :=
+/-- **The composed label at index `n`.** Irreducible, like `bclk`. -/
+@[irreducible] def bglbl (n : ℕ) : GL :=
   if n < 3774 then
     if n % 102 ≤ 2 ∧ 3 ≤ n / 102 + n % 102 then
       .sc_step (n / 102 + n % 102 - 3) (scB (n + 1) (n / 102 + n % 102 - 3))
