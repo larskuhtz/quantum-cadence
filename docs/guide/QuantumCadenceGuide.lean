@@ -175,10 +175,12 @@ from the proven count. Of
 {cite}`lem:qv:complexity`, only that each message is sent at most once.
 The paper's outline of the Conductor is not formalized; the fixed schedule
 takes its place. The composed premises are shown to hold together in a
-regular run and in a run with a stall before GST in which every correct
-validator declines one slot; no composed run has a Byzantine validator, an
-input to Coda or a backlog behind the gate. {chapter Open}[Chapter 8] has
-the full list.
+regular run, in runs with a stall before GST (one over the gate's full
+width, with a backlog opened at GST), in a run with a mixed slot in which
+Coda receives inputs and decides, and in a run with a Byzantine validator
+whose messages are counted. No run has Coda change views under Quantum
+Chorus, and in no composed run does a Byzantine validator send something
+a correct one would not. {chapter Open}[Chapter 8] has the full list.
 
 Every theorem is checked by Lean's kernel from Lean's three standard
 axioms, and {src}`QuantumCadence.lean` pins the axioms of each.

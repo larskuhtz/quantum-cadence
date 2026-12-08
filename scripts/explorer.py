@@ -131,7 +131,10 @@ MODELS = [
                       "QuantumCadence/QChorus/WitnessMixed.lean",
                       "QuantumCadence/QChorus/WitnessTimed/Empty.lean",
                       "QuantumCadence/QChorus/WitnessTimed/ThirdDelta.lean",
-                      "QuantumCadence/QChorus/WitnessTimed/Behind.lean"],
+                      "QuantumCadence/QChorus/WitnessTimed/Behind.lean",
+                      "QuantumCadence/QChorus/WitnessExtra/NoEarlyStart.lean",
+                      "QuantumCadence/QChorus/WitnessExtra/ByzVote.lean",
+                      "QuantumCadence/QChorus/WitnessExtra/LateChunk.lean"],
     },
     {
         "key": "coda",
@@ -150,7 +153,8 @@ MODELS = [
                       "obligation": "obligation_contract"},
         },
         "witnesses": ["QuantumCadence/Coda/Witness.lean",
-                      "QuantumCadence/Coda/Witness/Termination.lean"],
+                      "QuantumCadence/Coda/Witness/Termination.lean",
+                      "QuantumCadence/Coda/Witness/ViewChange.lean"],
     },
     {
         "key": "gate",
@@ -186,7 +190,10 @@ MODELS = [
             "names": {"log_gapless": "system_log_gapless"},
         },
         "witnesses": ["QuantumCadence/Composed/Witness.lean",
-                      "QuantumCadence/Composed/WitnessStall.lean"],
+                      "QuantumCadence/Composed/WitnessStall.lean",
+                      "QuantumCadence/Composed/WitnessBacklog.lean",
+                      "QuantumCadence/Composed/WitnessMixed.lean",
+                      "QuantumCadence/Composed/WitnessByz.lean"],
     },
 ]
 
