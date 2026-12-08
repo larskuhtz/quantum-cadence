@@ -127,7 +127,11 @@ MODELS = [
                 "evidence_sound", "finalized_available", "inclusion_if_recorded",
                 "one_vote", "one_pathvote", "one_finalized_msg", "one_chunk"]},
         },
-        "witnesses": ["QuantumCadence/QChorus/Witness.lean"],
+        "witnesses": ["QuantumCadence/QChorus/Witness.lean",
+                      "QuantumCadence/QChorus/WitnessMixed.lean",
+                      "QuantumCadence/QChorus/WitnessTimed/Empty.lean",
+                      "QuantumCadence/QChorus/WitnessTimed/ThirdDelta.lean",
+                      "QuantumCadence/QChorus/WitnessTimed/Behind.lean"],
     },
     {
         "key": "coda",
@@ -160,7 +164,8 @@ MODELS = [
         "enabled": ("QuantumCadence/Gate/**/*.lean", "enabled_{action}_iff"),
         "proofs": "QuantumCadence/Gate/Proofs/{Camel}.lean",
         "restated": None,
-        "witnesses": ["QuantumCadence/Gate/Witness.lean"],
+        "witnesses": ["QuantumCadence/Gate/Witness.lean",
+                      "QuantumCadence/Gate/WitnessStall.lean"],
     },
     {
         "key": "glue",
@@ -180,7 +185,8 @@ MODELS = [
             "caption": "At the gate and Quantum Chorus over Coda, as",
             "names": {"log_gapless": "system_log_gapless"},
         },
-        "witnesses": ["QuantumCadence/Composed/Witness.lean"],
+        "witnesses": ["QuantumCadence/Composed/Witness.lean",
+                      "QuantumCadence/Composed/WitnessStall.lean"],
     },
 ]
 
